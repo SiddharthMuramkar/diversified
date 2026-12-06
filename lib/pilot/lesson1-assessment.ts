@@ -1,12 +1,30 @@
 import { z } from 'zod';
 import {
+  applyOutcomeSubmission,
+  buildOutcomeProgressSchema,
+  commonPilotScopes,
+  commonPilotUnits,
+  initialOutcomeProgress,
+  type ChoiceOption,
+  type ItemEligibility,
+  type PilotAssessmentProgress,
+  type PilotAttemptOutcome,
+  type PilotOutcomeProgress,
+} from './assessment-core';
+import {
   gradeLesson1Submission,
   type InterpretAndLimitsSubmission,
   type Lesson1Submission,
   type SelectAndReadSubmission,
 } from './lesson1-assessment-keys';
 
-export type { InterpretAndLimitsSubmission, Lesson1Submission, SelectAndReadSubmission };
+export type {
+  ChoiceOption,
+  InterpretAndLimitsSubmission,
+  ItemEligibility,
+  Lesson1Submission,
+  SelectAndReadSubmission,
+};
 
 export const PILOT_LESSON1_ID = 'company-accounts' as const;
 export const PILOT_LESSON1_ASSESSMENT_VERSION = 1 as const;
@@ -21,12 +39,6 @@ export const DMART_ASSESSMENT_SOURCE = {
 } as const;
 
 export type Lesson1OutcomeId = 'select-and-read' | 'interpret-and-limits';
-export type ItemEligibility = 'eligible' | 'coached-practice';
-
-export type ChoiceOption = {
-  readonly id: string;
-  readonly label: string;
-};
 
 export type PublicSelectAndReadItem = {
   readonly id: string;
@@ -55,19 +67,12 @@ export type PublicInterpretAndLimitsItem = {
 
 export type PublicAssessmentItem = PublicSelectAndReadItem | PublicInterpretAndLimitsItem;
 
-export type Lesson1OutcomeProgress = {
-  readonly activeItemId: string;
-  readonly itemEligibility: Readonly<Record<string, ItemEligibility>>;
-  readonly independentCredit: boolean;
-  readonly attempts: number;
-};
+export type Lesson1OutcomeProgress = PilotOutcomeProgress;
 
-export type Lesson1Progress = {
-  readonly version: typeof PILOT_LESSON1_ASSESSMENT_VERSION;
-  readonly assessmentStarted: boolean;
-  readonly activeOutcomeId: Lesson1OutcomeId;
-  readonly outcomes: Readonly<Record<Lesson1OutcomeId, Lesson1OutcomeProgress>>;
-};
+export type Lesson1Progress = PilotAssessmentProgress<
+  Lesson1OutcomeId,
+  typeof PILOT_LESSON1_ASSESSMENT_VERSION
+>;
 
 export const selectAndReadFieldOptions = {
   statements: [
@@ -87,16 +92,8 @@ export const selectAndReadFieldOptions = {
     { id: 'as-at-31-march-2026', label: 'As at 31 March 2026 (one date)' },
     { id: 'year-ended-31-march-2026', label: 'Year ended 31 March 2026 (full year)' },
   ],
-  scopes: [
-    { id: 'consolidated-audited', label: 'Consolidated · Audited' },
-    { id: 'standalone-unaudited', label: 'Standalone · Unaudited' },
-    { id: 'single-store', label: 'Single store estimate' },
-  ],
-  units: [
-    { id: 'inr-crore', label: '₹ crore' },
-    { id: 'inr-lakhs', label: '₹ lakh' },
-    { id: 'inr-rupees', label: '₹ (exact rupees)' },
-  ],
+  scopes: commonPilotScopes,
+  units: commonPilotUnits,
 } as const satisfies Record<string, readonly ChoiceOption[]>;
 
 export const interpretAndLimitsFieldOptions = {
@@ -342,40 +339,10 @@ export function initialLesson1Progress(): Lesson1Progress {
     assessmentStarted: false,
     activeOutcomeId: 'select-and-read',
     outcomes: {
-      'select-and-read': {
-        activeItemId: itemCatalog['select-and-read'][0].id,
-        itemEligibility: { [itemCatalog['select-and-read'][0].id]: 'eligible' },
-        independentCredit: false,
-        attempts: 0,
-      },
-      'interpret-and-limits': {
-        activeItemId: itemCatalog['interpret-and-limits'][0].id,
-        itemEligibility: { [itemCatalog['interpret-and-limits'][0].id]: 'eligible' },
-        independentCredit: false,
-        attempts: 0,
-      },
+      'select-and-read': initialOutcomeProgress(itemCatalog['select-and-read'][0].id),
+      'interpret-and-limits': initialOutcomeProgress(itemCatalog['interpret-and-limits'][0].id),
     },
   };
-}
-
-const eligibilitySchema = z.enum(['eligible', 'coached-practice']);
-
-function outcomeProgressSchema(outcomeId: Lesson1OutcomeId) {
-  const validItemIds = itemCatalog[outcomeId].map((item) => item.id);
-  const itemIdEnum = z.enum(validItemIds as [string, ...string[]]);
-  return z
-    .strictObject({
-      activeItemId: itemIdEnum,
-      itemEligibility: z.record(z.string(), eligibilitySchema),
-      independentCredit: z.boolean(),
-      attempts: z.number().int().nonnegative(),
-    })
-    .refine(
-      (entry) =>
-        entry.activeItemId in entry.itemEligibility &&
-        Object.keys(entry.itemEligibility).every((id) => validItemIds.includes(id)),
-      'Item eligibility keys must be valid authored items for this outcome.',
-    );
 }
 
 const lesson1ProgressSchema = z.strictObject({
@@ -383,8 +350,8 @@ const lesson1ProgressSchema = z.strictObject({
   assessmentStarted: z.boolean(),
   activeOutcomeId: z.enum(['select-and-read', 'interpret-and-limits']),
   outcomes: z.strictObject({
-    'select-and-read': outcomeProgressSchema('select-and-read'),
-    'interpret-and-limits': outcomeProgressSchema('interpret-and-limits'),
+    'select-and-read': buildOutcomeProgressSchema(itemCatalog['select-and-read'].map((item) => item.id)),
+    'interpret-and-limits': buildOutcomeProgressSchema(itemCatalog['interpret-and-limits'].map((item) => item.id)),
   }),
 });
 
@@ -422,48 +389,14 @@ export function selectLesson1Outcome(
   };
 }
 
-export type AssessmentAttemptOutcome = {
-  readonly passed: boolean;
-  readonly earnedCredit: boolean;
-  readonly feedback: string;
-  readonly progress: Lesson1Progress;
-};
+export type AssessmentAttemptOutcome = PilotAttemptOutcome<Lesson1Progress>;
 
 export function submitLesson1Assessment(
   progress: Lesson1Progress,
   outcomeId: Lesson1OutcomeId,
   submission: Lesson1Submission,
 ): AssessmentAttemptOutcome {
-  const current = progress.outcomes[outcomeId];
-  const eligibility = current.itemEligibility[current.activeItemId] ?? 'coached-practice';
-  const result = gradeLesson1Submission(current.activeItemId, submission);
-  const canEarnCredit = eligibility === 'eligible';
-  const earnedCredit = result.passed && canEarnCredit;
-  const independentCredit = current.independentCredit || earnedCredit;
-
-  const feedback =
-    result.passed && !canEarnCredit
-      ? `${result.feedback} This item was already marked as practice, so complete an uncoached replacement item to earn independent credit.`
-      : result.feedback;
-
-  const nextProgress: Lesson1Progress = {
-    ...progress,
-    assessmentStarted: true,
-    activeOutcomeId: outcomeId,
-    outcomes: {
-      ...progress.outcomes,
-      [outcomeId]: {
-        ...current,
-        independentCredit,
-        attempts: current.attempts + 1,
-      },
-    },
-  };
-
-  return {
-    passed: result.passed,
-    earnedCredit,
-    feedback,
-    progress: nextProgress,
-  };
+  return applyOutcomeSubmission(progress, outcomeId, (activeItemId) =>
+    gradeLesson1Submission(activeItemId, submission),
+  );
 }

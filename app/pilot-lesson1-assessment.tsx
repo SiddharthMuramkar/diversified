@@ -1,15 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useState } from "react";
 import {
   DMART_ASSESSMENT_SOURCE,
   getLesson1AssessmentItems,
   interpretAndLimitsFieldOptions,
   isLesson1Complete,
-  outcomeOrder,
   selectAndReadFieldOptions,
-  type ChoiceOption,
   type InterpretAndLimitsSubmission,
   type Lesson1OutcomeId,
   type Lesson1Progress,
@@ -18,12 +15,15 @@ import {
   type PublicSelectAndReadItem,
   type SelectAndReadSubmission,
 } from "@/lib/pilot/lesson1-assessment";
+import {
+  FeedbackBanner,
+  LabeledSelect,
+  PilotAssessmentFrame,
+  RadioChoiceFieldset,
+  ScopeAndUnitFields,
+  type FeedbackState,
+} from "./pilot-assessment-parts";
 import styles from "./pilot-workbench.module.css";
-
-type FeedbackState = {
-  readonly passed: boolean;
-  readonly text: string;
-} | null;
 
 const emptySelectAndRead: SelectAndReadSubmission = {
   kind: "select-and-read",
@@ -69,10 +69,7 @@ export default function PilotLesson1Assessment({
     "select-and-read": null,
     "interpret-and-limits": null,
   });
-  const headingId = useId();
   const items = getLesson1AssessmentItems(progress);
-  const earnedCount = outcomeOrder.filter((id) => progress.outcomes[id].independentCredit).length;
-  const complete = isLesson1Complete(progress);
   const activeItem = items.find((item) => item.outcomeId === progress.activeOutcomeId) ?? items[0];
 
   function recordSubmission(outcomeId: Lesson1OutcomeId, submission: Lesson1Submission) {
@@ -84,238 +81,53 @@ export default function PilotLesson1Assessment({
   }
 
   return (
-    <section className={styles.assessmentSection} aria-labelledby={headingId}>
-      <div className={styles.assessmentHeader}>
-        <h3 id={headingId}>Final assessment · DMart transfer</h3>
-        <span className={styles.creditBadge} data-earned={complete}>
-          {earnedCount} of {outcomeOrder.length} outcomes earned
-        </span>
-      </div>
-
-      <p className={styles.metaLine}>
-        Start whenever you are ready—no Checkpoints or sign-in required. Use Avenue Supermarts (DMart)’s
-        audited consolidated filing to demonstrate both outcomes independently. Retries carry no penalty.
-      </p>
-
-      {!progress.assessmentStarted ? (
-        <div>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            disabled={!ready}
-            onClick={onStart}
-          >
-            Start Final assessment
-          </button>
-        </div>
-      ) : (
+    <PilotAssessmentFrame
+      intro="Start whenever you are ready—no Checkpoints or sign-in required. Use Avenue Supermarts (DMart)’s audited consolidated filing to demonstrate both outcomes independently. Retries carry no penalty."
+      assessmentStarted={progress.assessmentStarted}
+      ready={ready}
+      tabs={items.map((item) => ({
+        outcomeId: item.outcomeId,
+        outcomeTitle: item.outcomeTitle,
+        earned: progress.outcomes[item.outcomeId].independentCredit,
+      }))}
+      activeOutcomeId={progress.activeOutcomeId}
+      activeOutcomeTitle={activeItem.outcomeTitle}
+      complete={isLesson1Complete(progress)}
+      nextLessonHref={nextLessonHref}
+      onStart={onStart}
+      onSelectOutcome={onSelectOutcome}
+      filingCard={(
         <>
-          <div className={styles.filingLinkCard}>
-            <strong>Filing evidence for both outcomes</strong>
-            <a href={DMART_ASSESSMENT_SOURCE.url} target="_blank" rel="noreferrer">
-              {DMART_ASSESSMENT_SOURCE.title} (opens in a new tab)
-            </a>
-            <span className={styles.metaLine}>
-              Issuer: {DMART_ASSESSMENT_SOURCE.issuer} · Open the audited consolidated statements (PDF pp. 14–16)
-              to check each line, date or period, scope, and unit.
-            </span>
-          </div>
-
-          <div className={styles.outcomeTabs} role="tablist" aria-label="Final assessment outcomes">
-            {items.map((item, idx) => {
-              const earned = progress.outcomes[item.outcomeId].independentCredit;
-              const selected = progress.activeOutcomeId === item.outcomeId;
-              return (
-                <button
-                  key={item.outcomeId}
-                  type="button"
-                  role="tab"
-                  className={styles.outcomeTab}
-                  aria-selected={selected}
-                  onClick={() => onSelectOutcome(item.outcomeId)}
-                >
-                  <span>
-                    Outcome {idx + 1}: {item.outcomeTitle}
-                  </span>
-                  <span className={styles.creditBadge} data-earned={earned}>
-                    {earned ? "Earned" : "Open"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.assessmentCard} role="tabpanel" aria-label={activeItem.outcomeTitle}>
-            <p>{activeItem.prompt}</p>
-            {activeItem.outcomeId === "select-and-read" ? (
-              <SelectAndReadForm
-                key={activeItem.id}
-                item={activeItem}
-                disabled={!ready}
-                feedback={feedbackByOutcome["select-and-read"]}
-                onSubmit={(submission) => recordSubmission("select-and-read", submission)}
-              />
-            ) : (
-              <InterpretAndLimitsForm
-                key={activeItem.id}
-                item={activeItem}
-                disabled={!ready}
-                feedback={feedbackByOutcome["interpret-and-limits"]}
-                onSubmit={(submission) => recordSubmission("interpret-and-limits", submission)}
-              />
-            )}
-          </div>
-
-          {complete && (
-            <div className={styles.feedbackBanner} data-tone="gain" role="status">
-              <span className={styles.feedbackIcon} aria-hidden="true">✓</span>
-              <div className={styles.feedbackBody}>
-                <p>
-                  <strong>Lesson complete.</strong> Both DMart outcomes are earned independently.
-                </p>
-                {nextLessonHref && (
-                  <div className={styles.nextActions}>
-                    <Link className={styles.primaryBtn} href={nextLessonHref}>
-                      Next Lesson
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          <strong>Filing evidence for both outcomes</strong>
+          <a href={DMART_ASSESSMENT_SOURCE.url} target="_blank" rel="noreferrer">
+            {DMART_ASSESSMENT_SOURCE.title} (opens in a new tab)
+          </a>
+          <span className={styles.metaLine}>
+            Issuer: {DMART_ASSESSMENT_SOURCE.issuer} · Open the audited consolidated statements (PDF pp. 14–16)
+            to check each line, date or period, scope, and unit.
+          </span>
         </>
       )}
-    </section>
-  );
-}
-
-function LabeledSelect({
-  id,
-  label,
-  placeholder,
-  value,
-  options,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  placeholder: string;
-  value: string;
-  options: readonly ChoiceOption[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className={styles.selectLabel} htmlFor={id}>
-      {label}
-      <select
-        id={id}
-        value={value}
-        required
-        onChange={(event) => onChange(event.currentTarget.value)}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((opt) => (
-          <option key={opt.id} value={opt.id}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function ScopeAndUnitFields({
-  idPrefix,
-  title,
-  scope,
-  unit,
-  scopes,
-  units,
-  onScopeChange,
-  onUnitChange,
-}: {
-  idPrefix: string;
-  title: string;
-  scope: string;
-  unit: string;
-  scopes: readonly ChoiceOption[];
-  units: readonly ChoiceOption[];
-  onScopeChange: (scope: string) => void;
-  onUnitChange: (unit: string) => void;
-}) {
-  return (
-    <div className={styles.locatorGroup}>
-      <strong>{title}</strong>
-      <div className={styles.locatorGrid}>
-        <LabeledSelect
-          id={`${idPrefix}-scope`}
-          label="Reporting scope"
-          placeholder="Choose scope"
-          value={scope}
-          options={scopes}
-          onChange={onScopeChange}
-        />
-        <LabeledSelect
-          id={`${idPrefix}-unit`}
-          label="Units"
-          placeholder="Choose unit"
-          value={unit}
-          options={units}
-          onChange={onUnitChange}
-        />
-      </div>
-    </div>
-  );
-}
-
-function RadioChoiceFieldset({
-  legend,
-  name,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  legend: string;
-  name: string;
-  value: string;
-  options: readonly ChoiceOption[];
-  disabled: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <fieldset className={styles.fieldset} disabled={disabled}>
-      <legend>{legend}</legend>
-      {options.map((option) => (
-        <label className={styles.choiceCard} key={option.id}>
-          <input
-            type="radio"
-            name={name}
-            value={option.id}
-            checked={value === option.id}
-            required
-            onChange={() => onChange(option.id)}
-          />
-          <span>{option.label}</span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-function FeedbackBanner({ feedback }: { feedback: FeedbackState }) {
-  if (!feedback) return null;
-  return (
-    <p
-      className={styles.feedbackBanner}
-      data-tone={feedback.passed ? "gain" : "loss"}
-      role="status"
     >
-      <span className={styles.feedbackIcon} aria-hidden="true">
-        {feedback.passed ? "✓" : "!"}
-      </span>
-      <span>{feedback.text}</span>
-    </p>
+      <p>{activeItem.prompt}</p>
+      {activeItem.outcomeId === "select-and-read" ? (
+        <SelectAndReadForm
+          key={activeItem.id}
+          item={activeItem}
+          disabled={!ready}
+          feedback={feedbackByOutcome["select-and-read"]}
+          onSubmit={(submission) => recordSubmission("select-and-read", submission)}
+        />
+      ) : (
+        <InterpretAndLimitsForm
+          key={activeItem.id}
+          item={activeItem}
+          disabled={!ready}
+          feedback={feedbackByOutcome["interpret-and-limits"]}
+          onSubmit={(submission) => recordSubmission("interpret-and-limits", submission)}
+        />
+      )}
+    </PilotAssessmentFrame>
   );
 }
 

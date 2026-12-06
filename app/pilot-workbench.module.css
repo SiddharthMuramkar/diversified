@@ -518,6 +518,73 @@
   color: var(--wb-loss);
 }
 
+.timelineList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.timelineItem {
+  display: grid;
+  gap: 0.2rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--wb-edge);
+}
+
+.timelineItem[data-event="delivery"] {
+  border-inline-start-color: var(--wb-mint);
+}
+
+.timelineItem[data-event="cutoff"] {
+  border-inline-start-color: var(--wb-warn);
+}
+
+.timelineMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.timelineDate {
+  font-weight: 650;
+  color: var(--wb-ink);
+}
+
+.kindTag[data-event="delivery"] {
+  border-color: var(--wb-mint);
+  color: var(--wb-mint);
+}
+
+.kindTag[data-event="cutoff"] {
+  border-color: var(--wb-warn);
+  color: var(--wb-warn);
+}
+
+.disclosureDetails {
+  margin-block-start: 0.35rem;
+  border-block-start: 1px solid var(--wb-line);
+  padding-block-start: 0.35rem;
+}
+
+.disclosureDetails summary {
+  min-block-size: 2.75rem;
+  display: flex;
+  align-items: center;
+  color: var(--wb-ink);
+  cursor: pointer;
+}
+
+.disclosureList {
+  margin: 0.35rem 0 0;
+  padding-inline-start: 1.15rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
 .sourceBox {
   display: grid;
   gap: 0.2rem;
@@ -809,7 +876,8 @@
   .outcomeTab,
   .toggleButton,
   .feedbackBanner,
-  .kindTag {
+  .kindTag,
+  .timelineItem {
     border-color: CanvasText;
   }
 

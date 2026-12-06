@@ -9,6 +9,7 @@ import { pilotLessonPath } from "@/lib/pilot-lesson-path";
 import { lessonTopicLink, lessonHref } from "@/lib/site-nav";
 import EngineWorkspace from "../../../engine-workspace";
 import PilotLesson1Workspace from "../../../pilot-lesson1-workspace";
+import PilotLesson2Workspace from "../../../pilot-lesson2-workspace";
 import PresentValueWorkspace from "../../../present-value-workspace";
 import Breadcrumbs from "../../../_topics/breadcrumbs";
 import LessonPosition from "../../../_topics/lesson-position";
@@ -65,15 +66,25 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
     ),
   };
 
-  if (lesson.id === "company-accounts") {
+  const pilotWorkspace =
+    lesson.id === "company-accounts" ? (
+      <PilotLesson1Workspace
+        {...props}
+        tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined}
+      />
+    ) : lesson.id === "when-a-sale-counts" ? (
+      <PilotLesson2Workspace
+        {...props}
+        tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined}
+      />
+    ) : null;
+
+  if (pilotWorkspace) {
     return (
       <SitePage showFooter={false}>
         <div className="page-shell full-width pilot-workspace-page">
           <Breadcrumbs trail={lessonTrail(lesson)} />
-          <PilotLesson1Workspace
-            {...props}
-            tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined}
-          />
+          {pilotWorkspace}
         </div>
       </SitePage>
     );
