@@ -28,8 +28,10 @@ Use the same origin to start and finish the flow. Locally, browse on
 `http://localhost:3000`, not `http://127.0.0.1:3000`. On Vercel, configure auth
 only for the stable origin you register; do not reuse production settings on
 generated Preview URLs or wildcard callbacks. Other host aliases still serve
-public Lessons but do not offer sign-in. If a dedicated hosted Preview needs
-auth, register its exact HTTPS URLs in Staging and use Staging credentials.
+public Lessons. The **Sign in to the Tutor** link in the header and mobile menu
+starts sign-in on the configured origin. Progress saved on an alias stays on
+that alias and is not available on the configured origin. If a dedicated hosted
+Preview needs auth, register its exact HTTPS URLs in Staging and use Staging credentials.
 
 Set these variables in the ignored `.env.local` for local testing, or the
 Vercel `diversified` project's Production environment variables for production:
@@ -51,6 +53,15 @@ for the SDK's environment variables and Sign-out URI behavior.
 
 Deploy the commit containing the auth changes and test on the configured origin
 with a test learner account. Repeat the round trip from **each** pilot Lesson.
+
+On the homepage, find **Sign in to the Tutor** in the desktop header and under
+**Home** in the mobile menu. Both should open hosted AuthKit and, after sign-in,
+open **Company accounts**. On either pilot Lesson the same link returns to that
+Lesson instead.
+
+To check both links and return targets in the server-rendered HTML, run
+`node scripts/smoke-tutor-sign-in.mjs https://learn.value-it.xyz`. When checking
+an alias, pass its origin first and the configured canonical origin second.
 
 1. In a fresh browser profile, open the Lesson from the public catalogue.
    Confirm the sign-in invitation and use a Widget and Checkpoint without

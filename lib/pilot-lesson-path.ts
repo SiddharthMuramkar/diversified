@@ -7,13 +7,16 @@ function pathForLesson(id: string): string {
   return lessonHref(lesson);
 }
 
-export const DEFAULT_PILOT_LESSON_PATH = pathForLesson("company-accounts");
-const secondPilotLessonPath = pathForLesson("when-a-sale-counts");
+export const PILOT_LESSON_PATHS = [
+  pathForLesson("company-accounts"),
+  pathForLesson("when-a-sale-counts"),
+] as const;
+export const [DEFAULT_PILOT_LESSON_PATH] = PILOT_LESSON_PATHS;
 
 // Return to the canonical Lesson; the browser restores its versioned progress.
 // Never normalize or forward user-supplied URL components.
 export function pilotLessonPath(path: unknown): string | null {
-  return path === DEFAULT_PILOT_LESSON_PATH || path === secondPilotLessonPath ? path : null;
+  return PILOT_LESSON_PATHS.find((candidate) => candidate === path) ?? null;
 }
 
 export function pilotLessonReturnPath(path: unknown): string {
