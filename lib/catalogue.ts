@@ -101,15 +101,15 @@ const content: readonly TopicContent[] = [
         status: 'Available',
         minutes: 25,
         goals: [
-          'Explain what a company’s accounts can tell you about its past',
-          'Name the three main statements and say what each one answers',
-          'Trace one sale through all three statements',
+          'Choose the statement that answers a question about a date or a period',
+          'Read Trent’s audited consolidated balances, profit and cash bridge in ₹ crore',
+          'Explain why profit and cash can diverge and what historical accounts cannot tell you',
         ],
         keyIdeas: [
-          'Accounts record what has already happened. An oven Kiran Bakes bought for ₹20,000 tells you what it spent that day.',
-          'Accounts show what a business owns, what it owes and what it earned. Kiran Bakes could own ₹50,000 of equipment, owe ₹15,000 to its bank and earn ₹8,000 in profit for the month.',
-          'The balance sheet shows what the bakery has and owes on one date. The income statement might show ₹8,000 of profit for the month, while the cash flow statement explains why cash rose by ₹5,000.',
-          'One cash sale reaches all three statements. If a ₹500 order costs ₹300 to make and the ingredients are already paid for, the income statement shows ₹200 in profit, the balance sheet shows cash up ₹500 and stock down ₹300, and the cash flow statement shows ₹500 received.',
+          'A balance sheet is a snapshot on one date: on 31 March 2026, Trent held ₹11,728.58 crore in assets against ₹4,620.62 crore in liabilities and ₹7,107.96 crore in equity, including ₹2,289.01 crore in inventories.',
+          'An income statement and cash flow statement measure flows over a year: Trent recorded ₹20,074.21 crore in revenue and ₹1,721.33 crore in total profit for FY 2025–26.',
+          'Profit and cash move for different reasons: operations generated +₹2,667.62 crore, yet investing and financing outflows lowered cash by ₹57.11 crore to ₹281.36 crore.',
+          'In a same-day ₹1,000 retail sale, delivery records revenue and merchandise cost, lowers inventory, and adds cash to operating cash flow — while historical statements alone establish neither market value nor future performance.',
         ],
       },
       {
