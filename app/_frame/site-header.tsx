@@ -1,17 +1,12 @@
 import { topicMenuEntries } from "@/lib/topic-menu";
-import { getFrameViewer, isLocalLesson } from "@/lib/server/auth";
 import BrandLink from "./brand-link";
-import AuthActions from "./auth-actions";
 import MobileMenu from "./mobile-menu";
 import SiteNav from "./site-nav";
 import ThemeToggle from "./theme-toggle";
 
-// The sticky bar at the top of every page. It reads the Topic catalogue and
-// the viewer here, on the server, and hands the client parts plain data.
-export default async function SiteHeader() {
-  const viewer = await getFrameViewer();
+// The sticky bar at the top of every page uses the shared Topic catalogue.
+export default function SiteHeader() {
   const topics = topicMenuEntries();
-  const auth = <AuthActions authenticated={Boolean(viewer)} authEnabled={!isLocalLesson()} />;
 
   return (
     <header className="site-header">
@@ -20,9 +15,8 @@ export default async function SiteHeader() {
         <SiteNav topics={topics} />
         <div className="site-actions">
           <ThemeToggle />
-          {auth}
         </div>
-        <MobileMenu topics={topics}>{auth}</MobileMenu>
+        <MobileMenu topics={topics} />
       </div>
     </header>
   );

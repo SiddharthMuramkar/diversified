@@ -96,7 +96,6 @@ export const whenASaleCountsLesson = {
         late: { min: 0, max: 100, step: 5, initial: 100 * (cafeSale.sales - cafeSale.cashReceived) / cafeSale.sales },
       },
       cast: unpaidBills,
-      notes: ['The café sale is an event from the shared books. The 75% starting value places the unpaid portion in April for this example. Other values change only the payment schedule.'],
       checkpoint: {
         question: 'Kiran Bakes delivers an ₹18,000 order in March. The café pays ₹6,000 in March and ₹12,000 in April. How much belongs in March sales?',
         answers: [
@@ -170,7 +169,6 @@ export const whenASaleCountsLesson = {
         advance: { min: 0, max: cafeSupplyContract.value, step: 5_000, initial: cafeSupplyContract.advance },
       },
       cast: contractAndServiceRevenue,
-      notes: ['Any cash received before the corresponding goods are delivered represents an obligation to deliver. The scenario compares cumulative earned sales with cumulative cash. The contract’s billing terms would determine the classification of amounts earned ahead of payment.'],
       checkpoint: {
         question: 'Kiran Bakes agrees to deliver ₹72,000 of bread over three years with equal deliveries each year. The chain pays ₹42,000 at signing and ₹15,000 in each of Years 2 and 3. What does Kiran Bakes record in sales for Year 1 after that year’s deliveries?',
         answers: [

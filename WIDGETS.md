@@ -4,7 +4,7 @@ Version 1.0 · 2026-12-04
 Companion to `DESIGN.md` for tokens, type, and layout.
 Historical: the first mockups, the Widget library page of https://claude.ai/artifact/CrVQocT2rWRHN1NKN68uop. They predate the product's name and the landing Widgets (§14). Where they and this file differ, this file is right.
 
-A Widget is an interactive teaching tool: the learner moves an input and one key number answers (`GLOSSARY.md`). Widgets appear in two places. Inside a Lesson, the Widget pane renders them from a json-render catalog (`app/widgets.tsx`, §11), and the Tutor, streamed through the Vercel AI SDK, can ask for a comparison of the scenarios captured for a question. On the landing page, four compact Widgets are plain React components (§14). In both, React components implement each interaction and TypeScript computes each result.
+A Widget is an interactive teaching tool: the learner moves an input and one key number answers (`GLOSSARY.md`). Inside a Lesson, the Widget pane renders Widgets from a json-render catalog (`app/widgets.tsx` and `app/engine-widgets.tsx`, §11). On the landing page, four compact Widgets are plain React components (§14). In both, React components implement each interaction and TypeScript computes each result in the browser.
 
 ---
 
@@ -284,7 +284,7 @@ Reference fixtures for future Widgets:
 
 ## 8. Copy
 
-- **Eyebrow:** the Widget's Topic, "Topic N · Title" ("Topic 2 · Basics of finance"), read from the Topic catalogue and never typed into the Widget. It is a link to that Topic's page: 44px tall, `--muted`, underlined in `--line`, `--text` on hover. One component draws it on the landing page and in a Lesson (`WidgetTopic` in `app/widget-shell.tsx`). A Widget the Tutor opens to answer a question (the comparison) says `Your question` instead, as plain text.
+- **Eyebrow:** the Widget's Topic, "Topic N · Title" ("Topic 2 · Basics of finance"), read from the Topic catalogue and never typed into the Widget. It is a link to that Topic's page: 44px tall, `--muted`, underlined in `--line`, `--text` on hover. One component draws it on the landing page and in a Lesson (`WidgetTopic` in `app/widget-shell.tsx`).
 - **Title:** the insight as a short sentence, no full stop. ✓ "When rates rise, bond prices fall" ✗ "Bond pricing".
 - **Description:** what's going on and the example's setup ("Face value ₹1,000, coupons paid yearly"). Define jargon in plain words the first time.
 - **Labels:** nouns, sentence case, ≤ 28 characters. Clarify jargon in brackets: "Spread (standard deviation)".
@@ -299,9 +299,9 @@ Reference fixtures for future Widgets:
 
 - Show what changes, what stays fixed, and why the input changes the result. Put that explanation beside or directly below the visual and update it when the learner changes the scenario.
 - Present Value models this with a live bar for today's amount, a fixed ₹110 payment bar and the calculation that connects them. The range and exact field accept 0–40% in 0.25-point steps and start at 10%. The signed change is relative to that starting rate. Keep the last valid scenario visible while the learner corrects invalid input.
-- Recalculate locally from typed inputs. Rate edits update both the key number and its visual in the next paint. Saved progress syncs separately. Record slider-to-paint, question-to-text, and question-to-comparison timings locally with the browser Performance API.
-- Read the current state at Send. The captured rate and baseline belong to that question. Render the returned comparison with those read-only rates, plus a clear label for the unchanged payment. Changing the live rate keeps the question’s comparison intact.
-- Use container queries on the Widget shell to adapt to the width it receives. A comparison can request more space through the shared Lesson frame (`DESIGN.md` §4.2). Reveal it inside the desktop Workspace scroll area and link to it from the Tutor when the page scrolls as a whole. Its compact layout must still work when Workspace cannot widen.
+- Recalculate locally from typed inputs. Rate edits update both the key number and its visual in the next paint. Save Lesson progress in the browser where storage is available. Record slider-to-paint timing locally with the browser Performance API.
+- The present-value comparison shows the starting rate and the rate selected when the learner opened the comparison. Show both rates and the unchanged payment. Keep the captured comparison intact when the live rate changes.
+- Use container queries on the Widget shell to adapt to the width it receives. A comparison can request more space through the shared Lesson frame (`DESIGN.md` §4.2). Its compact layout must still work when Workspace cannot widen.
 
 ---
 
@@ -315,14 +315,14 @@ Reference fixtures for future Widgets:
 
 ---
 
-## 11. json-render catalog and Tutor contract
+## 11. json-render catalog
 
-Build the catalog in `@json-render/core` and register React components in `@json-render/react`. Use the library’s rooted `{ root, elements }` format for authored and Tutor-requested views. The application builds the spec and validates the comparison payload before rendering. The catalog owns typography, colors, formatting, and interaction.
+Build the catalog in `@json-render/core` and register React components in `@json-render/react`. Use the library’s rooted `{ root, elements }` format for the authored views. The catalog owns typography, colors, formatting, and interaction.
 
 | Component | Contract |
 |---|---|
 | `PresentValueExperiment` | Reads and edits the shared Lesson rate. Renders the current present value with its signed delta, the fixed one-year payment, a value track for each, and the formula from the tested calculation. |
-| `PresentValueComparison` | Accepts the fixed baseline rate, question rate, and `futureCashFlow` highlight. Renders a read-only table with starting and captured columns for the rate, present value, and unchanged payment. |
+| `PresentValueComparison` | Takes the captured rate and renders a read-only table with starting and captured columns for the rate, present value, and unchanged payment. |
 | `AccountsTimeline` | Takes opening cash and dated changes in cash and sales. Shows totals through the date the learner picks. |
 | `BalanceStack` | Takes an asset price and a loan range. Splits the price between borrowing and the bakery’s own funds. |
 | `EventSorter` | Takes events and their effects on the three statements. Displays each statement’s response to the selected event. |
@@ -347,18 +347,12 @@ Example comparison spec for 10% versus 20%:
   "elements": {
     "comparison": {
       "type": "PresentValueComparison",
-      "props": {
-        "baselineRateBps": 1000,
-        "rateBps": 2000,
-        "highlight": "futureCashFlow"
-      },
+      "props": { "rateBps": 2000 },
       "children": []
     }
   }
 }
 ```
-
-The Tutor emits a typed comparison event with its question ID. The client checks the ID and rate against the request snapshot and stores the comparison with that turn. A comparison can be reopened from the Tutor reply. The current Lesson step and live rate stay learner-controlled. If a comparison event is unusable, retain the experiment and the Tutor text.
 
 Extend the catalog with a reviewed component when a Lesson needs a new interaction. Add inputs with units and valid ranges, reference cases for the formula, a compact layout, and a text equivalent before publishing the Widget.
 

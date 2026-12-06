@@ -39,11 +39,6 @@ export const marginsLesson = {
         correct: { answer: 'first-year', reason: 'higher-profit-share' },
         hint: 'Divide each year’s profit by the sales from that same year. Put both results on a ₹100 scale.',
       },
-      notes: [
-        'Kiran Bakes uses the recorded year and the prior-year figures in its frozen books. FY 2024–25 uses ₹50,000 profit and ₹5,00,000 sales. FY 2025–26 uses ₹80,000 net profit and ₹6,00,000 sales. Only the bakery year changes in the Widget. The Cast stays on consolidated FY 2025–26.',
-        'Trent’s FY 2025–26 consolidated income statement is on PDF page 213. Its net profit and sales are ₹1,721 cr and ₹20,074 cr. HDFC Bank uses net interest income plus other income instead of sales, from FY 2025–26 PDF page 472.',
-        'The Widget uses Hindustan Unilever’s continuing-operations net profit of ₹10,652 cr over continuing-operations sales of ₹64,468 cr. Reported group net profit of ₹15,059 cr includes ₹4,407 cr from discontinued operations. All three figures are on FY 2025–26 PDF page 184.',
-      ],
     },
     {
       id: 'gross-margin',
@@ -78,10 +73,6 @@ export const marginsLesson = {
         correct: { answer: 'gross-share', reason: 'divide-gross-by-sales' },
         hint: 'Find the rupees left after making the bread. Which wages belong to making it?',
       },
-      notes: [
-        'The flour input is the cost of flour used at unchanged quantity, not flour purchased or a per-kilo price. The scenario holds sales and production wages fixed. Flour of ₹1,80,000 gives 50% gross margin, and ₹90,000 gives 65%. The recorded ₹1,20,000 gives 60%.',
-        'Cast gross profits use estimated direct costs from the frozen consolidated statements. For Trent, read FY 2025–26 PDF page 213. For Sun Pharma, read PDF pages 242 and 278. HDFC Bank has no comparable sales or gross profit line on PDF page 472.',
-      ],
     },
     {
       id: 'operating-margin',
@@ -116,11 +107,6 @@ export const marginsLesson = {
         correct: { answer: 'new-operating-margin', reason: 'spread-fixed-costs' },
         hint: 'Apply 60% to the new sales to get gross profit. Then subtract the same rupee amount for running costs.',
       },
-      notes: [
-        'This scenario scales both flour and production wages with sales, each at 20% of sales. It treats all ₹2,40,000 of other operating costs as fixed, including shop wages and lease depreciation. At ₹9,00,000 of sales, operating profit is ₹3,00,000 and operating margin is 33.33%. At ₹4,00,000 of sales, it is 0%.',
-        'Swiggy’s simplified gross profit is ₹7,137 cr, operating loss is ₹4,448 cr and sales are ₹23,053 cr, from its FY 2025–26 consolidated statement on PDF page 118. A gross-to-operating gap is an invitation to inspect cost behaviour, without predicting which expenses can stay fixed.',
-        'HDFC Bank’s worked-out operating profit before provisions is ₹3,09,972 cr of banking income base less ₹1,81,174 cr of operating expenses, using FY 2025–26 PDF page 472. The banking income base adds net interest income and other income. That same banking income base is the denominator and gives a margin before provisions of 41.55%.',
-      ],
     },
     {
       id: 'net-margin',
@@ -155,10 +141,6 @@ export const marginsLesson = {
         correct: { answer: 'net-only', reason: 'interest-after-operating' },
         hint: 'Place the extra interest on the income statement. Which profit subtotal comes before that line?',
       },
-      notes: [
-        'The what-if interest rate is ₹10,000 ÷ ₹1,20,000, from recorded bank interest relative to closing principal. This is an illustrative full-year rate, not a claim about the loan contract or actual average principal. Keep the ₹10,000 van gain, ₹20,000 lease interest and ₹20,000 tax charge fixed. At ₹2,40,000 of bank principal, net profit is ₹70,000, net margin is 11.67% and operating margin is 20%. At zero principal, net profit is ₹90,000 and net margin is 15%.',
-        'Hindustan Unilever’s continuing profit of ₹10,652 cr divided by matched sales of ₹64,468 cr gives 16.52%, using its FY 2025–26 consolidated income statement on PDF page 184. HDFC Bank’s ₹79,219 cr of net profit divided by ₹3,09,972 cr of net interest income plus other income gives 25.56%, using FY 2025–26 PDF page 472. The HDFC Bank ratio is a worked-out banking comparison and differs from the bank’s published net interest margin.',
-      ],
     },
   ],
   review: {

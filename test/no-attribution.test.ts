@@ -3,8 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 
-// Everything a user can be shown is built from these folders. The private
-// reference library in `resources/` is study material and is never scanned.
+// Scan the directories that supply learner-facing code and content.
 const root = join(import.meta.dirname, '..');
 const userVisibleFolders = ['app', 'lib'];
 
@@ -34,13 +33,11 @@ test('the guard recognises the reference author’s name and links to his univer
   assert.deepEqual(attribution('At a higher discount rate, a fixed future payment has a lower value today.'), []);
 });
 
-test('nothing users can see names or links to the private reference source', () => {
+test('learner-facing content does not name or link to the original reference source', () => {
   const files = userVisibleFiles();
   for (const folder of userVisibleFolders) {
     assert.ok(files.some((file) => file.startsWith(`${folder}/`)), `no files were scanned under ${folder}/`);
   }
-  assert.ok(!files.some((file) => file.startsWith('resources/')), 'the private reference library must stay out of the scan');
-
   const found = files.flatMap((file) =>
     attribution(readFileSync(join(root, file), 'utf8')).map((problem) => `${file} ${problem}`),
   );

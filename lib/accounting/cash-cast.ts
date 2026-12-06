@@ -1,4 +1,3 @@
-import { formatRupees } from '../lesson';
 import type { CashBridgeWidget } from '../lesson-engine';
 import type { WaterfallStep } from '../waterfall';
 import { cashBalanceSteps } from './cash-bridge';
@@ -110,11 +109,4 @@ const examples: Record<CashBridgeWidget['variant'], readonly CashCastExample[]> 
 
 export function getCastCashBridge(variant: CashBridgeWidget['variant']) {
   return examples[variant];
-}
-
-export function describeCastCashBridge(variant: CashBridgeWidget['variant']) {
-  return getCastCashBridge(variant).map(({ company, caption, steps, rows, explanation }) => {
-    const figures = (steps ?? rows ?? []).map(({ label, value }) => `${label} ${formatRupees(value * 100)} crore`);
-    return `${company.name}, FY ${company.financialYear} consolidated, whole ₹ crore. ${caption}. ${figures.join(', ')}. ${explanation}`;
-  }).join(' ');
 }

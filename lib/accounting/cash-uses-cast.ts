@@ -1,4 +1,3 @@
-import { formatRupees } from '../lesson';
 import type { CashUsesWidget } from '../lesson-engine';
 import { cast, type CastCompany, type CastFigure, type FinancialYear } from './cast';
 import { hindustanUnilever } from './cast/hindustan-unilever';
@@ -143,23 +142,4 @@ const examples: Record<CashUseVariant, CastCashUses> = {
 
 export function getCashUsesCast(variant: CashUseVariant): CastCashUses {
   return examples[variant];
-}
-
-const crore = (amount: number) => `${formatRupees(amount * 100)} crore`;
-
-export function describeCashUsesCast(variant: CashUseVariant) {
-  const { examples, comparison } = getCashUsesCast(variant);
-  const descriptions = examples.map(({ companyName, financialYear, caption, rows, explanation, sources }) => {
-    const amounts = rows.map(({ label, value }) => `${label} ${crore(value)}`).join(', ');
-    const pages = sources.map(({ label }) => label).join(', ');
-    return `${companyName}, FY ${financialYear} consolidated, whole ₹ crore. ${caption}. ${amounts}. ${explanation} ${pages}.`;
-  });
-
-  if (comparison) {
-    const amounts = comparison.rows.map(({ companyName, operating, investing, financing, sources }) => (
-      `${companyName}: operating ${crore(operating)}, investing ${crore(investing)}, financing ${crore(financing)} (${sources.map(({ label }) => label).join(', ')}).`
-    ));
-    descriptions.push(`FY ${comparison.financialYear} consolidated cash activities, whole ₹ crore. ${amounts.join(' ')} ${comparison.explanation}`);
-  }
-  return descriptions.join(' ');
 }

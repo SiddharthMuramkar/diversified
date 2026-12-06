@@ -5,8 +5,6 @@ import { findLesson, nearestAvailableLesson, nextAvailableLesson, type LessonEnt
 import { lessonPosition, lessonTrail } from "@/lib/topic-pages";
 import { canOpenLessonWorkspace, type LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import { findEngineLesson } from "@/lib/engine-lessons";
-import { signInHref } from "@/lib/return-path";
-import { getViewer, isLocalLesson } from "@/lib/server/auth";
 import { lessonTopicLink, lessonHref } from "@/lib/site-nav";
 import EngineWorkspace from "../../../engine-workspace";
 import PresentValueWorkspace from "../../../present-value-workspace";
@@ -36,14 +34,10 @@ export default async function LessonPage({ params }: Props) {
 }
 
 // The shared engine renders registered definitions. Present value has its own workspace.
-async function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
+function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
   const definition = findEngineLesson(lesson.id);
-  const viewer = await getViewer();
   const next = nextAvailableLesson(lesson);
   const props: LessonWorkspaceProps = {
-    authenticated: Boolean(viewer),
-    authEnabled: !isLocalLesson(),
-    signInPath: signInHref(lessonHref(lesson)),
     nextLessonHref: next ? lessonHref(next) : undefined,
     topicLink: lessonTopicLink(lesson),
     heading: (
@@ -58,7 +52,7 @@ async function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
     <SitePage showFooter={false}>
       <div className="page-shell full-width lesson-workspace-page">
         <Breadcrumbs trail={lessonTrail(lesson)} />
-        {definition ? <EngineWorkspace lesson={definition} {...props} /> : <PresentValueWorkspace {...props} />}
+        {definition ? <EngineWorkspace key={definition.id} lesson={definition} {...props} /> : <PresentValueWorkspace {...props} />}
       </div>
     </SitePage>
   );

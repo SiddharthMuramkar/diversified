@@ -140,7 +140,6 @@ export type KeyIdea = {
     readonly intro: string;
     readonly companies: readonly { name: string; role: string; figures: string; source: string }[];
   };
-  readonly notes?: readonly string[];
 };
 
 export type LessonDefinition = {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import type { TopicMenuEntry } from "@/lib/topic-menu";
 import { ABOUT_HREF, TOPICS_HREF, HOME_HREF, navCurrent } from "@/lib/site-nav";
 import TopicRow from "./topic-row";
@@ -17,7 +17,7 @@ const WIDE_BAR = "(min-width: 48em)";
 // It is a native modal dialog. The browser keeps focus inside it, closes it
 // on Escape or the back gesture, and returns focus to the "Menu" button, so
 // none of that is written here.
-export default function MobileMenu({ topics, children }: { topics: TopicMenuEntry[]; children: ReactNode }) {
+export default function MobileMenu({ topics }: { topics: TopicMenuEntry[] }) {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
@@ -81,7 +81,6 @@ export default function MobileMenu({ topics, children }: { topics: TopicMenuEntr
         </nav>
         <div className="page-shell site-menu-actions">
           <ThemeToggle />
-          {children}
         </div>
       </dialog>
     </>

@@ -42,7 +42,7 @@ function contrast(one: string, other: string) {
 
 const siteTokens = [
   '--bg', '--surface', '--raised', '--line', '--line-strong', '--text', '--muted',
-  '--accent', '--on-accent', '--chart-2', '--user', '--user-text', '--gain', '--loss',
+  '--accent', '--on-accent', '--chart-2', '--gain', '--loss',
 ];
 const widgetTokens = ['--widget-primary', '--widget-reference', '--widget-gain', '--widget-loss', '--widget-risk'];
 
@@ -56,7 +56,6 @@ const siteFloors: [string, string, number][] = [
   ['--line-strong', '--bg', 3],
   ['--line-strong', '--surface', 3],
   ['--on-accent', '--accent', 15],
-  ['--user-text', '--user', 7],
   ['--chart-2', '--surface', 3],
 ];
 

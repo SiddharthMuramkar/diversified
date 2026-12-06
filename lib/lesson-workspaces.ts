@@ -10,9 +10,6 @@ export const lessonWorkspaceIds: readonly string[] = [LESSON_ID, ...engineLesson
 
 // What the Lesson page hands every Lesson workspace.
 export type LessonWorkspaceProps = {
-  authenticated: boolean;
-  authEnabled: boolean;
-  signInPath: string;
   nextLessonHref?: string;
   // The top of the Tutor pane: the "Topic N · Lesson M" line and the Lesson
   // title, as the page's h1 with the id "lesson-title". The page renders it

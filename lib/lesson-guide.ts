@@ -5,7 +5,7 @@ export const lessonGuideIntro = 'A Lesson takes its Key ideas one at a time.';
 export const lessonGuideParts = [
   {
     title: 'The Tutor explains',
-    text: 'The Tutor explains each Key idea and answers your questions about the Lesson.',
+    text: 'The Tutor explains each Key idea with examples and a written walkthrough.',
   },
   {
     title: 'You move the Widgets',

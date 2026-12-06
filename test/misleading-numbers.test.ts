@@ -6,7 +6,6 @@ import { formatRatio } from '../lib/accounting/ratios';
 import { getSunResearch, getTrentLease, sunResearchSource, swiggySharePay, taxRows } from '../lib/accounting/misleading-cast';
 import { findEngineLesson } from '../lib/engine-lessons';
 import { initialEngineProgress, applyEngineWrite, initialWidgetInputs, parseWidgetInputs } from '../lib/lesson-engine';
-import { prepareEngineTutorQuestion } from '../lib/server/engine-tutor';
 
 test('the effective rate uses matching profit before tax and is unavailable in loss years', () => {
   assert.equal(effectiveTaxRate(20_000, 100_000), 0.2);
@@ -123,23 +122,4 @@ test('the engine accepts all four authored scenarios, saves inputs and completes
   assert.equal(parseWidgetInputs(lesson.ideas[1].widget, { share: 80, treatment: 'remove-cash' }), null);
   assert.equal(parseWidgetInputs(lesson.ideas[2].widget, { basis: 'net' }), null);
   assert.equal(parseWidgetInputs(lesson.ideas[3].widget, { years: 6 }), null);
-});
-
-test('Tutor uses the actual selected scenario, matched Cast rates and sources', () => {
-  const requests = [
-    { ideaId: 'tax-rates', widgetValues: { tax: 15_000 }, answer: /effective rate is 15%/, cast: /HDFC Bank: tax ₹22,921\.99 cr \/ profit before tax ₹1,02,141\.45 cr = 22\.44%/ },
-    { ideaId: 'share-pay', widgetValues: { share: 80, treatment: 'add-back' }, answer: /₹40,000 to show ₹1,60,000/, cast: /Swiggy: share-based pay ₹966 cr, net loss −₹4,154 cr/ },
-    { ideaId: 'leases-as-debt', widgetValues: { basis: 'excluded' }, answer: /selected debt is ₹1,20,000 and gross debt to capital is 34\.29%/, cast: /Trent: borrowings ₹500 cr, leases ₹2,061 cr/ },
-    { ideaId: 'research-as-investment', widgetValues: { years: 5 }, answer: /charge is ₹18,000 and the additional research asset is ₹46,000/, cast: /illustrative 5-year life ₹6,384\.42 cr/ },
-    { ideaId: 'research-as-investment', widgetValues: { years: 2 }, answer: /charge is ₹25,000 and the additional research asset is ₹15,000/, cast: /illustrative 2-year life ₹1,737\.05 cr/ },
-  ];
-  for (const { ideaId, widgetValues, answer, cast } of requests) {
-    const tutor = prepareEngineTutorQuestion({
-      lessonId: 'misleading-numbers', version: 1, questionId: 'f9311b3a-0ed2-4f2d-b6a5-b579744e82ca',
-      ideaId, widgetValues, question: 'What does this number mean?',
-    });
-    assert.ok(tutor);
-    assert.match(tutor.fallback, answer);
-    assert.match(tutor.instructions, cast);
-  }
 });

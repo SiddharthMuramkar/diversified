@@ -4,7 +4,6 @@ import { getKiranMargin } from '../lib/accounting/margin-scenario';
 import { formatRatio, ratioValue } from '../lib/accounting/ratios';
 import { findEngineLesson } from '../lib/engine-lessons';
 import { applyEngineWrite, initialEngineProgress, initialWidgetInputs, parseWidgetInputs } from '../lib/lesson-engine';
-import { prepareEngineTutorQuestion } from '../lib/server/engine-tutor';
 
 test('the bakery comparison removes size and keeps each year’s books together', () => {
   const current = getKiranMargin('ratio', { period: 'current', basis: 'rupees' });
@@ -59,21 +58,4 @@ test('the Lesson accepts each Widget snapshot and requires both Checkpoint choic
     progress = passed;
   }
   assert.equal(progress.currentIdeaId, null);
-});
-
-test('the Tutor captures the changed loan, its fixed operating margin and a scoped Cast comparison', () => {
-  const request = {
-    questionId: 'f9311b3a-0ed2-4f2d-b6a5-b579744e82ca',
-    lessonId: 'margins',
-    version: 1,
-    ideaId: 'net-margin',
-    widgetValues: { loan: 240_000 },
-    question: 'Which margin changed at this loan size?',
-  };
-  const question = prepareEngineTutorQuestion(request);
-  assert.ok(question);
-  assert.match(question.fallback, /₹70,000.*11\.67%.*Operating margin is 20%.*₹20,000 at the same rate/);
-  assert.match(question.instructions, /Hindustan Unilever: ₹10,652 cr divided by ₹64,468 cr = 16\.52%, PDF pp\. 184/);
-  assert.match(question.instructions, /HDFC Bank: ₹79,219 cr divided by ₹3,09,972 cr = 25\.56%, PDF pp\. 472/);
-  assert.equal(prepareEngineTutorQuestion({ ...request, widgetValues: { loan: 240_001 } }), null);
 });

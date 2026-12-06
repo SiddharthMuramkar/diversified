@@ -1,1 +1,0 @@
-export const MAX_TUTOR_QUESTION_LENGTH = 600;
