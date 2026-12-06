@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { findKeyIdea, widgetInputsAt, type KeyIdea, type LessonDefinition } from "@/lib/lesson-engine";
 import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import EngineWidgetView from "./engine-widgets";
@@ -16,8 +16,8 @@ const statusText = {
 };
 
 export default function EngineWorkspace({
-  lesson, heading, topicLink, nextLessonHref,
-}: LessonWorkspaceProps & { lesson: LessonDefinition }) {
+  lesson, heading, topicLink, nextLessonHref, tutorAccess,
+}: LessonWorkspaceProps & { lesson: LessonDefinition; tutorAccess?: ReactNode }) {
   const state = useEngineProgress(lesson);
   const { progress, status } = state;
   const ready = status !== "loading";
@@ -79,6 +79,7 @@ export default function EngineWorkspace({
       )}
       tutor={(
         <div className="lesson-content engine-tutor" aria-busy={!ready}>
+          {tutorAccess}
           <h2 ref={tutorHeading} tabIndex={-1}>{idea?.title ?? lesson.review.title}</h2>
           {(idea?.explanation ?? lesson.review.paragraphs).map((paragraph) =>
             <p className="lesson-copy" key={paragraph}>{paragraph}</p>

@@ -1,0 +1,30 @@
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  margin-block-end: var(--space-16);
+  padding: var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.panel > div {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.panel > div > .title {
+  margin-block-end: var(--space-4);
+  color: var(--text);
+  font: 600 var(--text-small) / 1.25 var(--font-sans), system-ui, sans-serif;
+}
+
+.panel > a.action,
+.panel button.action {
+  min-block-size: max(var(--target), 3rem);
+  margin-block-start: 0;
+}

@@ -5,6 +5,7 @@ import { findLesson, nearestAvailableLesson, nextAvailableLesson, type LessonEnt
 import { lessonPosition, lessonTrail } from "@/lib/topic-pages";
 import { canOpenLessonWorkspace, type LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import { findEngineLesson } from "@/lib/engine-lessons";
+import { pilotLessonPath } from "@/lib/pilot-lesson-path";
 import { lessonTopicLink, lessonHref } from "@/lib/site-nav";
 import EngineWorkspace from "../../../engine-workspace";
 import PresentValueWorkspace from "../../../present-value-workspace";
@@ -12,6 +13,7 @@ import Breadcrumbs from "../../../_topics/breadcrumbs";
 import LessonPosition from "../../../_topics/lesson-position";
 import PreviousNext from "../../../_topics/previous-next";
 import SitePage from "../../../_frame/site-page";
+import TutorAccess from "./_tutor-access";
 
 type Props = PageProps<"/topics/[topicSlug]/[lessonSlug]">;
 
@@ -50,6 +52,7 @@ export default async function LessonPage({ params, searchParams }: Props) {
 function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
   const definition = findEngineLesson(lesson.id);
   const next = nextAvailableLesson(lesson);
+  const returnTo = pilotLessonPath(lessonHref(lesson));
   const props: LessonWorkspaceProps = {
     nextLessonHref: next ? lessonHref(next) : undefined,
     topicLink: lessonTopicLink(lesson),
@@ -65,7 +68,10 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
     <SitePage showFooter={false}>
       <div className="page-shell full-width lesson-workspace-page">
         <Breadcrumbs trail={lessonTrail(lesson)} />
-        {definition ? <EngineWorkspace key={definition.id} lesson={definition} {...props} /> : <PresentValueWorkspace {...props} />}
+        {definition ? (
+          <EngineWorkspace key={definition.id} lesson={definition} {...props}
+            tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined} />
+        ) : <PresentValueWorkspace {...props} />}
       </div>
     </SitePage>
   );

@@ -32,7 +32,7 @@ Before publishing, check the workspace at desktop and phone widths. Resize and r
 
 ## Local development
 
-Use Node.js 24. Run `npm ci` and `npm run dev`. The app needs no `.env` file or external services. Lessons, Widgets, and Checkpoints run in the browser. Progress stays in the same browser when storage is available; it is not synced between devices.
+Use Node.js 24. Run `npm ci` and `npm run dev`. Public Lessons need no `.env` file or external services. Widgets and Checkpoints run in the browser, and progress stays in the same browser when storage is available; it is not synced between devices. To test Tutor sign-in on the two pilot Lessons, see [WorkOS AuthKit setup and verification](docs/workos-auth.md).
 
 ```sh
 npm run check
@@ -57,4 +57,4 @@ The browser-tab icon, home-screen icon and share image are drawn by `app/icon.ts
 
 ## Hosted environments
 
-Build and serve the site with `npm run build` and `npm start`, or deploy it to a host that supports Next.js. Set `metadataBase` in `app/layout.tsx` when the public address is known so links can show a share image.
+Build and serve the site with `npm run build` and `npm start`, or deploy it to a host that supports Next.js. For hosted Tutor sign-in, follow the [production AuthKit configuration](docs/workos-auth.md#configuration). Set `metadataBase` in `app/layout.tsx` when the public address is known so links can show a share image.
