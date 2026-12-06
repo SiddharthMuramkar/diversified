@@ -28,8 +28,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // Open a registered In progress Lesson for local and Preview review.
-export default async function LessonPage({ params }: Props) {
+export default async function LessonPage({ params, searchParams }: Props) {
   const lesson = await lessonFor(params);
+  // Throwaway Wayfinder review; regular Lessons and release builds never mount it.
+  if (process.env.NODE_ENV === "development" && (lesson.id === "company-accounts" || lesson.id === "when-a-sale-counts")) {
+    const { variant } = await searchParams;
+    if (variant === "A" || variant === "B" || variant === "C") {
+      const { default: WorkspacePrototype } = await import("./_workspace-prototype/entry");
+      return (
+        <SitePage showFooter={false}>
+          <div className="page-shell pw-shell">
+            <WorkspacePrototype lesson={lesson.id} initialVariant={variant} breadcrumbs={<Breadcrumbs trail={lessonTrail(lesson)} />} />
+          </div>
+        </SitePage>
+      );
+    }
+  }
   return canOpenLessonWorkspace(lesson) ? <WorkspaceLesson lesson={lesson} /> : <LessonPreview lesson={lesson} />;
 }
 
