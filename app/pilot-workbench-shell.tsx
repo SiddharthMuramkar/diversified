@@ -274,6 +274,7 @@ export default function PilotWorkbenchShell({
   widgetAriaLabel,
   widget,
   pinned,
+  composer,
 }: {
   heading: ReactNode;
   tutorAccess?: ReactNode;
@@ -283,6 +284,7 @@ export default function PilotWorkbenchShell({
   widgetAriaLabel: string;
   widget: ReactNode;
   pinned: ReactNode;
+  composer?: ReactNode;
 }) {
   const workbenchRef = useRef<HTMLDivElement>(null);
   const rightColumnRef = useRef<HTMLDivElement>(null);
@@ -421,7 +423,7 @@ export default function PilotWorkbenchShell({
 
           <div className={styles.composerRail}>
             <span className={styles.promptMarker} aria-hidden="true">›</span>
-            <span>Public reading and assessment work without signing in. Live Tutor turns arrive in a later update.</span>
+            {composer ?? <span>Public reading and assessment work without signing in. Live Tutor turns arrive in a later update.</span>}
           </div>
         </section>
 
