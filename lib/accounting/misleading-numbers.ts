@@ -42,12 +42,6 @@ export const misleadingNumbersLesson = {
         correct: { answer: 'statement-basis', reason: 'matched-profit' },
         hint: 'Find the percentage of profit taken by the recorded tax expense. Use the profit before that expense is deducted, not the amount left or the rate in law.',
       },
-      notes: [
-        'Kiran Bakes holds PBT ₹1,00,000, operating profit ₹1,20,000, other income ₹10,000 and interest ₹30,000 fixed. Effective tax rate = tax expense / PBT, and net profit = PBT − tax expense. At ₹20,000 expense the rate is 20% and net profit is ₹80,000. At ₹15,000 expense they are 15% and ₹85,000; at ₹30,000 they are 30% and ₹70,000. The 25.168% benchmark would imply ₹25,168 of expense if the whole accounting profit were subject to it on the same basis. It does not predict the bakery’s real liability. Kiran recorded ₹15,000 cash tax paid and ₹5,000 tax payable at closing, separate from its ₹20,000 tax expense.',
-        'All Cast tax figures are FY 2025–26 consolidated ₹ crore, using the reported PBT on the matching tax scope. Trent (PDF p. 213): ₹515.15 / ₹2,236.48 = 23.03%. Tata Steel (pp. 422, 464): ₹5,082.87 / ₹15,968.69 = 31.83%. ONGC (pp. 434, 571): ₹17,829.844 / ₹67,622.948 = 26.37%. Hindustan Unilever continuing operations (pp. 184, 197): ₹3,160 / ₹13,812 = 22.88%. Sun Pharma (p. 242): ₹3,554.36 / ₹15,118.88 = 23.51%; share of post-tax associate and joint venture results follows its tax line, so net profit plus tax does not reproduce its pre-tax profit.',
-        'HDFC Bank (pp. 472–473, 532) uses whole-group net profit ₹79,219.46 cr + tax ₹22,921.99 cr = ₹1,02,141.45 cr PBT; tax rate 22.44%. Match inclusive of non-controlling interests, not parent-only profit. Swiggy (pp. 118, 138) has ₹4,154 cr pre-tax loss and no recognized tax expense. With PBT nonpositive the comparison is unavailable, not a 0% effective rate.',
-        'Historical comparator: Tata Steel FY26 PDF p. 464, Note 12, identifies 25.168% (Section 115BAA concessional regime, eligible electing Indian domestic companies); ONGC p. 571, Note 46.1, uses 25.168% for the FY26 reconciliation. Sun Pharma p. 310 corroborates the rate but its parent and one domestic subsidiary elected the regime effective FY 2026–27, not FY26. Different tax jurisdictions, non-taxable income, non-deductible expenses and prior-year adjustments can produce differing effective rates. A difference establishes neither the amount of cash tax paid nor misconduct. Do not infer a universal statutory rate, or the future rate, from one year’s reported ratio.',
-      ],
     },
     {
       id: 'share-pay',
@@ -83,10 +77,6 @@ export const misleadingNumbersLesson = {
         correct: { answer: 'add-shares', reason: 'reverse-part' },
         hint: 'Work out the value of the shares first. The recorded profit has already deducted that part of the compensation. The reader reverses that deduction, not the entire pay.',
       },
-      notes: [
-        'Kiran Bakes baseline head baker pay ₹50,000 = ₹40,000 cash + ₹10,000 shares (20%). For shares s% of total pay, cash = ₹50,000 × (100 − s)/100, shares = ₹50,000 × s/100, total expense stays ₹50,000 and reported EBIT stays ₹1,20,000. Illustrative operating profit excluding share pay is EBIT + shares. At 20% share pay this is ₹1,30,000, at 50% ₹1,45,000, and at 100% ₹1,70,000. At 0% there is no difference. Do not treat this adjusted measure as reported EBIT or as net profit. Keeping all other operating items fixed isolates the payment mix; no projected equity value, share count or revised cash statement is implied.',
-        'Swiggy consolidated FY 2025–26 share-based pay ₹966 cr appears in the cash flow reconciliation (PDF p. 119). Its reported net loss is ₹4,154 cr (p. 118); Cast derived operating loss is ₹4,448 cr, on that income statement basis. Adjusted EBITDA is −₹2,871 cr (p. 35), with definition and multiple exclusions on p. 28, not just its share compensation. A simple counterfactual operating profit add-back would be −₹3,482 cr (−₹4,448 + ₹966). That does not reproduce or purport to explain Swiggy’s own Adjusted EBITDA. The cash flow add-back identifies a noncash expense; omitting the cost from operating profit ignores compensation in shares.',
-      ],
     },
     {
       id: 'leases-as-debt',
@@ -122,10 +112,6 @@ export const misleadingNumbersLesson = {
         correct: { answer: 'both-debts', reason: 'all-funding' },
         hint: 'The debt part of the denominator must use the same debt total as the numerator. Add the lease to bank debt before adding equity to build capital.',
       },
-      notes: [
-        'The toggled interpretation of Kiran’s FY 2025–26 closing amounts uses book equity ₹2,30,000, bank loan ₹1,20,000 and lease debt ₹1,00,000, each debt balance inclusive of current portions. With leases included: debt ₹2,20,000; gross capital ₹4,50,000; debt share 48.89%; gross debt/EBITDA 1.22×. Bank-only: debt ₹1,20,000; gross capital ₹3,50,000; debt share 34.29%; debt/EBITDA 0.67×. EBITDA holds at ₹1,80,000 (₹1,20,000 operating profit plus ₹60,000 D&A). Interest cover stays 4×, cash ₹1,30,000, current ratio 2.2×, quick ratio 1.8×. Do not remove interest on a lease merely because the toggle omits its balance from the debt measure. The cash obligation and total reported liabilities are unchanged.',
-        'Trent FY 2025–26 PDF p. 213: closing borrowings ₹500 cr, current plus non-current lease liabilities ₹2,061 cr (approximately ₹854.56 + ₹1,206.80 cr), book equity ₹7,108 cr, EBITDA ₹3,673 cr (₹2,312 cr operating profit + ₹1,361 cr D&A), interest ₹168 cr. Bank-only debt share 6.57%, all-debt share 26.49%; debt-to-EBITDA rises from about 0.14× to 0.70×. Interest cover holds about 13.76×. Current ratio 1.26× and simplified quick ratio 0.55× hold on the same reported current assets ₹4,058 cr, inventory ₹2,289 cr and current liabilities ₹3,211 cr. These are classification scenarios on the frozen books rather than changes to lease accounting or cash payments.',
-      ],
     },
     {
       id: 'research-as-investment',
@@ -163,11 +149,6 @@ export const misleadingNumbersLesson = {
         correct: { answer: 'use-both-years', reason: 'both-cohorts' },
         hint: 'Under the stated assumption, last year’s spending receives its second and final charge this year. This year’s spending receives the first of its two charges. Only the portion still to be charged belongs in the research asset.',
       },
-      notes: [
-        'Kiran Bakes research expense series FY 2021–22 to 2025–26: ₹10,000, ₹10,000, ₹20,000, ₹20,000, ₹30,000. Life N is 1–5. Straight-line annual charge on each active spending cohort = spend/N, starting immediately in spending year. For a cohort aged k years at closing (newest k=0), remaining asset = spend × max(0, N−1−k)/N. Only last N cohorts contribute to the current charge; the oldest active one has zero remaining asset. Current EBIT = reported EBIT + latest eligible research expense − total current amortisation; closing assets and closing equity each rise by the research asset. Gross invested capital = original closing equity + all borrowing including lease + research asset. Operating margin = EBIT/sales; all-capital return = EBIT × 0.8 / closing gross invested capital, using Lesson 9’s illustrative 20% operating tax rate (not company-reported effective tax). This simplified analysis holds actual cash, sales and other inputs fixed and omits any tax/balance sheet recasting beyond the specified adjustment.',
-        'Kiran baseline at life 1: charge ₹30,000, research asset ₹0, EBIT ₹1,20,000, total assets ₹5,00,000, gross capital ₹4,50,000, operating margin 20%, all-capital return 21.33%. Life 2: charge ₹25,000, research asset ₹15,000, EBIT ₹1,25,000, gross capital ₹4,65,000, margin 20.83%, return 21.51%. Life 3: charge ₹23,333.33, research asset ₹26,666.67, EBIT ₹1,26,666.67, gross capital ₹4,76,666.67, margin 21.11%, return 21.26%. Life 5: charge ₹18,000, research asset ₹46,000, EBIT ₹1,32,000, total assets ₹5,46,000, gross capital ₹4,96,000, margin 22%, return 21.29%. The rise in EBIT is not independently evidence of improved efficiency. Maintain precision internally; rounded operands may have a small display gap.',
-        'Sun Pharma (consolidated PDF p. 7) expense-only revenue research & development excluding depreciation FY 2021–22 through 2025–26 in ₹ crore: ₹2,132.50; ₹2,307.70; ₹3,127.70; ₹3,154.20; ₹3,474.10. These are report amounts in ₹ million divided by ten. Total R&D expenditure includes capital spending and is not appropriate here. Baseline uses frozen whole-crore sales ₹58,462 cr and operating profit ₹14,794 cr (p. 242), closing total assets ₹1,08,785 cr (p. 240), book equity ₹83,880 cr, borrowing ₹4,082 cr and lease debt ₹546 cr (p. 241), gross capital ₹88,508 cr. Baseline operating margin ≈25.31%, all-capital return at illustrative 20% operating tax ≈13.37%. At life five amortisation ₹2,839.24 cr, research asset ₹6,384.42 cr, increment to EBIT ₹634.86 cr, adjusted EBIT ₹15,428.86 cr, adjusted total assets ₹1,15,169.42 cr, gross capital ₹94,892.42 cr, operating margin ≈26.39%, all-capital return ≈13.01%. The reported income statement and balance sheet figures remain frozen, and the research asset is not a valuation or prediction of eventual research success.',
-      ],
     },
   ],
   review: {

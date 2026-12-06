@@ -15,11 +15,6 @@ export const metadata: Metadata = {
   openGraph: { siteName: BRAND_NAME, type: 'website', locale: 'en_IN' },
 };
 
-// The frame shows whether the visitor is signed in, so it is rendered for each
-// request. Without this, a build made before the auth settings exist would
-// freeze every page's bar as signed out.
-export const dynamic = 'force-dynamic';
-
 // The site frame: every page, and the not-found page, renders inside it.
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -55,9 +55,6 @@ export const checkpointReasons = [
 export type CheckpointDirection = (typeof checkpointDirections)[number]['id'];
 export type CheckpointReason = (typeof checkpointReasons)[number]['id'];
 
-export const directionSchema = z.enum(['rises', 'falls', 'same']);
-export const reasonSchema = z.enum(['payment-changes', 'less-needed', 'time-only']);
-
 export function gradeCheckpoint(direction: CheckpointDirection, reason: CheckpointReason) {
   const passed = direction === 'falls' && reason === 'less-needed';
   const hint = passed ? null : 'The payment in one year stays fixed. Think about how much you would need today if it grew faster over that year.';
@@ -79,25 +76,4 @@ export function formatRate(rateBps: number) {
   return percent.format(rateBps / 10_000);
 }
 
-export const lessonSources = [
-  {
-    id: 'discounting',
-    note: 'At a higher discount rate, a fixed future payment has a lower value today. The payment itself stays fixed.',
-  },
-  {
-    id: 'simple-cash-flows',
-    note: 'For a single payment, divide the payment by (1 + annual rate) raised to the number of years. This lesson fixes the term at one year.',
-  },
-] as const;
-
-export const lessonDefinition = {
-  id: LESSON_ID,
-  version: LESSON_VERSION,
-  title: 'What is future money worth today?',
-  objective: 'Predict how a higher discount rate changes what a fixed future payment is worth today.',
-  steps: lessonSteps,
-  baselineRateBps: BASELINE_RATE_BPS,
-  futureCashFlowPaise: FUTURE_CASH_FLOW_PAISE,
-  checkpoint: { futureCashFlowPaise: CHECKPOINT_FUTURE_CASH_FLOW_PAISE, ratesBps: checkpointResultRates },
-  sources: lessonSources,
-};
+export const lessonObjective = 'Predict how a higher discount rate changes what a fixed future payment is worth today.';

@@ -4,8 +4,6 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { findKeyIdea, widgetInputsAt, type KeyIdea, type LessonDefinition } from "@/lib/lesson-engine";
 import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
-import { reportProgressSaving } from "./_frame/progress-saving";
-import { useEngineTutor } from "./engine-tutor";
 import EngineWidgetView from "./engine-widgets";
 import SplitWorkspace from "./split-workspace";
 import { useEngineProgress } from "./use-engine-progress";
@@ -14,18 +12,15 @@ type Progress = ReturnType<typeof useEngineProgress>;
 const statusText = {
   loading: "Loading your progress…",
   local: "Progress stays on this device",
-  saved: "Progress saved",
-  saving: "Saving progress…",
-  error: "Progress could not be saved or loaded.",
-  "checkpoint-error": "Your answer could not be saved. Try checking it again.",
-  conflict: "A newer saved version is available from another tab or device.",
+  "memory-only": "Progress won’t be saved after you leave this page.",
 };
 
 export default function EngineWorkspace({
-  lesson, authenticated, authEnabled, signInPath, heading, topicLink, nextLessonHref,
+  lesson, heading, topicLink, nextLessonHref,
 }: LessonWorkspaceProps & { lesson: LessonDefinition }) {
-  const state = useEngineProgress(lesson, authenticated);
-  const { progress, status, ready, grading } = state;
+  const state = useEngineProgress(lesson);
+  const { progress, status } = state;
+  const ready = status !== "loading";
   const idea = findKeyIdea(lesson, progress.currentIdeaId);
   const visibleWidget = idea ?? lesson.ideas[lesson.ideas.length - 1];
   const comparisonId = useId();
@@ -51,31 +46,6 @@ export default function EngineWorkspace({
   const tutorScroll = useRef<HTMLDivElement>(null);
   const tutorHeading = useRef<HTMLHeadingElement>(null);
   const previousIndex = useRef<number | null>(null);
-  const canEdit = ready && !grading && status !== "conflict";
-  const completionSaved = !idea && (status === "saved" || status === "local");
-  const tutor = useEngineTutor({
-    scope: `${lesson.id}:${lesson.version}:${currentIndex}`,
-    available: canEdit,
-    canAsk: authenticated || !authEnabled,
-    signInPath,
-    tutorScroll,
-    questionContext: () => {
-      const current = state.getSnapshot();
-      if (current.currentIdeaId !== progress.currentIdeaId) return null;
-      return {
-        lessonId: lesson.id,
-        version: lesson.version,
-        ideaId: visibleWidget.id,
-        widgetValues: widgetInputsAt(visibleWidget, current),
-      };
-    },
-  });
-
-  useEffect(() => {
-    reportProgressSaving(status === "saving" || grading);
-    return () => reportProgressSaving(false);
-  }, [grading, status]);
-
   useEffect(() => {
     if (!ready) return;
     if (previousIndex.current !== null && previousIndex.current !== currentIndex) {
@@ -91,8 +61,6 @@ export default function EngineWorkspace({
       workspaceResetKey={ratioComparison ? visibleWidget.id : undefined}
       wideWidgetId={comparisonWidth?.id}
       tutorScrollRef={tutorScroll}
-      onTutorScroll={tutor.onTutorScroll}
-      composer={tutor.composer}
       heading={(
         <>
           {heading}
@@ -110,30 +78,20 @@ export default function EngineWorkspace({
         </>
       )}
       tutor={(
-        <>
-          <div className="lesson-content engine-tutor" aria-busy={status === "loading"}>
-            <h2 ref={tutorHeading} tabIndex={-1}>{idea?.title ?? lesson.review.title}</h2>
-            {(idea?.explanation ?? lesson.review.paragraphs).map((paragraph) =>
-              <p className="lesson-copy" key={paragraph}>{paragraph}</p>
-            )}
-            {idea?.cast && !workspaceCast && <CastIntroduction cast={idea.cast} />}
-            {idea && <Checkpoint key={idea.id} idea={idea} state={state} disabled={!canEdit} />}
-            {completionSaved && nextLessonHref && <Link className="button" href={nextLessonHref}>Next Lesson</Link>}
-            <p className="save-status" aria-live={status === "error" || status === "conflict" || status === "checkpoint-error" ? "polite" : "off"}>
-              {statusText[status]}
-            </p>
-            {(status === "conflict" || status === "error") && (
-              <button className="button" type="button" onClick={state.retry}>
-                {status === "conflict" ? "Load saved progress" : authenticated ? "Retry sync" : "Save again"}
-              </button>
-            )}
-          </div>
-          {tutor.conversation}
-        </>
+        <div className="lesson-content engine-tutor" aria-busy={!ready}>
+          <h2 ref={tutorHeading} tabIndex={-1}>{idea?.title ?? lesson.review.title}</h2>
+          {(idea?.explanation ?? lesson.review.paragraphs).map((paragraph) =>
+            <p className="lesson-copy" key={paragraph}>{paragraph}</p>
+          )}
+          {idea?.cast && !workspaceCast && <CastIntroduction cast={idea.cast} />}
+          {idea && <Checkpoint key={idea.id} idea={idea} state={state} disabled={!ready} />}
+          {ready && !idea && nextLessonHref && <Link className="button" href={nextLessonHref}>Next Lesson</Link>}
+          <p className="save-status" role="status">{statusText[status]}</p>
+        </div>
       )}
     >
       <EngineWidgetView key={visibleWidget.id} topicLink={topicLink} widget={visibleWidget.widget}
-        comparisonWidth={comparisonWidth} inputs={widgetInputsAt(visibleWidget, progress)} onChange={state.changeInputs} disabled={!idea || !canEdit}>
+        comparisonWidth={comparisonWidth} inputs={widgetInputsAt(visibleWidget, progress)} onChange={state.changeInputs} disabled={!idea || !ready}>
         {workspaceCast && <CastIntroduction cast={workspaceCast} />}
       </EngineWidgetView>
     </SplitWorkspace>
@@ -167,7 +125,7 @@ function Checkpoint({ idea, state, disabled }: { idea: KeyIdea; state: Progress;
       const form = new FormData(event.currentTarget);
       const answer = form.get("answer");
       const reason = form.get("reason");
-      if (typeof answer === "string" && typeof reason === "string") void state.submitCheckpoint(answer, reason);
+      if (typeof answer === "string" && typeof reason === "string") state.submitCheckpoint(idea.id, answer, reason);
     }}>
       <h3 id={id}>Checkpoint</h3>
       <p className="lesson-copy">{checkpoint.question}</p>
@@ -193,7 +151,7 @@ function Checkpoint({ idea, state, disabled }: { idea: KeyIdea; state: Progress;
         {attempts > 0 && <span key={attempts}>{checkpoint.hint}</span>}
       </p>
       <button className="button" type="submit" disabled={disabled}>
-        {state.grading ? "Checking…" : "Check my answer"}
+        Check my answer
       </button>
     </form>
   );

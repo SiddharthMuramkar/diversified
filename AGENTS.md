@@ -15,3 +15,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Git worktrees
+
+Create new worktrees inside the primary repository at `.worktrees/<branch>`, using the branch name as the directory name. Keep `.worktrees/` ignored by Git. For example, run `git worktree add -b <branch> .worktrees/<branch>` from the primary checkout.

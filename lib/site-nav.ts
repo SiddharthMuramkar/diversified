@@ -7,8 +7,6 @@ import type { TopicEntry, LessonEntry } from './catalogue';
 export const HOME_HREF = '/';
 export const TOPICS_HREF = '/topics';
 export const ABOUT_HREF = '/about';
-export const SIGN_IN_HREF = '/auth/sign-in';
-export const SIGN_UP_HREF = `${SIGN_IN_HREF}?mode=signup`;
 
 export function topicHref(topicEntry: Pick<TopicEntry, 'slug'>) {
   return `${TOPICS_HREF}/${topicEntry.slug}`;

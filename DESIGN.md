@@ -1,9 +1,9 @@
 # Diversify — Design Spec
 
 Version 2.0 · 2026-12-05
-Supersedes Version 1.0 (2026-12-04). Historical: `SPEC.md` holds an earlier superseded refinement addendum; `WIDGETS.md` holds the v1.0 Widget reference until Widgets undergo their own dedicated redesign pass (see §6).
+`WIDGETS.md` documents Widget behavior and calculations.
 
-This file is the source of truth for how Diversify looks and behaves visually across the site chrome, layout, typography, color system, controls, and Lesson workspace. What the product does is in spec #2 (GitHub issue #2 and its tickets), and the product vocabulary is in `GLOSSARY.md`: **Diversify**, **Topic**, **Lesson**, **Lesson status** (`Available` / `In progress`), **Lesson workspace**, **Key idea**, **Checkpoint**, **Kiran Bakes**, **Cast**, **Widget**, **Widget palette**, and **Tutor** are written as they are there, capitalised, in this file and on every page. When existing code and this file disagree, this file defines the target visual standard for the implementation pass.
+This file is the source of truth for how Diversify looks and behaves visually across the site chrome, layout, typography, color system, controls, and Lesson workspace. The product vocabulary is in `GLOSSARY.md`: **Diversify**, **Topic**, **Lesson**, **Lesson status** (`Available` / `In progress`), **Lesson workspace**, **Key idea**, **Checkpoint**, **Kiran Bakes**, **Cast**, **Widget**, **Widget palette**, and **Tutor** are written as they are there, capitalised, in this file and on every page. When existing code and this file disagree, this file defines the target visual standard for the implementation pass.
 
 ---
 
@@ -11,7 +11,7 @@ This file is the source of truth for how Diversify looks and behaves visually ac
 
 - **Serious, framed, and tactile.** Diversify should feel like a calm, high-craft modern finance workbench paired with an editorial textbook: framed `1280px` reading proportions, distinct elevated and recessed surface tiers, crisp `1.5px` borders, soft multi-layered depth shadows, and restrained `150ms–200ms` transitions. No playful pills, no neon glows, no emoji in UI, no decorative illustrations.
 - **Dark-blue first, with an equal Light theme.** Dark is the default theme, built on Diversify's deep-navy base (`#05101C`) and signature brand blue (`#22396F`), accented with luminous cobalt (`#6D93FF`) rather than harsh pure-white chrome or clashing pastel accents. Light mode (`#F6F8FC` canvas with `#FFFFFF` elevated cards and `#2343D6` cobalt primary) is a full, equal counterpart.
-- **Two voices, cleanly separated.** All page headings, hero display typography, wordmark, navigation, cards, controls, tables, and numbers speak in **Geist Variable** (sans-serif, with `tabular-nums` for figures). **Newsreader Variable** (serif, roman and genuine italic) is reserved exclusively for the **Tutor's voice**—authored explanations, Tutor chat replies, and the Tutor preview pane—so anyone glancing at the screen distinguishes editorial explanation from interactive tool immediately.
+- **Two voices, cleanly separated.** All page headings, hero display typography, wordmark, navigation, cards, controls, tables, and numbers speak in **Geist Variable** (sans-serif, with `tabular-nums` for figures). **Newsreader Variable** (serif, roman and genuine italic) is reserved exclusively for the **Tutor's voice**—authored explanations and the Tutor preview pane—so anyone glancing at the screen distinguishes editorial explanation from interactive tool immediately.
 - **Modern web platform foundations.** Built with explicit CSS cascade layers, logical properties, `color-mix(in oklab, ...)`, native `popover` with CSS Anchor Positioning (plus fallback), `appearance: base-select` (with graceful degradation), custom cross-browser range controls, `:has(:checked)` tactile choice cards, CSS Subgrid, container queries, and complete `@media (forced-colors: active)` support.
 - **Widget rendering boundary (intentionally open).** This spec locks the **color tone, surface scheme, typography voice, and contrast standards** that Widgets inherit so the whole site feels unified. How Widgets are rendered, structured internally, laid out, explained, and architected is intentionally left open for a dedicated Widget redesign pass (§6).
 
@@ -28,7 +28,7 @@ All colors are CSS custom properties defined in `@layer tokens`. No raw hex valu
 | `--bg` | `#05101C` | `#F6F8FC` | Page canvas, Lesson Workspace pane canvas, text/select input fill, browser `theme-color` |
 | `--surface` | `#0C1A2A` | `#FFFFFF` | Elevated cards, Tutor pane, floating menus/popovers, Widget outer shell |
 | `--surface-raised` | `#15283D` | `#E8EEF6` | Hover fills, active menu rows, status tags, interactive elevation |
-| `--surface-panel` | `#071320` | `#F1F5FB` | Recessed panels inside cards/Widgets, Workspace header, Tutor composer bar, Checkpoint box, footer band |
+| `--surface-panel` | `#071320` | `#F1F5FB` | Recessed panels inside cards/Widgets, Workspace header, Checkpoint box, footer band |
 | `--line` | `#1F344A` | `#D4DFEC` | Structural containers, card borders, section dividers, table rules, slider tracks |
 | `--line-strong` | `#536D88` | `#677B91` | Operable edges (secondary buttons, inputs, selects, floating popovers, hovered cards, splitter grip) |
 | `--text` | `#EEF3F9` | `#071422` | Primary text and headings |
@@ -39,8 +39,6 @@ All colors are CSS custom properties defined in `@layer tokens`. No raw hex valu
 | `--link` | `#84A6FF` | `#2343D6` | Inline text links and source/citation links |
 | `--link-hover` | `#ADC4FF` | `#1A35B3` | Hovered links |
 | `--chart-2` | `#6E86C2` | `#4A66AE` | Completed step underline in the Tutor progress row |
-| `--user` | `#22396F` | `#22396F` | Learner chat bubbles and fixed brand mark tile (identical in both themes) |
-| `--user-text` | `#FFFFFF` | `#FFFFFF` | Text inside `--user` bubbles and bars in the brand mark |
 | `--gain` | `#4FD6A0` | `#0D734E` | Positive signed numbers and positive Checkpoint feedback (always paired with sign/icon) |
 | `--loss` | `#FF8598` | `#BA2A43` | Negative signed numbers, field validation errors, and retry feedback (always paired with sign/icon) |
 
@@ -78,7 +76,7 @@ While Widget rendering and internal composition remain open for a separate desig
 Measured by screen area:
 - **60% dominant**: `--bg` (`#05101C` dark / `#F6F8FC` light) and recessed `--surface-panel`.
 - **30% secondary**: `--surface` (`#0C1A2A` dark / `#FFFFFF` light) with `--line` borders and subtle `--shadow-card` depth.
-- **10% accent**: `--accent` (`#6D93FF` dark / `#2343D6` light) for the one primary CTA per view, focus rings, active nav/step rules, and active controls, paired with `--user` (`#22396F`) for learner bubbles and the brand mark.
+- **10% accent**: `--accent` (`#6D93FF` dark / `#2343D6` light) for the one primary CTA per view, focus rings, active nav/step rules, and active controls.
 
 Rules:
 - Never use color alone to convey meaning: gains/losses always include a sign (`+` / `−`, Unicode U+2212) or directional indicator; feedback banners always include an icon (`✓` / `!`) alongside color.
@@ -101,7 +99,6 @@ Every pair below was verified mathematically against WCAG 2.x luminance ratios i
 | `--on-accent` on `--accent` | 6.62:1 | 7.38:1 | 4.5:1 |
 | `--accent` on `--bg` | 6.62:1 | 6.94:1 | 4.5:1 |
 | `--link` on `--surface` | 7.42:1 | 7.38:1 | 4.5:1 |
-| `--user-text` on `--user` | 11.15:1 | 11.15:1 | 7:1 |
 | `--chart-2` on `--surface` | 4.89:1 | 5.52:1 | 3:1 |
 | `--widget-primary` on `--surface` | 6.57:1 | 7.38:1 | 4.5:1 |
 | `--widget-primary` on `--surface-panel` | 7.00:1 | 6.75:1 | 4.5:1 |
@@ -122,7 +119,7 @@ Minimums: normal text 4.5:1, large text / interactive boundaries / chart marks 3
 | Role | Family | Source |
 |---|---|---|
 | **UI, all headings, wordmark, cards, controls, and all numbers** | **Geist Variable** (roman + italic) | `@fontsource-variable/geist` |
-| **Tutor voice only** (Lesson explanations, Tutor chat replies, Tutor preview) | **Newsreader Variable** (optical size, roman + italic) | `@fontsource-variable/newsreader/standard.css` + `standard-italic.css` |
+| **Tutor voice only** (Lesson explanations and Tutor preview) | **Newsreader Variable** (optical size, roman + italic) | `@fontsource-variable/newsreader/standard.css` + `standard-italic.css` |
 
 Critical rendering rules:
 - Always load **both** `standard.css` and `standard-italic.css` for Newsreader so genuine italic cuts render in Tutor prose (no browser-synthesized faux slanting).
@@ -145,7 +142,7 @@ All `clamp()` bounds respect WCAG 1.4.4 (maximum ≤ 2.5× minimum) and enforce 
 | `--text-tutor` | Newsreader | `clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem)` | 17 → 19px | 400 / 1.68 / normal | `.tutor-prose` exclusively (`max-inline-size: 56ch`, `font-optical-sizing: auto`) |
 | `--text-lead` | Geist | `clamp(1.0625rem, 1rem + 0.22vw, 1.1875rem)` | 17 → 19px | 400 / 1.58 / normal | Hero and section introductions (`max-inline-size: 62ch`) |
 | `--text-body` | Geist | `1rem` | 16px | 400 / 1.58 / normal | Default body copy, `<h4>`, UI text |
-| `--text-chat` | Geist | `0.9375rem` | 15px | 400–500 / 1.48 / normal | Primary nav items, learner chat bubbles |
+| `--text-ui` | Geist | `0.9375rem` | 15px | 400–500 / 1.48 / normal | Primary nav items and Widget descriptions |
 | `--text-small` | Geist | `0.875rem` | 14px | 400–600 / 1.50 / normal | Buttons, descriptions, tables, breadcrumbs, Checkpoint options, footer links |
 | `--text-caption` | Geist | `0.8125rem` | 13px | 400–600 / 1.45 / normal | Strict floor: eyebrows, labels, metadata, badges, chart axes, footnotes |
 
@@ -180,7 +177,7 @@ Every page renders inside the shared site frame: skip link, sticky top bar (§5.
 | Workspace (right) | `440px` | ~52%–54% of available width after divider | `--bg` |
 
 **Unified split-and-scroll breakpoint**: side-by-side panes and `100dvb` independent pane scrolling activate **together** under one media query: `@media (min-width: 56rem) and (min-height: 36rem)` (`896px × 576px`).
-- Above the threshold: `body` locks to `100dvb`, `main`, `.lesson-page`, `.lesson-frame`, and `.lesson-layout` use `flex: 1 1 0; min-block-size: 0;`, each pane's `.pane-scroll` scrolls independently with `scrollbar-gutter: stable` and `overscroll-behavior: contain`, and the Tutor's `"Ask about this Lesson"` composer stays pinned to the bottom of the viewport.
+- Above the threshold: `body` locks to `100dvb`, `main`, `.lesson-page`, `.lesson-frame`, and `.lesson-layout` use `flex: 1 1 0; min-block-size: 0;`, each pane's `.pane-scroll` scrolls independently with `scrollbar-gutter: stable` and `overscroll-behavior: contain`.
 - Below the threshold (narrow viewports or short landscape windows): panes stack cleanly with normal document scrolling, the divider and `Reset split` hide, and a `"Jump to Workspace ↓"` action appears beside the breadcrumbs. There is no intermediate width where panes sit side-by-side without independent scroll.
 - **Non-overlapping divider**: the `12px` splitter track sits cleanly between panes and never protrudes over the Tutor scrollbar. It is a keyboard-focusable `role="separator"` (`ArrowLeft`/`ArrowRight` step `36px`, `Home`/`End` jump to pane minimums), persists the learner's preferred ratio in `localStorage`, supports `Reset split` (restoring the default ratio), and supports `Widen Workspace` (actively shifting the split to ~`34%` Tutor / `66%` Workspace whenever toggled on).
 - **Centered Workspace column**: content inside `.workspace-body` centers cleanly up to `max-inline-size: 51.25rem` (`820px`) rather than pinning left against dead ultrawide space.
@@ -211,9 +208,9 @@ Every page renders inside the shared site frame: skip link, sticky top bar (§5.
 
 - Sticky single row (`min-block-size: var(--bar-height)` = `72px`), `color-mix(in oklab, var(--bg) 90%, transparent)` background with `backdrop-filter: blur(12px)`, `1px` `--line` bottom border.
 - **Left**: brand link combining the `28px` fixed blue brand mark (§5.6) and the Geist 700 `"Diversify"` wordmark (`--text-wordmark`).
-- **Primary nav (≥ `48em` / `768px`)**: `"Topics"` disclosure button + top-level links (`--text-chat`, weight 500, `--muted` resting, `--surface-raised` + `--text` on hover). Current page/section (`aria-current="page"` or `"true"`) renders in `--text` weight 600 with a `2px` `--accent` underline bar inset `6px` from the bottom edge.
+- **Primary nav (≥ `48em` / `768px`)**: `"Topics"` disclosure button + top-level links (`--text-ui`, weight 500, `--muted` resting, `--surface-raised` + `--text` on hover). Current page/section (`aria-current="page"` or `"true"`) renders in `--text` weight 600 with a `2px` `--accent` underline bar inset `6px` from the bottom edge.
 - **Topics popover**: native `<div popover="auto">` triggered declaratively via `popovertarget`, positioned beneath the trigger using CSS Anchor Positioning (`anchor-name`, `position-anchor`, `position-area: block-end span-inline-end`, `position-try-fallbacks: flip-block, flip-inline`) with a `getBoundingClientRect()` fallback gated by `!CSS.supports('position-area', 'block-end')`. Styled with `--surface`, `1.5px` `--line-strong`, `--radius-card`, and `--shadow-popover`. Enters/exits smoothly via `@starting-style` and separate `transition-behavior: allow-discrete` inside `prefers-reduced-motion: no-preference`.
-- **Right**: icon-only theme button (`44px × 44px`, `--surface`, `1px` `--line`, sun/moon SVGs swapped purely in CSS via `[data-theme="light"]`), account actions when configured, and below `48em` a `"Menu"` button opening a native `<div popover="auto">` mobile navigation panel (responsive hide rules live in `@layer utilities` so they always override `.btn` in `@layer components`).
+- **Right**: icon-only theme button (`44px × 44px`, `--surface`, `1px` `--line`, sun/moon SVGs swapped purely in CSS via `[data-theme="light"]`), and below `48em` a `"Menu"` button opening a native `<div popover="auto">` mobile navigation panel (responsive hide rules live in `@layer utilities` so they always override `.btn` in `@layer components`).
 
 ### 5.2 Buttons
 
@@ -246,8 +243,6 @@ One primary button per view (landing hero and closing CTA are separated by multi
 - **Breadcrumbs**: above the Lesson frame (`Topics › Topic › Lesson`), `small`, `--muted`, `aria-current="page"` in `--text` 600.
 - **Tutor header**: `"Topic N · Lesson M"` + `<time>N min</time>` + `.status-tag` (`Available` / `In progress`, `--radius-tag`, `1px` `--line-strong`, `--surface-raised`), followed by the Geist Lesson `<h1>` (`23–28px`) and a wrapping `.phase-list` progress strip (`2px` bottom rule: `--accent` current, `--chart-2` done, `--line` upcoming).
 - **Tutor body**: `"Tutor"` label (`--accent`, `13px`, 600) over `.tutor-prose` (**Newsreader Variable** roman + *italic*, `17–19px`, line-height `1.68`, `max-inline-size: 56ch`). Checkpoints live inside `.checkpoint-box` (`--surface-panel`, `1.5px` `--line`) with two-part `.choice-card` fieldsets and submit disabled until both parts are chosen.
-- **Conversation**: learner messages render right-aligned (`max-inline-size: 88%`, `--user` `#22396F`, `--user-text` `#FFFFFF`, `14px 14px 4px 14px` corners). Tutor replies use the same `"Tutor"` tag + `.tutor-prose`.
-- **Pinned composer**: `--surface-panel` band with `1px` `--line` top border, visible `"Ask about this Lesson"` label, `.text-input`, and `.btn-primary` `"Send"`.
 - **Workspace pane header**: `min-block-size: 3.5rem`, `--surface-panel` fill, `1px` `--line` bottom border, `"Workspace"` heading (`small`/600) on the left, `Widen Workspace` and `Reset split` on the right.
 
 ### 5.6 Brand mark, icons, and share image
@@ -281,7 +276,7 @@ Widgets are the core interactive teaching tools of Diversify, and they will unde
 
 - **Internal Widget rendering, visual styling, and anatomy**: how charts, bridges, grids, tracks, formulas, tables, and visual panels are composed and styled internally.
 - **Pedagogical depth and explanation design**: how each Widget frames concepts, sequences explanations, handles multi-step breakdowns or real-company Cast comparisons, and communicates takeaways.
-- **Component & generative-UI architecture**: whether Widgets continue solely on `@json-render/react` or incorporate agent-driven surface protocols (such as A2UI for dynamic Tutor-generated explanations/comparisons). Note from technical evaluation: A2UI (`@a2ui/react` + `@a2ui/web_core`) is a declarative JSON transport whose built-in `basicCatalog` contains only 18 generic primitives (no financial charts or domain visuals) and relies on host CSS/components for craft; adopting it is a Tutor-protocol decision rather than a visual shortcut.
+- **Component architecture**: Lesson Widgets use authored specifications rendered with `@json-render/react`. Landing Widgets render directly as React components.
 - **`WIDGETS.md` status**: `WIDGETS.md` (v1.0) remains the existing reference for current math contracts and golden test values until replaced by a dedicated v2.0 Widget specification.
 
 ---
@@ -303,9 +298,9 @@ Widgets are the core interactive teaching tools of Diversify, and they will unde
 ## 8. Content and voice
 
 - Sentence case for every heading, label, and button.
-- Action-specific button copy (`"Send"`, `"Check answer"`, `"Reset split"`), never generic `"Submit"` or `"Go"`.
+- Action-specific button copy (`"Check answer"`, `"Reset split"`), never generic `"Submit"` or `"Go"`.
 - Currency in Indian grouping (`Intl.NumberFormat('en-IN')`: `₹1,53,280`, `₹1,533 cr`), percentages without a space (`18.0%`), and true Unicode minus (`−`, U+2212) placed before the currency symbol (`−₹8,333`).
-- Strict `GLOSSARY.md` capitalization across all learner-facing strings (`Topic`, `Lesson`, `Available`, `In progress`, `Widget`, `Tutor`, `Key idea`, `Checkpoint`, `Cast`); never `course`, `module`, `session`, `chatbot`, or `coming soon`.
+- Strict `GLOSSARY.md` capitalization across all learner-facing strings (`Topic`, `Lesson`, `Available`, `In progress`, `Widget`, `Tutor`, `Key idea`, `Checkpoint`, `Cast`); never `course`, `module`, `session`, or `coming soon`.
 - Shared strings stay single-sourced in `lib/brand.ts`, `lib/lesson-guide.ts`, `lib/topic-pages.ts`, and `lib/topic-menu.ts`.
 
 ---
@@ -355,7 +350,7 @@ A page or feature conforms to Design Spec v2.0 when:
 - [ ] All headings, chrome, controls, and `tabular-nums` figures render in **Geist Variable**; only the Tutor's voice renders in **Newsreader Variable** (with genuine italic loaded).
 - [ ] Zero rendered text anywhere is smaller than `13px` (`0.8125rem`), and Lesson `<h1>` is always larger than any Widget heading.
 - [ ] Browsing pages sit cleanly in the `1280px` `.page-shell` with balanced hero geometry and zero horizontal scrolling at `375px` or `200%` zoom.
-- [ ] Available Lesson workspaces switch cleanly at `56rem` × `36rem` with independent pane scrolling, pinned Tutor composer, non-overlapping pointer/keyboard splitter, working `Widen Workspace`, and `Reset split`.
+- [ ] Available Lesson workspaces switch cleanly at `56rem` × `36rem` with independent pane scrolling, non-overlapping pointer/keyboard splitter, working `Widen Workspace`, and `Reset split`.
 - [ ] All interactive controls meet `44px` targets (or approved compact toolbar heights), use custom cross-browser range sliders, branded `base-select` (with fallback), `:has(:checked)` choice cards, and visible `2px` `--accent` `:focus-visible` outlines.
 - [ ] Floating popovers (Topics menu, mobile menu, select pickers) carry `--shadow-popover` elevation and adapt cleanly near viewport edges.
 - [ ] All charts, tracks, bars, and active controls remain visible under `@media (forced-colors: active)`, and motion respects `prefers-reduced-motion`.

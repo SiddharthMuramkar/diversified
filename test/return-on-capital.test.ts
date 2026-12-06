@@ -9,7 +9,6 @@ import {
 } from '../lib/accounting/return-maths';
 import { findEngineLesson } from '../lib/engine-lessons';
 import { initialWidgetInputs, parseWidgetInputs } from '../lib/lesson-engine';
-import { prepareEngineTutorQuestion } from '../lib/server/engine-tutor';
 
 test('annual bakery figures use closing book equity and closing gross invested capital', () => {
   assert.equal(investedCapitalTiming, 'closing');
@@ -72,21 +71,4 @@ test('the engine publishes valid starting inputs for the four capital Widgets', 
     assert.deepEqual(parseWidgetInputs(widget, inputs), inputs);
     assert.equal(parseWidgetInputs(widget, { ...inputs, unexpected: 1 }), null);
   }
-});
-
-test('the Tutor grounds a refinance question in the captured funding mix and the sourced Cast', () => {
-  const request = {
-    questionId: 'f9311b3a-0ed2-4f2d-b6a5-b579744e82ca',
-    lessonId: 'return-on-capital',
-    version: 1,
-    ideaId: 'return-on-all-capital',
-    widgetValues: { loan: 240_000 },
-    question: 'Which return changed when the bakery borrowed more?',
-  };
-  const tutor = prepareEngineTutorQuestion(request);
-  assert.ok(tutor);
-  assert.match(tutor.fallback, /₹70,000.*₹1,10,000.*63\.64%.*₹4,50,000.*21\.33%/);
-  assert.match(tutor.instructions, /Trent: .*₹9,669 cr.*19\.13%.*PDF pp\. 213/);
-  assert.doesNotMatch(tutor.instructions, /HDFC Bank: .*illustrative after-tax operating profit/);
-  assert.equal(prepareEngineTutorQuestion({ ...request, widgetValues: { loan: 240_001 } }), null);
 });

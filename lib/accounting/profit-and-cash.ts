@@ -38,10 +38,6 @@ export const profitAndCashLesson = {
         correct: { answer: 'closing-cash', reason: 'sum-with-signs' },
         hint: 'Work out the change across the three groups first. Then apply that change to the money the bakery started with.',
       },
-      notes: [
-        'Kiran Bakes classifies its interest payments as financing cash flow. The running balance after adding any activity group is a reconciliation subtotal and represents no particular day.',
-        'Hindustan Unilever reports FY 2025–26 consolidated opening cash of ₹6,070 crore, operating cash of ₹10,999 crore, investing cash of −₹3,684 crore, financing cash of −₹10,810 crore and closing cash of ₹2,583 crore on PDF page 186. Other cash movements add ₹8 crore, combining ₹13 crore acquired in a business combination and ₹5 crore transferred with the ice cream demerger.',
-      ],
     },
     {
       id: 'add-back-noncash-costs',
@@ -77,11 +73,6 @@ export const profitAndCashLesson = {
         correct: { answer: 'profit-falls', reason: 'lower-profit-cancelled' },
         hint: 'Write the extra expense once in net profit and once as an add-back. Ask whether the oven seller receives any more cash.',
       },
-      notes: [
-        'The bakery’s starting bridge in rupees is 80,000 + 60,000 depreciation + 10,000 pay in shares − 10,000 sale gain + 30,000 interest expense − 30,000 growth in receivables − 10,000 growth in stock + 10,000 growth in supplier payables + 5,000 unpaid wages + 5,000 unpaid tax = 150,000 operating cash.',
-        'The Widget changes only the ovens’ ₹35,000 depreciation in the starting books. This moves expense and the add-back by equal, opposing amounts. Other depreciation, the tax charge, cash taxes and the oven payment stay fixed. Actual changes to tax paid could affect cash.',
-        'Swiggy’s reported net loss is on PDF page 118, and operating cash and share-based pay on page 119. Tata Steel’s reported profit is on page 422 and operating cash on page 426. Depreciation and amortisation is a component of reconciliation, with other adjustments needed to explain the full differences.',
-      ],
     },
     {
       id: 'cash-in-bills-and-stock',
@@ -118,10 +109,6 @@ export const profitAndCashLesson = {
         correct: { answer: 'both-use-cash', reason: 'two-uses-of-cash' },
         hint: 'Picture the bakery’s bank account. Think about what came in from the cafés and what went out for the flour.',
       },
-      notes: [
-        'Payment days are an illustrative estimate based on ₹3,64,000 of annual café credit sales spread evenly over a 52-week year. This assumes part of the bakery’s frozen ₹6,00,000 of sales is on credit. Changes to closing receivables and inventory adjust operating cash one for one, with opening balances and all other cash items fixed.',
-        'Trent reports stock at both dates on PDF page 213. Its FY 2025–26 cash flow statement on PDF page 215 uses a ₹243.21 crore inventory adjustment. The rounded year-end stock figures are balance sheet snapshots.',
-      ],
     },
     {
       id: 'supplier-credit-and-growth',
@@ -158,10 +145,6 @@ export const profitAndCashLesson = {
         correct: { answer: 'lower-by-four', reason: 'supplier-offset' },
         hint: 'Start with the extra profit. Deduct the amounts tied up in customer bills and stock, then account for the supplier bills the bakery has yet to pay.',
       },
-      notes: [
-        'The model adds 5% of incremental sales to net profit. Credit mix and café days are fixed, and flour used and closing stock scale with sales. Annual flour purchases equal flour used plus the increase in stock. The model multiplies purchases by payment days and divides by the 364 days in a 52-week year, rounding closing payables to whole rupees. Other adjustments stay fixed. Later payment leaves a larger liability at the cutoff and increases current-period operating cash relative to earlier payment.',
-        'Trent’s opening and closing trade payables appear on PDF page 213. Its FY 2025–26 consolidated cash flow statement on page 215 gives −₹243.21 crore for inventories, −₹196.15 crore for trade receivables and other current assets, and +₹310.68 crore for trade payables and other current liabilities. These are reported cash adjustments, with no inference about how a change in supplier payment terms affected Trent.',
-      ],
     },
   ],
   review: {

@@ -165,7 +165,6 @@ export const companyAccountsLesson = {
         loan: { min: 0, max: oven.cost, step: 10_000, initial: oven.loan },
       },
       cast: ownOweEarn,
-      notes: ['On the whole balance sheet, converting cash to equipment and financing the rest with debt leaves the bakery’s total equity unchanged at purchase. The Widget isolates how the oven is funded.'],
       checkpoint: {
         question: 'A ₹30,000 loan helps buy the same ₹1,00,000 oven. How much of the purchase does the bakery fund from its own cash?',
         answers: [

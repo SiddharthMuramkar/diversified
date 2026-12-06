@@ -23,8 +23,6 @@
   --accent: #ffffff;
   --on-accent: #05101c;
   --chart-2: #6e86c2;
-  --user: #22396f;
-  --user-text: #ffffff;
   --gain: #70d8ac;
   --loss: #ff9bad;
   color-scheme: dark;
@@ -41,8 +39,6 @@
   --accent: #05101c;
   --on-accent: #ffffff;
   --chart-2: #6e86c2;
-  --user: #22396f;
-  --user-text: #ffffff;
   --gain: #137253;
   --loss: #b2374b;
   color-scheme: light;
@@ -67,7 +63,7 @@
   --text-wordmark: clamp(1.5rem, 1.456rem + 0.1878vw, 1.75rem);       /* 24 · 26 · 28 */
   --text-prose: clamp(1.125rem, 0.9643rem + 0.1786vw, 1.25rem);       /* 18 · 18 · 20 */
   --text-body: clamp(1rem, 0.8393rem + 0.1786vw, 1.125rem);           /* 16 · 16 · 18 */
-  --text-chat: clamp(0.9375rem, 0.7768rem + 0.1786vw, 1.0625rem);     /* 15 · 15 · 17 */
+  --text-ui: clamp(0.9375rem, 0.7768rem + 0.1786vw, 1.0625rem);     /* 15 · 15 · 17 */
   --text-small: clamp(0.875rem, 0.7143rem + 0.1786vw, 1rem);          /* 14 · 14 · 16 */
   --text-caption: clamp(0.8125rem, 0.692rem + 0.1339vw, 0.9063rem);   /* 13 · 13 · 14.5 */
 
@@ -176,13 +172,6 @@ body:has(main .page-shell.full-width) :is(.site-header, .site-footer) > .page-sh
 .site-header .brand-wordmark {
   inline-size: var(--wordmark-reserved-width);
   white-space: nowrap;
-}
-
-.form-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 .button {
@@ -294,7 +283,7 @@ main:focus { outline: none; }
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  font-size: var(--text-chat);
+  font-size: var(--text-ui);
   font-weight: 400;
   line-height: 1.25;
   text-decoration: none;
@@ -353,7 +342,7 @@ main:focus { outline: none; }
 }
 
 .topic-link:hover, .topic-link[aria-current] { background: var(--raised); }
-.topic-link-title { font-size: var(--text-chat); font-weight: 500; }
+.topic-link-title { font-size: var(--text-ui); font-weight: 500; }
 .topic-link[aria-current] .topic-link-title { font-weight: 600; }
 .topic-link-meta { color: var(--muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .topic-link:hover .topic-link-meta, .topic-link[aria-current] .topic-link-meta { color: var(--text); }
@@ -1087,7 +1076,7 @@ main:focus { outline: none; }
 .landing-hero-side { display: grid; gap: var(--space-24); justify-items: start; }
 .landing-lede { color: var(--muted); }
 .landing-actions { display: flex; flex-wrap: wrap; gap: var(--space-12); }
-.landing-actions .button { padding-inline: 18px; font-size: var(--text-chat); }
+.landing-actions .button { padding-inline: 18px; font-size: var(--text-ui); }
 
 /* Links to the sections further down this page. */
 .landing-jump { justify-self: stretch; border-block-start: 1px solid var(--line); padding-block-start: var(--space-8); }
@@ -1262,9 +1251,7 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 
 .lesson-layout {
   --split-track: 8px;
-  /* The side padding of every band in both panes: the two headers, the
-     Tutor's content and conversation, the composer and the Widget pane. One
-     value, so everything in a pane starts on one edge. */
+  /* Align the headings, written Lesson and Widgets within their panes. */
   --pane-pad: clamp(14px, 1.5vw, 22px);
   display: grid;
   grid-template-columns: clamp(320px, var(--tutor-width, calc((100% - var(--split-track)) / 2)), calc(100% - var(--split-track) - 440px)) var(--split-track) minmax(0, 1fr);
@@ -1287,8 +1274,6 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 
 .lesson-panel-header,
 .lesson-content,
-.chat-log,
-.composer,
 .workspace-header,
 .workspace-scroll { padding-inline: var(--pane-pad); }
 
@@ -1339,7 +1324,7 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 }
 
 /* The Tutor's text keeps a readable line however wide the pane is drawn. */
-.lesson-copy, .tutor-copy {
+.lesson-copy {
   max-inline-size: var(--measure);
   font: 400 var(--text-prose) / 1.65 var(--font-serif), Georgia, serif;
   white-space: pre-wrap;
@@ -1354,10 +1339,6 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 .answer-option input { accent-color: var(--accent); }
 .checkpoint .button { margin-top: 4px; justify-self: start; }
 .checkpoint-feedback { color: var(--muted); font-size: var(--text-small); }
-
-.composer { margin-block-start: auto; border-top: 1px solid var(--line); padding-block: 10px 12px; }
-.composer .field-label { display: block; margin-block-end: 6px; }
-.composer .form-row { flex-wrap: nowrap; }
 
 .text-input {
   display: block;
@@ -1374,15 +1355,6 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 /* A hint is text, so it takes the muted token and not the browser's grey,
    which falls under 4.5:1 on the dark page. Firefox would dim it further. */
 .text-input::placeholder { color: var(--muted); opacity: 1; }
-
-.composer .text-input { flex: 1 1 auto; inline-size: 100%; }
-.chat-log { display: grid; gap: 15px; padding-block: 10px 18px; }
-.chat-log:empty { display: none; }
-.chat-turn { display: grid; gap: 10px; }
-.chat-user { justify-self: end; padding: 9px 12px; max-inline-size: 90%; border-radius: 12px 12px 4px 12px; background: var(--user); color: var(--user-text); font-size: var(--text-chat); line-height: 1.47; }
-.chat-tutor > .eyebrow { margin-bottom: 4px; }
-.chat-tutor .button { margin-top: 5px; }
-.tutor-notice { color: var(--muted); font-size: var(--text-small); margin-block-start: 7px; }
 
 /* The visible seam is narrow. The separator has a 44px hit area over it. */
 .splitter {
@@ -1448,7 +1420,6 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 .workspace-scroll { padding-block: var(--space-12); container: workspace / inline-size; }
 .split-reset.button { color: var(--muted); font-size: var(--text-caption); }
 .lesson-workspace-jump { display: none; }
-.comparison-jump { display: inline-flex; align-items: center; min-block-size: var(--target); margin-inline-start: var(--space-12); font-size: var(--text-small); color: var(--muted); }
 .pane-scroll { min-block-size: 0; }
 .pane-scroll:focus-visible { outline-offset: -3px; }
 
@@ -1463,8 +1434,7 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
   }
-  .lesson-panel-header, .workspace-header, .composer { flex: none; }
-  .comparison-jump { display: none; }
+  .lesson-panel-header, .workspace-header { flex: none; }
 }
 
 .widget-stack { display: grid; grid-template-columns: minmax(0, 760px); align-items: start; gap: var(--space-16); }
@@ -1504,7 +1474,7 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 .widget-header h3 { font: 500 1.65rem / 1.2 var(--font-serif), Georgia, serif; }
 .widget-header :is(.eyebrow, .widget-header-row) + h3 { margin-block-start: 4px; }
 .widget-header p:not(.eyebrow), .widget-footnote { color: var(--muted); font-size: var(--text-small); }
-.widget-header p:not(.eyebrow) { font-size: var(--text-chat); }
+.widget-header p:not(.eyebrow) { font-size: var(--text-ui); }
 .widget-header h3 + p { margin-top: 5px; }
 .widget-header.with-action { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .widget-header-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
@@ -1688,11 +1658,6 @@ body:has(main .lesson-workspace-page) .site-header > .page-shell {
 @container tutor (width < 17rem) {
   .phase-list.engine-phase-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.engine-composer .text-input { font-size: max(1rem, 1em); }
-.engine-composer .button { flex-shrink: 0; }
-.engine-chat { overflow-wrap: anywhere; }
-.engine-chat .tutor-copy + .tutor-copy { margin-block-start: 10px; }
 
 .engine-tutor .lesson-copy + .lesson-copy { margin-block-start: var(--space-12); }
 .engine-tutor :is(.checkpoint, .engine-cast) { margin-block-start: var(--space-16); }

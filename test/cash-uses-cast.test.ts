@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeCashUsesCast, getCashUsesCast } from '../lib/accounting/cash-uses-cast';
+import { getCashUsesCast } from '../lib/accounting/cash-uses-cast';
 
 test('Trent shows capital spending separately from its investing cash total', () => {
   const { examples } = getCashUsesCast('reinvest');
   assert.equal(examples[0].companyName, 'Trent');
   assert.deepEqual(examples[0].rows.map(({ value }) => value), [-1_763, -1_578]);
   assert.match(examples[0].sources[0].href, /Annual_Report_FY_2025-26\.pdf#page=215$/);
-  assert.match(describeCashUsesCast('reinvest'), /Trent.*₹1,763 crore.*PDF p\. 215/);
 });
 
 test('Tata Steel shows movements of principal and interest separately', () => {
@@ -48,8 +47,7 @@ test('the cash activity comparison uses all seven Cast reports and cites the ban
   assert.deepEqual(comparison.rows[4].sources.map(({ href }) => new URL(href).hash), ['#page=473', '#page=474', '#page=472']);
   assert.equal(examples[0].rows[0].value, 10_000);
 
-  const tutor = describeCashUsesCast('payout-capacity');
-  assert.match(tutor, /HDFC Bank.*interest expended.*accrual/i);
-  assert.match(tutor, /six other companies.*interest.*financing/i);
-  assert.match(tutor, /Tata Steel.*₹35,064 crore.*PDF p\. 426.*PDF p\. 427/);
+  assert.match(comparison.explanation, /HDFC Bank.*interest expended.*accrual/i);
+  assert.match(comparison.explanation, /six other companies.*interest.*financing/i);
+  assert.deepEqual(comparison.rows[3].sources.map(({ href }) => new URL(href).hash), ['#page=426', '#page=427']);
 });

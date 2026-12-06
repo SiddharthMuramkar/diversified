@@ -18,23 +18,20 @@ import {
 import type { TopicLink } from "../lib/site-nav";
 import WidgetShell, { WidgetTopic } from "./widget-shell";
 
-export const comparisonSchema = z.object({
-  baselineRateBps: z.literal(BASELINE_RATE_BPS),
-  rateBps: rateSchema,
-  highlight: z.literal("futureCashFlow"),
-});
+const comparisonSchema = z.object({ rateBps: rateSchema });
 
-export type Comparison = z.infer<typeof comparisonSchema>;
 export const COMPARISON_WIDGET_ID = "comparison";
+export const COMPARISON_TOGGLE_ID = "compare-starting-rate";
 
 type WorkspaceControls = {
   topicLink: TopicLink;
   rateBps: number;
   changeRate: (rateBps: number) => void;
+  toggleComparison?: () => void;
   closeComparison: () => void;
 };
 
-const WidgetControls = createContext<WorkspaceControls | null>(null);
+const WidgetControls = createContext<(WorkspaceControls & { comparisonOpen: boolean }) | null>(null);
 
 const catalog = defineCatalog(schema, {
   components: {
@@ -44,7 +41,7 @@ const catalog = defineCatalog(schema, {
     },
     PresentValueComparison: {
       props: comparisonSchema,
-      description: "Compare the starting rate and the rate captured when the learner asked.",
+      description: "Compare the starting rate and the rate selected by the learner.",
     },
   },
   actions: {},
@@ -53,7 +50,7 @@ const catalog = defineCatalog(schema, {
 const { registry } = defineRegistry(catalog, {
   components: {
     PresentValueExperiment: Experiment,
-    PresentValueComparison: ({ props }) => <ComparisonWidget comparison={props} />,
+    PresentValueComparison: ({ props }) => <ComparisonWidget rateBps={props.rateBps} />,
   },
 });
 
@@ -71,16 +68,16 @@ const experimentSpec: Spec = {
 const discountFactorFormat = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 export default function LessonWidgets({
-  comparison,
+  comparisonRate,
   ...controls
-}: WorkspaceControls & { comparison?: Comparison }) {
-  const comparisonSpec: Spec | undefined = comparison && {
+}: WorkspaceControls & { comparisonRate?: number }) {
+  const comparisonSpec: Spec | undefined = comparisonRate === undefined ? undefined : {
     root: "comparison",
-    elements: { comparison: { type: "PresentValueComparison", props: comparison, children: [] } },
+    elements: { comparison: { type: "PresentValueComparison", props: { rateBps: comparisonRate }, children: [] } },
   };
 
   return (
-    <WidgetControls.Provider value={controls}>
+    <WidgetControls.Provider value={{ ...controls, comparisonOpen: comparisonRate !== undefined }}>
       <JSONUIProvider registry={registry}>
         <div className="widget-stack">
           <Renderer spec={experimentSpec} registry={registry} />
@@ -92,7 +89,7 @@ export default function LessonWidgets({
 }
 
 function Experiment() {
-  const { topicLink, rateBps, changeRate } = useWidgetControls();
+  const { topicLink, rateBps, changeRate, comparisonOpen, toggleComparison } = useWidgetControls();
   const id = useId();
   const [rateDraft, setRateDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -188,6 +185,18 @@ function Experiment() {
           <p>A higher rate grows money faster, so a smaller amount today can reach the same payment in a year.</p>
         </figcaption>
       </figure>
+      {toggleComparison && (
+        <button
+          className="button"
+          id={COMPARISON_TOGGLE_ID}
+          type="button"
+          aria-expanded={comparisonOpen}
+          aria-controls={comparisonOpen ? COMPARISON_WIDGET_ID : undefined}
+          onClick={toggleComparison}
+        >
+          {comparisonOpen ? "Hide comparison" : "Compare with the starting rate"}
+        </button>
+      )}
     </WidgetShell>
   );
 }
@@ -209,37 +218,36 @@ function ValueDelta({ from, to, suffix }: { from: number; to: number; suffix: st
   );
 }
 
-function ComparisonWidget({ comparison }: { comparison: Comparison }) {
+function ComparisonWidget({ rateBps }: { rateBps: number }) {
   const { closeComparison } = useWidgetControls();
   const id = useId();
   const payment = formatRupees(FUTURE_CASH_FLOW_PAISE);
-  const before = presentValuePaise(FUTURE_CASH_FLOW_PAISE, comparison.baselineRateBps);
-  const after = presentValuePaise(FUTURE_CASH_FLOW_PAISE, comparison.rateBps);
+  const before = presentValuePaise(FUTURE_CASH_FLOW_PAISE, BASELINE_RATE_BPS);
+  const after = presentValuePaise(FUTURE_CASH_FLOW_PAISE, rateBps);
 
   return (
     <WidgetShell className="comparison-widget" id={COMPARISON_WIDGET_ID} tabIndex={-1} aria-labelledby={`${id}-title`}>
       <header className="widget-header with-action">
         <div>
-          <p className="eyebrow">Your question</p>
           <h3 id={`${id}-title`}>Compare discount rates</h3>
-          <p>Present value in the scenarios captured for your question.</p>
+          <p>See the present value at the starting rate and the rate you selected.</p>
         </div>
         <button className="button" type="button" onClick={closeComparison}>Close comparison</button>
       </header>
       <table className="comparison-table">
-        <caption className="visually-hidden">Starting and captured scenarios</caption>
+        <caption className="visually-hidden">Starting and selected discount rates</caption>
         <thead>
           <tr>
             <th scope="col">Scenario</th>
             <th scope="col">Starting</th>
-            <th scope="col">When you asked</th>
+            <th scope="col">Selected</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <th scope="row">Discount rate</th>
-            <td>{formatRate(comparison.baselineRateBps)}</td>
-            <td>{formatRate(comparison.rateBps)}</td>
+            <td>{formatRate(BASELINE_RATE_BPS)}</td>
+            <td>{formatRate(rateBps)}</td>
           </tr>
           <tr className="comparison-result">
             <th scope="row">Present value today</th>

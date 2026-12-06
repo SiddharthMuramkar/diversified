@@ -1,8 +1,8 @@
 import { cast, type CastCompany, type CastFigure } from './cast';
 import { debtCapitalOperands, debtToCapital, grossDebt } from './debt-maths';
 import { moneyInCrore } from './margin-scenario';
-import { formatRatio, ratioValue, type RatioComparisonRow, type RatioSource } from './ratios';
-import { debtFormat, debtLabels, type DebtVariant } from './debt-scenario';
+import type { RatioComparisonRow, RatioSource } from './ratios';
+import type { DebtVariant } from './debt-scenario';
 
 function sourcePages(company: CastCompany, ...figures: readonly CastFigure[]): RatioSource {
   return {
@@ -86,13 +86,3 @@ export const debtMarketExample = hul && hul.marketValue !== undefined && hul.mar
   bookRatio: debtToCapital(hul.debt, hul.equity), marketRatio: debtToCapital(hul.debt, hul.marketValue),
   source: hul.marketSource,
 } : null;
-
-export function describeDebtComparison(variant: DebtVariant, basis: string): string {
-  const labels = debtLabels(variant, basis);
-  const rows = getCastDebtRows(variant, basis).map(({ name, numerator, denominator, source, note }) =>
-    `${name}: ${labels.numerator} ${moneyInCrore(numerator)}, ${labels.denominator} ${moneyInCrore(denominator)}, ${labels.result} ${formatRatio(ratioValue(numerator, denominator), debtFormat(variant))}. ${note ?? ''} PDF pp. ${source?.pages.join(', ')}.`);
-  const market = variant === 'capital' && debtMarketExample
-    ? ` ${debtMarketExample.name}: gross debt ${moneyInCrore(debtMarketExample.debt)}, group book equity ${moneyInCrore(debtMarketExample.equity)} yields ${formatRatio(debtMarketExample.bookRatio, 'percent')}; listed parent market capitalisation ${moneyInCrore(debtMarketExample.marketValue)} yields an approximate hybrid share ${formatRatio(debtMarketExample.marketRatio, 'percent')} retaining book debt. PDF pp. ${debtMarketExample.source.pages.join(', ')}.`
-    : '';
-  return `The Cast's FY 2025–26 simplified consolidated comparisons (₹ crore). ${bankDebtScope} ${castDebtExplanations[variant]} ${rows.join(' ')}${market}`;
-}

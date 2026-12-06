@@ -41,10 +41,6 @@ export const whereCashGoesLesson = {
         correct: { answer: 'cash-piece', reason: 'acquire-with-cash' },
         hint: 'Picture what the seller receives. Which part changes the bakery’s bank balance?',
       },
-      notes: [
-        'The second shop is a what-if on the FY 2025–26 bakery books. The Widget assumes the purchase is wholly paid in cash and uses straight-line depreciation with five years of useful life, zero residual value and a full quarter in service. It holds the tax charge and tax paid fixed.',
-        'Trent’s consolidated cash flow statement distinguishes purchase of property, plant and equipment and investment property from net investing cash. Both are on FY 2025–26 PDF page 215.',
-      ],
     },
     {
       id: 'borrow-and-repay',
@@ -80,10 +76,6 @@ export const whereCashGoesLesson = {
         correct: { answer: 'principal-net', reason: 'repayment-minus-interest' },
         hint: 'Separate the interest from the transfer to find how much borrowed money the bakery returned.',
       },
-      notes: [
-        'The model starts with ₹90,000 of outstanding bank principal. Interest paid, lease principal and other movements follow the recorded year. Interest would depend on loan terms and timing in a full forecast.',
-        'Tata Steel’s consolidated cash flow statement reports long-term borrowing proceeds and repayments, net short-term borrowing, lease principal payments and cash interest on FY 2025–26 PDF page 427. Its operating cash is on PDF page 426.',
-      ],
     },
     {
       id: 'return-cash-to-owners',
@@ -117,10 +109,6 @@ export const whereCashGoesLesson = {
         correct: { answer: 'larger-fraction', reason: 'fewer-shares-after' },
         hint: 'Check whether Sam sold a share. Then count the shares still outstanding after the bakery retires 40.',
       },
-      notes: [
-        'The illustrative share count and buyback price are teaching assumptions. The model replaces the recorded ₹30,000 dividend with a ₹30,000 buyback and holds other cash movements and results fixed. No transaction costs or owner taxes are modelled.',
-        'Hindustan Unilever’s dividends paid are on FY 2025–26 PDF page 186. Sun Pharma reports purchases of non-controlling interests in subsidiaries on PDF page 246. The latter is distinct from repurchasing stock in the listed parent.',
-      ],
     },
     {
       id: 'cash-left-after-reinvestment',
@@ -155,11 +143,6 @@ export const whereCashGoesLesson = {
         correct: { answer: 'cash-after-lenders', reason: 'include-net-spending' },
         hint: 'Give the equipment sale and the new loan positive signs. Which lender payments still have to come out of the operating total?',
       },
-      notes: [
-        'The bakery starts with ₹60,000 before owner payouts, on a net reinvestment basis. ₹1,50,000 − ₹1,00,000 + ₹30,000 + ₹60,000 − ₹30,000 − ₹20,000 − ₹30,000 = ₹60,000. The original ₹30,000 dividend leaves a ₹30,000 increase in cash. At ₹1,00,000 of extra spending, it leaves a ₹70,000 decrease and ₹30,000 of closing cash.',
-        'A positive model result describes a period’s cash left under these assumptions. A company also weighs the cash balance, future commitments and payout restrictions when choosing whether to pay it out.',
-        'The Cast comparison presents reported cash flow group totals. Use the bakery bridge to learn how to calculate payout capacity. Swiggy’s FY 2025–26 equity issue proceeds on PDF page 119 were ₹10,000 crore. Hindustan Unilever’s dividends paid on PDF page 186 were ₹10,124 crore.',
-      ],
     },
   ],
   review: {

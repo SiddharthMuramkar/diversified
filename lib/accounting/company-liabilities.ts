@@ -38,10 +38,6 @@ export const companyLiabilities: LessonDefinition = {
         correct: { answer: 'loan-and-lease', reason: 'financing' },
         hint: 'Ask which amounts arose from obtaining financing or using a leased asset. Read each line’s origin separately from its payment date.',
       },
-      notes: [
-        'For the borrowing total in this Lesson include current and later principal on loans and leases, and bonds where applicable. The everyday balances shown for Kiran Bakes come from trade payables, wages due and tax due.',
-        'HDFC Bank’s consolidated FY 2025–26 balance sheet presents deposits separately from borrowings. Deposits are a funding liability in banking. The simplified “other liabilities” line is broader than trade payables and can include different kinds of obligations.',
-      ],
     },
     {
       id: 'debt-maturity',
@@ -77,10 +73,6 @@ export const companyLiabilities: LessonDefinition = {
         correct: { answer: 'new-total', reason: 'fixed-lease' },
         hint: 'Work out the new first-year bank instalment on its own. Then look at what the shop lease still requires that same year.',
       },
-      notes: [
-        'The three-year Widget setting shows the uneven booked bank maturities. Alternative terms split the same bank principal evenly and preserve every lease instalment. No future interest rate or future interest payment is assumed.',
-        'Tata Steel’s consolidated borrowings maturities on PDF page 488 exclude leases. Its reported current and non-current carrying amounts for lease liabilities appear separately on PDF page 421. An accounting adjustment reconciles the borrowings maturity total to the carrying amount.',
-      ],
     },
     {
       id: 'equity-history',
@@ -117,11 +109,6 @@ export const companyLiabilities: LessonDefinition = {
         correct: { answer: 'closing-equity', reason: 'retained-once' },
         hint: 'Work out how much of the ₹35,000 profit the bakery keeps. Add that amount and the owners’ new contribution to the opening figure.',
       },
-      notes: [
-        'Net profit less payouts is the addition to retained profit in the bakery model. When a learner says profit kept, avoid subtracting the payout a second time. Net losses lower equity even with zero payout.',
-        'The bakery’s ₹10,000 share issue in 2025–26 was compensation, with no cash raised. The 2026–27 starting assumptions repeat the initial profit and payout figures with no further share issue.',
-        'Hindustan Unilever’s ₹10,124 crore is dividends paid from the cash flow statement, PDF page 186. Swiggy closes with ₹18,314 crore of consolidated equity, up from ₹10,220 crore, PDF page 117. Its loss and cash from issuing shares appear on PDF pages 118 and 119. The full statement of changes in equity reconciles additional movements.',
-      ],
     },
     {
       id: 'book-vs-market',
@@ -158,11 +145,6 @@ export const companyLiabilities: LessonDefinition = {
         correct: { answer: 'negative-equity', reason: 'recorded-remainder' },
         hint: 'Use the amounts on the balance sheet to work out what remains after liabilities. Let the direction of the difference tell you its sign.',
       },
-      notes: [
-        'The market Widget is a loss scenario applied to recorded assets. It holds liabilities fixed and shows no bakery share price or market cap. Book equity of zero occurs when losses reduce assets to the level of recorded liabilities.',
-        'A negative book figure means recorded liabilities exceed recorded assets. Market capitalisation concerns the listed parent shares and can be positive when consolidated book equity is negative. No buy or sell conclusion follows from the gap.',
-        'Cast market values are frozen around the FY 2025–26 year end. When comparing with consolidated book equity, identify the scope difference where the group includes other investors’ stakes in controlled subsidiaries.',
-      ],
     },
   ],
   review: {

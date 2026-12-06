@@ -40,10 +40,6 @@ export const returnOnCapitalLesson = {
         correct: { answer: 'book-based', reason: 'match-net-to-stock' },
         hint: 'Use the owners’ money the balance sheet records on the closing date. Put the year’s profit above the division.',
       },
-      notes: [
-        'FY 2024–25 closes with ₹1,70,000 of equity, carried into FY 2025–26 as the opening equity. ROE rises from 29.41% to 34.78%. Net profit grows 60%, while equity grows about 35.29%. This is an annual ratio on end-of-year book values.',
-        'HDFC Bank uses whole-group net profit (₹79,219 cr, FY 2025–26 PDF p. 472) and whole-group closing equity (₹6,08,444 cr, p. 471), both including minority interests. Its ROE is 13.02% on our convention. The bank appears only for ROE in this Lesson. Hindustan Unilever net profit in the ROE includes ₹4,407 cr from discontinued operations, on PDF p. 184.',
-      ],
     },
     {
       id: 'return-on-all-capital',
@@ -79,11 +75,6 @@ export const returnOnCapitalLesson = {
         correct: { answer: 'after-tax-over-capital', reason: 'all-funders' },
         hint: 'Combine closing equity and debt. Reduce operating profit by the assumed tax before dividing.',
       },
-      notes: [
-        'The bank loan scenario pivots around the closing loan of ₹1,20,000 and equity of ₹2,30,000. Bank interest of ₹10,000 divided by that recorded closing balance gives the illustrative full-year rate of 8⅓%. The lease debt remains ₹1,00,000, lease interest remains ₹20,000, the van gain remains ₹10,000 and the net-profit tax charge remains ₹20,000.',
-        'Loan of zero gives closing equity ₹3,50,000, net profit ₹90,000 and ROE 25.71%. Loan of ₹2,40,000 gives equity ₹1,10,000, net profit ₹70,000 and ROE 63.64%. Gross capital stays ₹4,50,000 and after-tax operating profit stays ₹96,000, so all-capital return is 21.33% in both. Gross capital does not subtract cash or include everyday trade dues.',
-        'Tata Steel closing gross invested capital is ₹1,96,161 cr (PDF p. 421). Operating profit before the illustrative tax is ₹22,398 cr (p. 422). Trent closing gross invested capital is ₹9,669 cr and operating profit is ₹2,312 cr (p. 213). The common 20% calculation gives 19.13% for Trent and 9.13% for Tata Steel. Use the Widget’s linked annual report pages as source pointers.',
-      ],
     },
     {
       id: 'sales-per-rupee',
@@ -119,10 +110,6 @@ export const returnOnCapitalLesson = {
         correct: { answer: 'sales-per-capital', reason: 'use-sales' },
         hint: 'The question asks for sales from each invested rupee. Keep annual sales above the division.',
       },
-      notes: [
-        'Recorded turnover is ₹6,00,000 / ₹4,50,000 = 4/3. ₹9,00,000 gives 2× and ₹4,50,000 gives 1× with that capital fixed. Below 1×, each rupee of closing capital supported less than one rupee of annual sales.',
-        'Trent reports ₹20,074 cr of sales and has ₹9,669 cr of closing gross invested capital on FY 2025–26 PDF p. 213, about 2.08×. Sun Pharma reports ₹58,462 cr of sales (p. 242) and has ₹88,508 cr of closing capital (p. 241), about 0.66×. Their industries are illustrations for thinking about how capital is used. No one-year comparison establishes why the rates differ.',
-      ],
     },
     {
       id: 'capital-for-growth',
@@ -158,10 +145,6 @@ export const returnOnCapitalLesson = {
         correct: { answer: 'extra-capital', reason: 'divide-increase-by-turnover' },
         hint: 'Work out the extra sales first. Each invested rupee supports ₹1.60 of those sales.',
       },
-      notes: [
-        'At the target of ₹7,20,000, extra sales are ₹1,20,000 and additional closing gross capital is ₹90,000. At ₹8,40,000 it is ₹1,80,000. At recorded sales of ₹6,00,000 there is no incremental requirement. The formula divides the sales increase by exact measured sales per rupee, and assumes that rate holds for additional sales.',
-        'The Cast compares incremental capital per ₹100 of additional sales at each firm’s own measured turnover. At frozen FY 2025–26 figures, Trent needs about ₹48.17 and Sun Pharma about ₹151.39. These figures apply the assumption to equal additional sales. They are illustrative, not reported targets or financing plans.',
-      ],
     },
   ],
   review: {

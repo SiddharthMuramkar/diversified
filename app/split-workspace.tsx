@@ -2,7 +2,7 @@
 
 import {
   useEffect, useRef, useState,
-  type CSSProperties, type ReactNode, type Ref, type UIEventHandler,
+  type CSSProperties, type ReactNode, type Ref,
 } from "react";
 
 const MIN_TUTOR = 320;
@@ -22,9 +22,7 @@ export default function SplitWorkspace({
   children,
   heading,
   tutor,
-  composer,
   tutorScrollRef,
-  onTutorScroll,
   wideToken = null,
   wideWidgetId,
   workspaceResetKey,
@@ -32,9 +30,7 @@ export default function SplitWorkspace({
   children: ReactNode;
   heading: ReactNode;
   tutor: ReactNode;
-  composer: ReactNode;
   tutorScrollRef?: Ref<HTMLDivElement>;
-  onTutorScroll?: UIEventHandler<HTMLDivElement>;
   wideToken?: string | null;
   wideWidgetId?: string;
   workspaceResetKey?: string;
@@ -136,10 +132,9 @@ export default function SplitWorkspace({
             {heading}
             <a className="lesson-workspace-jump" href="#lesson-workspace">Jump to Workspace</a>
           </header>
-          <div className="tutor-scroll pane-scroll" ref={tutorScrollRef} onScroll={onTutorScroll} tabIndex={0} role="region" aria-label="Lesson and Tutor conversation">
+          <div className="tutor-scroll pane-scroll" ref={tutorScrollRef} tabIndex={0} role="region" aria-label="Written Lesson">
             {tutor}
           </div>
-          {composer}
         </section>
         <div
           className="splitter"

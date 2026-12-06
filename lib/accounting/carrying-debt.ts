@@ -45,11 +45,6 @@ export const carryingDebtLesson = {
         correct: { answer: 'net-share', reason: 'count-all-debt' },
         hint: 'Find net debt first. The numerator and the debt part of the denominator must be the same amount.',
       },
-      notes: [
-        'Kiran Bakes FY 2025–26 closes with bank debt ₹1,20,000, lease debt ₹1,00,000, equity ₹2,30,000 and cash ₹1,30,000. Gross debt/capital = ₹2,20,000 / ₹4,50,000 = 48.89%. Net debt/capital = ₹90,000 / ₹3,20,000 = 28.125%. The selected hypothetical loan and cash are independent closing balances, other assets adjust, and the current/long-term split is not modelled by this Widget. A ₹3,60,000 bank loan gives ₹4,60,000 gross debt and a 66.67% gross debt share. Net debt can be negative when cash exceeds gross debt. A nonpositive capital denominator does not give a usable ratio.',
-        'Tata Steel closes with ₹84,956 cr of borrowing, ₹7,425 cr of lease debt and ₹1,03,780 cr of equity (FY 2025–26 PDF p. 421), and ₹8,885 cr of cash (p. 420). Hindustan Unilever reports zero borrowings, ₹1,478 cr of lease debt, ₹49,008 cr book equity and ₹2,583 cr cash (p. 183). Its market value of shares is ₹4,83,029 cr (p. 124); keeping debt at book value gives a gross debt share of about 0.31%, compared with 2.93% on book equity.',
-        'Swiggy reports ₹100 cr of borrowings, ₹2,451 cr of lease debt, ₹2,747 cr cash and ₹18,314 cr equity (p. 117); its net debt is −₹196 cr. The negative numerator indicates a net cash balance, though its lease and loan commitments persist. HDFC Bank is excluded since borrowing and taking deposits are inputs to its lending business. Use consolidated closing book figures consistently for all six companies except the explicitly separate market-equity illustration.',
-      ],
     },
     {
       id: 'debt-to-earnings',
@@ -85,11 +80,6 @@ export const carryingDebtLesson = {
         correct: { answer: 'debt-to-ebitda', reason: 'build-ebitda' },
         hint: 'Build both totals. The debt amount covers loans and leases, and EBITDA adds the corresponding noncash asset-use charges back to operating profit.',
       },
-      notes: [
-        'Kiran’s ₹1,20,000 operating profit plus depreciation of ₹60,000 (ovens ₹35,000, fittings ₹5,000, lease asset ₹20,000) gives EBITDA ₹1,80,000. Recorded gross debt/EBITDA = 1.22×. At a bank loan of ₹2,40,000, gross debt is ₹3,40,000 and the multiple is about 1.89×. At ₹2,70,000, gross debt is ₹3,70,000 and the ratio about 2.06×. At zero bank borrowing, the ₹1,00,000 lease debt leaves a multiple of 0.56×. This is a balance sheet to annual earnings comparison, not years to repay or a substitute for cash flow.',
-        'Cast EBITDA uses matched operating profit and operating depreciation/amortisation. Tata Steel ₹22,398 cr operating profit + ₹11,955 cr D&A = ₹34,353 cr (p. 422); gross debt ₹92,381 cr (p. 421) / EBITDA ≈ 2.69×. Trent ₹2,312 cr + ₹1,361 cr = ₹3,673 cr; gross debt ₹2,561 cr (p. 213) / EBITDA ≈ 0.70×. Hindustan Unilever uses continuing-operations D&A of ₹1,333 cr (p. 184) rather than the cash-flow figure of ₹1,436 cr (p. 186), so its EBITDA is ₹15,054 cr and gross debt/EBITDA ≈ 0.10×.',
-        'ONGC’s Note 43 (p. 570) in ₹ crore gives depreciation ₹18,087.842 cr, depletion ₹18,937.873 cr and separate amortisation ₹236.829 cr; total ₹37,262.544 cr. This excludes impairment. Swiggy ₹4,448 cr operating loss plus D&A ₹1,217 cr = EBITDA −₹3,231 cr (p. 118); the positive gross debt divided by negative EBITDA does not describe a usable debt-to-earnings multiple. Zero or negative EBITDA is unavailable.',
-      ],
     },
     {
       id: 'interest-cover',
@@ -125,10 +115,6 @@ export const carryingDebtLesson = {
         correct: { answer: 'all-interest', reason: 'profit-over-interest' },
         hint: 'Add all of the interest expenses together. Operating profit goes above the division.',
       },
-      notes: [
-        'The FY 2025–26 bakery’s ₹30,000 of interest expense contains ₹10,000 bank interest and ₹20,000 lease interest. Baseline ₹1,20,000 / ₹30,000 = 4×. On hypothetical operating profit of ₹60,000 the cover is 2×, ₹30,000 is 1×, ₹15,000 is 0.5× (accounting shortfall ₹15,000), and zero profit gives 0×. Operating profit −₹15,000 gives −0.5×, which is a loss and no positive interest cover. With interest expense zero the ratio is unavailable. All cover scenarios hold interest expense fixed.',
-        'Tata Steel operating profit ₹22,398 cr and finance cost ₹7,167 cr (p. 422) give ≈3.13× cover. Hindustan Unilever continuing operating profit ₹13,721 cr and finance cost ₹410 cr (p. 184) give ≈33.47× cover. Swiggy −₹4,448 cr operating profit and ₹200 cr interest expense (p. 118) yield −22.24×, indicating operating losses and no positive earnings to cover interest. Use the income-statement interest expense, rather than the different amount classified as cash interest paid in the cash flow statement.',
-      ],
     },
     {
       id: 'short-term-cushion',
@@ -164,10 +150,6 @@ export const carryingDebtLesson = {
         correct: { answer: 'exclude-stock', reason: 'match-current-items' },
         hint: 'Remove stock from current assets. The denominator is still the total obligations due within a year, including amounts that are not borrowing.',
       },
-      notes: [
-        'Kiran Bakes closes with current assets ₹2,20,000 (cash ₹1,30,000, receivables ₹50,000, inventory ₹40,000) and current liabilities ₹1,00,000. Current ratio = 2.2× and simplified quick ratio = 1.8×. The inventory scenario holds cash ₹1,30,000 and combined receivables plus inventory ₹90,000 fixed, so receivables fall as stock rises. At inventory ₹80,000, current ratio holds at 2.2×, quick ratio falls to 1.4× and receivables are ₹10,000. When inventory is zero both measures equal 2.2×. A nonpositive current liabilities denominator is unavailable.',
-        'Trent FY 2025–26 closing current assets ₹4,058 cr, inventory ₹2,289 cr and current liabilities ₹3,211 cr (PDF p. 213) imply 1.26× current and 0.55× simplified quick ratios. Tata Steel closing current assets ₹72,265 cr and inventory ₹47,249 cr (p. 420) with current liabilities ₹96,918 cr (p. 421) imply 0.75× current and 0.26× quick ratios. Hindustan Unilever closing current assets ₹19,021 cr, inventory ₹4,789 cr and current liabilities ₹15,549 cr (p. 183) imply 1.22× current and 0.92× quick. These ratios apply to reported balance-sheet amounts at the closing date, with the simplified quick ratio excluding inventory only.',
-      ],
     },
   ],
   review: {

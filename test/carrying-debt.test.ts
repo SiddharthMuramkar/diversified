@@ -55,7 +55,6 @@ test('the six nonbank Cast companies use the same debt and matched operating ear
 
 import { findEngineLesson } from '../lib/engine-lessons';
 import { initialWidgetInputs, parseWidgetInputs } from '../lib/lesson-engine';
-import { prepareEngineTutorQuestion } from '../lib/server/engine-tutor';
 import { getKiranDebt } from '../lib/accounting/debt-scenario';
 import { debtMarketExample, getCastDebtRows } from '../lib/accounting/debt-cast';
 
@@ -94,22 +93,6 @@ test('the engine exposes all four debt Widgets and validates only supported scen
   assert.equal(parseWidgetInputs(lesson.ideas[3].widget, { inventory: 100000, basis: 'quick' }), null);
 });
 
-test('every Tutor question captures the current bakery state and grounded Cast comparison', () => {
-  const requests = [
-    { ideaId: 'debt-share', widgetValues: { loan: 120_000, cash: 260_000, basis: 'net' }, answer: /Net cash of ₹40,000/, cast: /Swiggy: Net debt −₹196 cr/ },
-    { ideaId: 'debt-to-earnings', widgetValues: { loan: 240_000 }, answer: /1\.89×/, cast: /Tata Steel: Gross debt ₹92,381 cr, Annual EBITDA ₹34,353 cr, Debt to EBITDA 2\.69×/ },
-    { ideaId: 'interest-cover', widgetValues: { profit: -15_000 }, answer: /−0\.5×.*no positive interest cover/, cast: /Hindustan Unilever: Operating profit ₹13,721 cr, Interest expense ₹410 cr, Interest cover 33\.47×/ },
-    { ideaId: 'short-term-cushion', widgetValues: { inventory: 90_000, basis: 'quick' }, answer: /1\.3×/, cast: /Trent: Assets less inventory ₹1,769 cr, Current liabilities ₹3,211 cr, Quick ratio 0\.55×/ },
-  ];
-  for (const { ideaId, widgetValues, answer, cast } of requests) {
-    const tutor = prepareEngineTutorQuestion({
-      lessonId: 'carrying-debt', version: 2, questionId: 'f9311b3a-0ed2-4f2d-b6a5-b579744e82ca',
-      ideaId, widgetValues, question: 'What does this number mean?',
-    });
-    assert.ok(tutor);
-    assert.match(tutor.fallback, answer);
-    assert.match(tutor.instructions, cast);
-    assert.match(tutor.instructions, /HDFC Bank is omitted/);
-  }
+test('the Cast explains why an earnings multiple can be unavailable', () => {
   assert.match(getCastDebtRows('earnings', '').find(({ name }) => name === 'Swiggy')?.note ?? '', /multiple is unavailable/);
 });

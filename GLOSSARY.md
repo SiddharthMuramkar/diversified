@@ -22,4 +22,4 @@
 
 **Widget palette**: The colors a **Widget** uses to explain its teaching idea, independent of the site palette. Green can indicate gains or upward movement, red can indicate losses or downward movement, and orange can indicate risk or uncertainty.
 
-**Tutor**: The written guide that explains a **Lesson** and answers the learner's questions about it. _Avoid:_ chatbot, assistant.
+**Tutor**: The written guide that explains a **Lesson** and leads the learner through its **Checkpoints**.
