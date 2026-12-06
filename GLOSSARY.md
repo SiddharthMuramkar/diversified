@@ -10,9 +10,11 @@
 
 **Lesson workspace**: The focused learning view of an Available **Lesson**, pairing the **Tutor** with the learner's **Widgets**.
 
-**Key idea**: One claim a **Lesson** teaches, proved by one **Widget** and closed by one **Checkpoint**. _Avoid:_ part, section, step.
+**Key idea**: One claim a **Lesson** teaches. In the adaptive pilot, the **Tutor** can revisit it without a fixed **Widget** or a required **Checkpoint**. _Avoid:_ part, section, step.
 
-**Checkpoint**: The question that ends a **Key idea**. The learner answers it correctly before moving to the next Key idea. _Avoid:_ quiz, test.
+**Checkpoint**: In the adaptive pilot, an optional question the **Tutor** uses to check understanding during teaching, not a condition for moving on. Existing Lessons use a required **Checkpoint** at the end of each **Key idea**. _Avoid:_ quiz, test.
+
+**Final assessment**: A short, learner-started assessment of the pilot **Lesson**’s required outcomes. A question the **Tutor** helped the learner answer is practice; a similar question lets the learner demonstrate what they understood.
 
 **Kiran Bakes**: The invented bakery that every accounting **Lesson** uses first to show a **Key idea**, before the **Cast**. _Avoid:_ sample company, toy example.
 
@@ -22,4 +24,4 @@
 
 **Widget palette**: The colors a **Widget** uses to explain its teaching idea, independent of the site palette. Green can indicate gains or upward movement, red can indicate losses or downward movement, and orange can indicate risk or uncertainty.
 
-**Tutor**: The written guide that explains a **Lesson** and leads the learner through its **Checkpoints**.
+**Tutor**: The guide that explains a **Lesson**. In the adaptive pilot, it adjusts its teaching and offers help without deciding whether the learner passed the **Final assessment**.

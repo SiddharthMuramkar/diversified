@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="text-scale" content="scale">
+<title>Financial statement rendering · Diversify prototype</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #050e17; --pane: #081522; --bar: #0c1926;
+  --well: #0e1d2b; --hover: #172839; --line: #273745; --edge: #526a7d;
+  --ink: #c9dbe6; --muted: #8da3b6; --accent: #93d6e3; --mint: #8ee1c8;
+  --loss: #ffa0ad;
+  --gutter: .55rem; --splitter: .8rem;
+  background: var(--bg); color: var(--ink);
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  line-height: 1.55; scroll-padding: .75rem;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 0 var(--gutter) .2rem; font-size: .875rem; }
+p,h1,h2,h3,dl,dd { margin: 0; overflow-wrap: anywhere; }
+small,.meta { color: var(--muted); font-size: .8125rem; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .65rem; }
+.spread { justify-content: space-between; }
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+button,select,summary { font: inherit; cursor: pointer; }
+button,select { min-block-size: 2rem; color: var(--ink); background: var(--well); border: 1px solid var(--edge); border-radius: .35rem; padding: .25rem .5rem; }
+button:hover,select:hover,summary:hover { background: var(--hover); }
+a { color: var(--accent); text-underline-offset: .18em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.site { min-block-size: 2.65rem; padding: .35rem .5rem; margin-block-end: var(--gutter); border-block-end: 1px solid var(--line); }
+.identity { min-inline-size: 0; gap: .25rem .8rem; }
+.brand,.pane-name { display: flex; align-items: center; gap: .55rem; min-inline-size: 0; }
+.brand { font-weight: 700; }
+.brand svg,.pane-icon { flex: none; color: var(--muted); }
+.brand svg { color: var(--accent); }
+.site-context { min-inline-size: 0; gap: .2rem .75rem; }
+.site-context h1 { font-size: .875rem; font-weight: 550; }
+.site-context .meta { border-inline-start: 1px solid var(--line); padding-inline-start: .75rem; }
+.workspace,.widgets { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gutter); }
+.workspace,.widgets,.pane,.scroll { min-inline-size: 0; min-block-size: 0; }
+.pane { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: .65rem; background: var(--pane); }
+.pane-head { padding: .28rem .65rem .28rem .85rem; min-block-size: 2.6rem; border-block-end: 1px solid var(--line); background: var(--bar); border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.pane-head h2 { font-size: .875rem; font-weight: 650; }
+.pane-head .row { gap: .25rem; }
+.chrome { background: transparent; border-color: transparent; color: var(--muted); font-size: .8125rem; min-block-size: 1.65rem; padding-block: .15rem; }
+.chrome:hover,.chrome:focus-visible { color: var(--ink); }
+.jump { display: inline-flex; align-items: center; min-block-size: 1.65rem; font-size: .8125rem; }
+.transcript { padding: clamp(.8rem,2vw,1.35rem); }
+.messages { max-inline-size: 68ch; display: grid; gap: 1.1rem; }
+.message { display: grid; gap: .2rem; }
+.message .who { font-weight: 650; font-size: .8125rem; color: var(--accent); }
+.message.learner { border-inline-start: 1px solid var(--edge); padding-inline-start: .75rem; }
+.message.learner .who,.prompt-marker { color: var(--mint); }
+.tutor-cue { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+.composer { padding: .55rem .75rem; border-block-start: 1px solid var(--line); background: var(--bar); border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.prompt-marker { margin-inline-end: .6rem; font-weight: 700; }
+.pane-content { padding: .9rem clamp(.65rem,2vw,1.35rem); }
+.card { max-inline-size: 72ch; }
+.card h3 { font-size: .9375rem; line-height: 1.4; }
+.statement-heading { margin-block-end: .6rem; }
+.state { color: var(--mint); font-size: .8125rem; }
+.state::before { content: ""; display: inline-block; inline-size: .35em; block-size: .35em; border: 1px solid currentColor; border-radius: 50%; background: currentColor; vertical-align: .15em; margin-inline-end: .5em; }
+.state.pinned { color: var(--accent); }
+.state.pinned::before { border-radius: 1px; background: transparent; }
+.controls { margin-block-end: .65rem; font-size: .8125rem; align-items: end; }
+.controls label { display: flex; flex-wrap: wrap; min-inline-size: 0; align-items: center; gap: .2rem .45rem; }
+.controls select { min-inline-size: 0; max-inline-size: 100%; }
+.toggle { gap: .25rem; }
+.toggle [aria-pressed="true"] { background: var(--hover); color: var(--accent); border-color: var(--accent); }
+.readout { padding: .46rem .65rem; border-block: 1px solid var(--line); background: var(--bar); margin-block-end: .65rem; }
+.readout dl { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin-block-start: .25rem; }
+.readout dt { color: var(--muted); font-size: .8125rem; }
+.readout dd { color: var(--mint); font-weight: 650; font-variant-numeric: tabular-nums; }
+#pin-summary dd { color: var(--accent); }
+#pin-empty h3 { margin-block-end: .2rem; }
+table { inline-size: 100%; table-layout: fixed; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: .8125rem; }
+caption { text-align: start; color: var(--muted); padding-block: .2rem .45rem; overflow-wrap: anywhere; }
+col.number { inline-size: 6ch; }
+thead { position: sticky; inset-block-start: 0; z-index: 1; }
+thead th { color: var(--muted); background: var(--bar); border-block-end-color: var(--edge); }
+th,td { text-align: end; padding: .25rem .22rem; border-block-end: 1px solid var(--line); }
+th:first-child { text-align: start; padding-inline-end: .45rem; overflow-wrap: anywhere; }
+tbody th { font-weight: 400; }
+.group th { color: var(--accent); padding-block-start: .55rem; font-weight: 650; }
+.total th,.total td,.key th,.key td { font-weight: 650; }
+.key th,.key td { border-block-start: 1px solid var(--edge); color: var(--mint); }
+td.negative { color: var(--loss); }
+[data-tutor-highlight] {
+  padding: .08em .18em;
+  margin-inline: -.18em;
+  border-radius: .2rem;
+  background: color-mix(in srgb,var(--accent) 14%,transparent);
+  outline: 1px solid color-mix(in srgb,var(--accent) 52%,transparent);
+}
+.note { margin-block-start: .65rem; }
+details summary { width: fit-content; padding: .25rem .15rem; }
+details summary::marker { color: var(--accent); }
+.divider { display: none; }
+.shelf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .7rem; margin-block-start: var(--gutter); min-block-size: 2.25rem; align-items: center; padding: .15rem .35rem; border-block-start: 1px solid var(--line); }
+.shelf small { font-size: .75rem; }
+@media (min-width: 56rem) and (min-height: 44rem) {
+  body { block-size: 100vh; block-size: 100dvb; display: flex; flex-direction: column; }
+  .site,.shelf { flex: none; }
+  main { display: flex; flex-direction: column; flex: 1 1 0; min-block-size: 0; }
+  .workspace { flex: 1 1 0; gap: 0; grid-template-columns: minmax(0,var(--left,1fr)) var(--splitter) minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+  .widgets { gap: 0; grid-template-rows: minmax(0,var(--widget-top,1fr)) var(--splitter) minmax(0,1fr); }
+  .divider { display: grid; place-items: center; cursor: col-resize; user-select: none; touch-action: pan-y; }
+  .divider b { inline-size: 3px; block-size: 1.85rem; border-radius: 3px; background: var(--edge); pointer-events: none; }
+  .divider[aria-orientation="horizontal"] { cursor: row-resize; touch-action: pan-x; }
+  .divider[aria-orientation="horizontal"] b { inline-size: 1.85rem; block-size: 3px; }
+  .divider:is(:hover,:focus-visible,[data-dragging]) b { background: var(--accent); }
+  .divider:focus-visible,.scroll:focus-visible { outline-offset: -2px; }
+  .scroll { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; flex: 1 1 0; scroll-padding-block: 2rem .6rem; }
+  .jump { display: none; }
+}
+@media (max-width: 43rem) {
+  .identity { flex-basis: 100%; }
+  .site-context .meta { display: none; }
+}
+@media (max-width: 28rem) {
+  .site-context { flex-basis: 100%; }
+  .shelf small + small { display: none; }
+}
+@media (pointer: coarse) {
+  :is(button,select,.chrome,.jump,summary) { min-block-size: 2.75rem; }
+}
+@media (prefers-contrast: more) { :root { --line: var(--edge); } }
+@media (forced-colors: active) {
+  .divider b { border: 1px solid ButtonText; }
+  :focus-visible,[data-tutor-highlight] { outline-color: Highlight; }
+}
+</style>
+</head>
+<body>
+<header class="site row spread">
+  <div class="identity row">
+    <div class="brand">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none"><path d="M3 15h14M5 11v2m5-5v5m5-9v9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Diversify
+    </div>
+    <div class="site-context row"><p class="meta">Numbers and stats · Lesson 1</p><h1>What do a company’s accounts tell you?</h1></div>
+  </div>
+  <p class="meta fixture-flag">Fictional example · Kiran Bakes</p>
+</header>
+<main>
+  <div class="workspace">
+    <section class="pane" id="tutor" aria-labelledby="tutor-title">
+      <header class="pane-head row spread">
+        <div class="pane-name">
+          <svg class="pane-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 3.5h11v7H7l-3 2v-2H2.5z" stroke="currentColor" stroke-linejoin="round"/><path d="M5.5 7h5" stroke="currentColor" stroke-linecap="round"/></svg>
+          <h2 id="tutor-title" tabindex="-1">Tutor</h2>
+        </div>
+        <a class="jump" href="#widget-title">Go to statements ↓</a>
+      </header>
+      <div class="scroll transcript" role="region" aria-label="Example Tutor conversation" tabindex="0">
+        <div class="messages">
+          <article class="message tutor"><p class="who">Tutor</p><p>Let’s read the accounts of Kiran Bakes, a fictional bakery. Start with the balance sheet. On 31 March 2026, the bakery had ₹725,000 of assets, funded by ₹295,000 of liabilities and ₹430,000 of equity.</p><div class="row"><button type="button" class="chrome tutor-cue" data-tutor-cue="totalAssets">Show total assets</button></div></article>
+          <article class="message learner"><p class="who">Learner</p><p>The bakery made more profit this year, but it ended up with less cash. How can both be true?</p></article>
+          <article class="message tutor"><p class="who">Tutor</p><p>The income statement shows what the bakery earned after expenses over the year. It reports ₹110,000 of profit. The cash flow statement shows what actually moved cash. A ₹190,000 equipment purchase was the biggest outflow.</p><div class="row"><button type="button" class="chrome tutor-cue" data-tutor-cue="netProfit">Show net profit</button><button type="button" class="chrome tutor-cue" data-tutor-cue="equipmentPurchase">Show equipment purchase</button></div></article>
+          <article class="message tutor"><p class="who">Tutor</p><p>Pin the balance sheet, then open the cash flow statement. Both report the same closing cash: ₹95,000. Try comparing years to see where cash fell while net equipment grew.</p><div class="row"><button type="button" class="chrome tutor-cue" data-tutor-cue="closingCash">Show closing cash</button></div></article>
+        </div>
+      </div>
+      <div class="composer"><p class="meta"><span class="prompt-marker" aria-hidden="true">›</span>Example conversation · Scripted callouts, no live chat.</p><p class="meta" id="cue-feedback" aria-hidden="true" hidden></p></div>
+    </section>
+    <div class="divider" role="separator" tabindex="0" aria-labelledby="tutor-title" aria-controls="tutor" aria-orientation="vertical" aria-describedby="resize-help" title="Resize panes · Double-click to center"><b aria-hidden="true"></b></div>
+    <div class="widgets">
+      <section class="pane" id="widget" aria-labelledby="widget-title">
+        <header class="pane-head row spread">
+          <div class="pane-name">
+            <svg class="pane-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.25" y="2.5" width="11.5" height="11" rx="1.5" stroke="currentColor"/><path d="M2.5 6h11M6 6v7" stroke="currentColor"/></svg>
+            <h2 id="widget-title" tabindex="-1">Widget</h2>
+          </div>
+          <div class="row">
+            <a class="jump" href="#tutor-title">Back to Tutor ↑</a>
+            <button type="button" class="chrome" id="pin-button">Pin this view</button>
+          </div>
+        </header>
+        <div class="scroll pane-content" id="widget-scroll" role="region" aria-label="Live financial statement" tabindex="0">
+          <div class="card">
+            <div class="row spread statement-heading">
+              <h3 id="live-title">Balance sheet</h3>
+              <span class="state">Live view</span>
+            </div>
+            <div class="controls row spread">
+              <label for="statement">Statement
+                <select id="statement">
+                  <option value="balance">Balance sheet</option>
+                  <option value="income">Income statement</option>
+                  <option value="cash">Cash flow statement</option>
+                </select>
+              </label>
+              <div class="toggle row" role="group" aria-label="Statement display">
+                <button type="button" id="single" aria-pressed="true">One year</button>
+                <button type="button" id="compare" aria-pressed="false">Compare years</button>
+              </div>
+            </div>
+            <div id="live-content"></div>
+          </div>
+        </div>
+      </section>
+      <div class="divider" id="widget-divider" role="separator" tabindex="0" aria-labelledby="widget-title" aria-controls="widget" aria-orientation="horizontal" aria-describedby="resize-help" title="Resize Widget and Pinned comparison · Double-click to center"><b aria-hidden="true"></b></div>
+      <section class="pane" aria-labelledby="pin-title">
+        <header class="pane-head row spread">
+          <div class="pane-name">
+            <svg class="pane-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10v7H3zM5.5 7.25h5m-5 2h3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <h2 id="pin-title" tabindex="-1">Pinned comparison</h2>
+          </div>
+          <button type="button" class="chrome" id="clear-pin" hidden>Remove pin</button>
+        </header>
+        <div class="scroll pane-content" id="pin-scroll" role="region" aria-label="Pinned financial statement" tabindex="0">
+          <div class="card">
+            <div id="pin-empty">
+              <h3>No pinned statement</h3>
+              <p class="meta">Pin the live statement to keep a fixed copy here as you explore another.</p>
+            </div>
+            <div id="pin-snapshot" hidden>
+              <div class="row spread statement-heading"><h3 id="pin-name"></h3><span class="state pinned">Fixed snapshot</span></div>
+              <div id="pin-summary"></div>
+              <details><summary>See the pinned statement</summary><div id="pin-detail"></div></details>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="sr" id="resize-help">Use the arrow keys to resize, Home or End to move to the limits, and Enter to center the split.</p>
+  <p class="sr" id="status" role="status"></p>
+  <span hidden id="tutor-highlight-description">Tutor callout</span>
+</main>
+<footer class="shelf"><small>Financial statement rendering · Fictional teaching figures</small><small>Wayfinder prototype</small></footer>
+<script>
+'use strict';
+// Original fictional fixtures. Values are in thousands of rupees; the arrays list FY25 followed by FY26.
+const fixtures = {
+  balance: {
+    title: 'Balance sheet', period: 'As at', headline: 'Assets = Liabilities + Equity',
+    summary: ['540 = 210 + 330', '725 = 295 + 430'],
+    note: 'A balance sheet is a snapshot of what a business has and how it is funded on a particular date.',
+    groups: [
+      ['Assets', [
+        ['Cash',120,95],['Trade receivables',60,95],['Inventory',90,115],['Net equipment',270,420],['Total assets',540,725,'total','total-assets']
+      ]],
+      ['Liabilities', [
+        ['Trade payables',65,90],['Borrowings',145,205],['Total liabilities',210,295,'total']
+      ]],
+      ['Equity', [
+        ['Owner capital',200,200],['Retained earnings',130,230],['Total equity',330,430,'total'],['Total liabilities and equity',540,725,'key']
+      ]]
+    ]
+  },
+  income: {
+    title: 'Income statement', period: 'Year ended', headline: 'Net profit',
+    summary: ['90','110'],
+    note: 'Profit is revenue less expenses. The ₹190,000 equipment purchase is not all charged as an expense this year; the statement shows ₹40,000 of depreciation.',
+    groups: [
+      ['Revenue and costs', [
+        ['Sales',800,960],['Cost of sales',-450,-540],['Gross profit',350,420,'total'],
+        ['Other operating expenses',-190,-220],['Depreciation',-30,-40],['Operating profit',130,160,'total'],
+        ['Interest',-10,-15],['Income tax',-30,-35],['Net profit',90,110,'key','net-profit']
+      ]]
+    ]
+  },
+  cash: {
+    title: 'Cash flow statement', period: 'Year ended', headline: 'Closing cash (also on the balance sheet)',
+    summary: ['120','95'],
+    note: 'Illustrative indirect cash flow: interest and taxes paid equal their expenses and are included in operating cash flow.',
+    groups: [
+      ['Operating activities', [
+        ['Net profit',90,110],['Add back depreciation',30,40],['Increase in receivables',-15,-35],['Increase in inventory',-10,-25],['Increase in payables',15,25],['Net operating cash flow',110,115,'total']
+      ]],
+      ['Investing activities', [['Equipment purchases (net investing cash flow)',-50,-190,'total','equipment-purchase']]],
+      ['Financing activities', [['Net new borrowing',0,60],['Owner distributions',-20,-10],['Net financing cash flow',-20,50,'total']]],
+      ['Cash reconciliation', [['Change in cash',40,-25,'total'],['Opening cash',80,120],['Closing cash',120,95,'key','closing-cash']]]
+    ]
+  }
+};
+const query = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const years = [2025,2026];
+const state = {
+  key: Object.hasOwn(fixtures, query.get('statement')) ? query.get('statement') : 'balance',
+  compare: query.get('variant') === 'B',
+  pin: null
+};
+const fmt = new Intl.NumberFormat('en-IN');
+// Scripted Tutor requests refer to approved fixture fields, not selectors, values or styles.
+const scriptedCues = {
+  totalAssets: { statement: 'balance', line: 'total-assets', year: 2026 },
+  netProfit: { statement: 'income', line: 'net-profit', year: 2026 },
+  equipmentPurchase: { statement: 'cash', line: 'equipment-purchase', year: 2026 },
+  closingCash: { statement: 'cash', line: 'closing-cash', year: 2026 }
+};
+let activeCue = null;
+function selectedPeriods(compare) { return compare ? [0,1] : [1]; }
+function summaryHtml(view, compare) {
+  const periods = selectedPeriods(compare);
+  return '<div class="readout"><p class="meta">' + view.headline + ' · ₹ thousands</p><dl>' +
+    periods.map(i => '<div><dt>' + years[i] + '</dt><dd>' + view.summary[i] + '</dd></div>').join('') + '</dl></div>';
+}
+function tableHtml(view, compare, live = false) {
+  const periods = selectedPeriods(compare);
+  const value = n => (n < 0 ? '−' : '') + fmt.format(Math.abs(n));
+  return '<table><caption>' + view.title + ' · ' + view.period + ' 31 March · ₹ thousands</caption>' +
+    '<colgroup><col>' + periods.map(() => '<col class="number">').join('') + '</colgroup>' +
+    '<thead><tr><th scope="col">Line item</th>' + periods.map(i => '<th scope="col">' + years[i] + '</th>').join('') + '</tr></thead>' +
+    view.groups.map(([label, rows]) => '<tbody><tr class="group"><th scope="rowgroup" colspan="' + (1+periods.length) + '">' + label + '</th></tr>' +
+      rows.map(([name, a, b, kind = '', line]) => {
+        const nums = [a,b];
+        return '<tr class="' + kind + '"><th scope="row">' + name + '</th>' + periods.map(i => {
+          const amount = value(nums[i]);
+          const target = live && line
+            ? '<span data-cue-line="' + line + '" data-cue-year="' + years[i] + '">' + amount + '</span>'
+            : amount;
+          return '<td' + (nums[i] < 0 ? ' class="negative"' : '') + '>' + target + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody>').join('') + '</table>';
+}
+function findCue(target) {
+  if (!target || target.statement !== state.key) return null;
+  return Array.from($('live-content').querySelectorAll('[data-cue-line]')).find(amount =>
+    amount.dataset.cueLine === target.line && Number(amount.dataset.cueYear) === target.year) ?? null;
+}
+function renderCue() {
+  const previous = $('live-content').querySelector('[data-tutor-highlight]');
+  previous?.closest('td').removeAttribute('aria-describedby');
+  previous?.removeAttribute('data-tutor-highlight');
+
+  const amount = findCue(activeCue);
+  if (!amount) {
+    activeCue = null;
+    return;
+  }
+  amount.setAttribute('data-tutor-highlight', '');
+  amount.closest('td').setAttribute('aria-describedby', 'tutor-highlight-description');
+}
+function showTutorCue(target, { reveal = false } = {}) {
+  const amount = findCue(target);
+  if (!amount) return false;
+  activeCue = target;
+  renderCue();
+  if (reveal) amount.scrollIntoView({ block: 'center', inline: 'nearest' });
+  const line = amount.closest('tr').querySelector('th').textContent;
+  $('status').textContent = 'Tutor is pointing to ' + line + ' in ' + target.year + ': ' + amount.textContent + ' thousand rupees.';
+  return true;
+}
+function setCueFeedback(message = '') {
+  $('cue-feedback').textContent = message;
+  $('cue-feedback').hidden = !message;
+}
+document.querySelectorAll('[data-tutor-cue]').forEach(button => {
+  button.addEventListener('click', () => {
+    const target = scriptedCues[button.dataset.tutorCue];
+    if (!target) return;
+    if (showTutorCue(target, { reveal: true })) setCueFeedback();
+    else {
+      const message = 'Open the ' + fixtures[target.statement].title + ' to see this Tutor callout.';
+      setCueFeedback(message);
+      $('status').textContent = message;
+    }
+  });
+});
+function renderLive() {
+  const view = fixtures[state.key];
+  $('live-title').textContent = view.title;
+  $('statement').value = state.key;
+  $('single').setAttribute('aria-pressed', String(!state.compare));
+  $('compare').setAttribute('aria-pressed', String(state.compare));
+  $('live-content').innerHTML = summaryHtml(view, state.compare) + tableHtml(view, state.compare, true) + '<p class="meta note">' + view.note + '</p>';
+  renderCue();
+  $('widget-scroll').scrollTop = 0;
+}
+function update() {
+  setCueFeedback();
+  query.set('statement', state.key);
+  query.set('variant', state.compare ? 'B' : 'A');
+  try { history.replaceState(null, '', '?' + query.toString()); } catch { /* File previews can disallow URL changes. */ }
+  renderLive();
+  $('status').textContent = fixtures[state.key].title + (state.compare ? ', comparing 2025 and 2026.' : ', showing 2026.');
+}
+$('statement').addEventListener('change', event => { state.key = event.target.value; update(); });
+$('single').addEventListener('click', () => { state.compare = false; update(); });
+$('compare').addEventListener('click', () => { state.compare = true; update(); });
+$('pin-button').addEventListener('click', () => {
+  state.pin = { key: state.key, compare: state.compare };
+  const view = fixtures[state.pin.key];
+  $('pin-name').textContent = view.title;
+  $('pin-summary').innerHTML = summaryHtml(view, state.pin.compare);
+  $('pin-detail').innerHTML = tableHtml(view, state.pin.compare);
+  $('pin-snapshot').querySelector('details').open = false;
+  $('pin-empty').hidden = true;
+  $('pin-snapshot').hidden = $('clear-pin').hidden = false;
+  $('pin-scroll').scrollTop = 0;
+  $('status').textContent = view.title + ' pinned. Changing the live view will not change the pin.';
+});
+$('clear-pin').addEventListener('click', () => {
+  $('pin-title').focus({ preventScroll: true });
+  state.pin = null;
+  $('pin-snapshot').hidden = $('clear-pin').hidden = true;
+  $('pin-empty').hidden = false;
+  $('status').textContent = 'Pinned statement removed.';
+});
+
+const media = matchMedia('(min-width: 56rem) and (min-height: 44rem)');
+const between = (value, min, max) => Math.max(min, Math.min(max, value));
+function attachSplitter(divider, property, minFirst, minSecond, secondLabel) {
+  const grid = divider.parentElement;
+  const pane = $(divider.getAttribute('aria-controls'));
+  const firstLabel = $(divider.getAttribute('aria-labelledby')).textContent;
+  const verticalResize = divider.getAttribute('aria-orientation') === 'horizontal';
+  const paneSize = () => pane.getBoundingClientRect()[verticalResize ? 'height' : 'width'];
+  const pointerPosition = event => verticalResize ? event.clientY : event.clientX;
+  let ratio = .5;
+  let drag = null;
+  function metrics() {
+    const size = verticalResize ? grid.clientHeight - divider.offsetHeight : grid.clientWidth - divider.offsetWidth;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return { size, min: Math.min(minFirst * rem, size/2), max: size - Math.min(minSecond * rem, size/2) };
+  }
+  function split() {
+    if (!media.matches) return;
+    const { size, min, max } = metrics();
+    if (size <= 0) return;
+    const px = between(ratio * size, min, max);
+    const pct = n => Math.round(100*n/size);
+    grid.style.setProperty(property, px + 'px');
+    divider.setAttribute('aria-valuemin', pct(min));
+    divider.setAttribute('aria-valuemax', pct(max));
+    divider.setAttribute('aria-valuenow', pct(px));
+    divider.setAttribute('aria-valuetext', pct(px) + '% ' + firstLabel + ', ' + (100-pct(px)) + '% ' + secondLabel);
+  }
+  function move(px) {
+    const { size, min, max } = metrics();
+    if (size <= 0) return;
+    ratio = between(px, min, max)/size;
+    split();
+  }
+  function reset() { ratio = .5; split(); }
+  divider.addEventListener('keydown', event => {
+    const { min, max } = metrics();
+    if (event.key === 'Enter') reset();
+    else if (event.key === 'Home') move(min);
+    else if (event.key === 'End') move(max);
+    else if (event.key === (verticalResize ? 'ArrowUp' : 'ArrowLeft')) move(paneSize() - 36);
+    else if (event.key === (verticalResize ? 'ArrowDown' : 'ArrowRight')) move(paneSize() + 36);
+    else return;
+    event.preventDefault();
+  });
+  divider.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    divider.focus({ preventScroll: true });
+    divider.setPointerCapture(event.pointerId);
+    divider.dataset.dragging = '';
+    drag = { id: event.pointerId, position: pointerPosition(event), size: paneSize() };
+  });
+  divider.addEventListener('pointermove', event => {
+    if (drag?.id === event.pointerId) move(drag.size + pointerPosition(event) - drag.position);
+  });
+  divider.addEventListener('lostpointercapture', () => { drag = null; delete divider.dataset.dragging; });
+  divider.addEventListener('dblclick', reset);
+  media.addEventListener('change', split);
+  new ResizeObserver(split).observe(grid);
+  split();
+}
+attachSplitter(document.querySelector('.workspace > .divider'), '--left', 20, 22, 'Widget workspace');
+attachSplitter($('widget-divider'), '--widget-top', 10, 10, 'Pinned comparison');
+renderLive();
+</script>
+</body>
+</html>
