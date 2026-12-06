@@ -1,0 +1,197 @@
+"use client";
+
+import { defineRegistry, JSONUIProvider, Renderer } from "@json-render/react";
+import { createContext, useContext, useId } from "react";
+import {
+  buildTrentStatementSpec,
+  pilotLesson1Catalog,
+  resolveTrentStatementView,
+  statementOptions,
+  type StatementWidgetInputs,
+} from "@/lib/pilot/statement-widget";
+import type { TrentStatementKey } from "@/lib/pilot/trent-accounts";
+import styles from "./pilot-workbench.module.css";
+
+type StatementWidgetContext = {
+  inputs: StatementWidgetInputs;
+  updateInputs: (patch: Partial<StatementWidgetInputs>) => void;
+};
+
+const WidgetContext = createContext<StatementWidgetContext | null>(null);
+
+function useStatementContext() {
+  const ctx = useContext(WidgetContext);
+  if (!ctx) throw new Error("Statement Widget context is unavailable.");
+  return ctx;
+}
+
+const { registry } = defineRegistry(pilotLesson1Catalog, {
+  components: {
+    TrentAccountsStatement: ({ props }) => (
+      <TrentAccountsStatementView
+        statement={props.statement}
+        compareYears={props.compareYears}
+      />
+    ),
+  },
+});
+
+function TrentAccountsStatementView({
+  statement,
+  compareYears,
+}: {
+  statement: TrentStatementKey;
+  compareYears: boolean;
+}) {
+  const { inputs, updateInputs } = useStatementContext();
+  const selectId = useId();
+  const view = resolveTrentStatementView({ statement, compareYears });
+
+  return (
+    <article className={styles.widgetCard} aria-label="Trent Limited consolidated statements">
+      <div className={styles.widgetIntro}>
+        <h3 className={styles.widgetTitle}>Read Trent’s accounts</h3>
+        <span className={styles.stateTag}>Live view</span>
+      </div>
+      <p className={styles.metaLine}>
+        {view.issuer} · {view.scope} · {view.unit}
+      </p>
+
+      <div className={styles.controlsBar}>
+        <label className={styles.selectLabel} htmlFor={selectId}>
+          Statement
+          <select
+            id={selectId}
+            value={inputs.statement}
+            onChange={(event) =>
+              updateInputs({
+                statement: event.currentTarget.value as TrentStatementKey,
+              })
+            }
+          >
+            {statementOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className={styles.toggleGroup} role="group" aria-label="Statement years">
+          <button
+            type="button"
+            className={styles.toggleButton}
+            aria-pressed={!inputs.compareYears}
+            onClick={() => updateInputs({ compareYears: false })}
+          >
+            One year
+          </button>
+          <button
+            type="button"
+            className={styles.toggleButton}
+            aria-pressed={inputs.compareYears}
+            onClick={() => updateInputs({ compareYears: true })}
+          >
+            Compare years
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.readoutBox}>
+        <p className={styles.metaLine}>
+          {view.headline} · {view.unit}
+        </p>
+        <dl className={styles.readoutList}>
+          {view.summaryItems.map((item) => (
+            <div key={item.year}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div className={styles.tableWrap}>
+        <table className={styles.statementTable}>
+          <caption>{view.caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Line item</th>
+              {view.columnHeaders.map((col) => (
+                <th key={col.year} scope="col">
+                  {col.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {view.groups.map((group) => (
+            <tbody key={group.group}>
+              <tr className={styles.groupRow}>
+                <th scope="rowgroup" colSpan={1 + view.columnHeaders.length}>
+                  {group.group}
+                </th>
+              </tr>
+              {group.rows.map((row) => {
+                const rowClass =
+                  row.emphasis === "key"
+                    ? styles.keyRow
+                    : row.emphasis === "total"
+                      ? styles.totalRow
+                      : undefined;
+                return (
+                  <tr key={row.key} className={rowClass}>
+                    <th scope="row">
+                      <span className={styles.rowTitle}>
+                        <span>{row.label}</span>
+                        <span className={styles.kindTag} data-kind={row.kind}>
+                          {row.kindLabel}
+                        </span>
+                      </span>
+                    </th>
+                    {row.cells.map((cell) => (
+                      <td
+                        key={cell.year}
+                        className={cell.negative ? styles.negativeCell : undefined}
+                      >
+                        {cell.display}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+
+      <p className={styles.metaLine}>{view.note}</p>
+
+      <footer className={styles.sourceBox}>
+        <a href={view.sourceUrl} target="_blank" rel="noreferrer">
+          {view.sourceLabel} (opens in a new tab)
+        </a>
+        <span>
+          Issuer: {view.issuer} · Scope: {view.scope} · Units: {view.unit}
+        </span>
+      </footer>
+    </article>
+  );
+}
+
+export default function PilotStatementWidget({
+  inputs,
+  onPatch,
+}: {
+  inputs: StatementWidgetInputs;
+  onPatch: (patch: Partial<StatementWidgetInputs>) => void;
+}) {
+  const spec = buildTrentStatementSpec(inputs);
+
+  return (
+    <WidgetContext.Provider value={{ inputs, updateInputs: onPatch }}>
+      <JSONUIProvider registry={registry}>
+        <Renderer spec={spec} registry={registry} />
+      </JSONUIProvider>
+    </WidgetContext.Provider>
+  );
+}

@@ -1,0 +1,209 @@
+import { defineCatalog, type Spec } from '@json-render/core';
+import { schema } from '@json-render/react/schema';
+import { z } from 'zod';
+import {
+  TRENT_BALANCE_SHEET_CONSOLIDATED,
+  TRENT_CASH_FLOW_CONSOLIDATED,
+  TRENT_INCOME_STATEMENT_CONSOLIDATED,
+  formatCroreNumber,
+  type LineKind,
+  type TrentStatementKey,
+  type TrentStatementRow,
+  type TrentYear,
+} from './trent-accounts';
+
+export const PREPARED_TRENT_STATEMENT_WIDGET_ID = 'trent-accounts-statement' as const;
+export const TRENT_STATEMENT_SCENARIO_ID = 'trent-fy26-fy25' as const;
+
+export const statementWidgetInputsSchema = z.strictObject({
+  statement: z.enum(['balance', 'income', 'cash']),
+  compareYears: z.boolean(),
+});
+
+export type StatementWidgetInputs = z.infer<typeof statementWidgetInputsSchema>;
+
+export const DEFAULT_STATEMENT_WIDGET_INPUTS: StatementWidgetInputs = {
+  statement: 'balance',
+  compareYears: false,
+};
+
+export const statementOptions: readonly { value: TrentStatementKey; label: string }[] = [
+  { value: 'balance', label: 'Balance sheet' },
+  { value: 'income', label: 'Income statement' },
+  { value: 'cash', label: 'Cash flow statement' },
+];
+
+export const pilotLesson1Catalog = defineCatalog(schema, {
+  components: {
+    TrentAccountsStatement: {
+      props: z.strictObject({
+        scenario: z.literal(TRENT_STATEMENT_SCENARIO_ID),
+        statement: z.enum(['balance', 'income', 'cash']),
+        compareYears: z.boolean(),
+      }),
+      description:
+        'Explore Trent Limited’s audited consolidated financial statements (Balance sheet, Income statement, or Cash flow statement) in One year or Compare years mode.',
+    },
+  },
+  actions: {},
+});
+
+/** Validate learner or caller inputs for the prepared Trent statement Widget. */
+export function parseStatementWidgetInputs(input: unknown): StatementWidgetInputs | null {
+  const parsed = statementWidgetInputsSchema.safeParse(input);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Build a validated @json-render Spec for the prepared Trent statement Widget. */
+export function buildTrentStatementSpec(inputs: StatementWidgetInputs): Spec {
+  const valid = parseStatementWidgetInputs(inputs);
+  if (!valid) {
+    throw new Error('Invalid statement Widget inputs.');
+  }
+  const spec: Spec = {
+    root: 'statement',
+    elements: {
+      statement: {
+        type: 'TrentAccountsStatement',
+        props: {
+          scenario: TRENT_STATEMENT_SCENARIO_ID,
+          statement: valid.statement,
+          compareYears: valid.compareYears,
+        },
+        children: [],
+      },
+    },
+  };
+  const checked = pilotLesson1Catalog.validate(spec);
+  if (!checked.success) {
+    throw new Error(`Invalid json-render spec: ${checked.error?.message ?? 'validation failed'}`);
+  }
+  return spec;
+}
+
+export type ResolvedStatementCell = {
+  readonly year: TrentYear;
+  readonly display: string;
+  readonly negative: boolean;
+};
+
+export type ResolvedStatementRow = {
+  readonly key: string;
+  readonly label: string;
+  readonly kind: LineKind;
+  readonly kindLabel: 'Reported' | 'Derived';
+  readonly emphasis?: 'total' | 'key';
+  readonly note?: string;
+  readonly cells: readonly ResolvedStatementCell[];
+};
+
+export type ResolvedStatementGroup = {
+  readonly group: string;
+  readonly rows: readonly ResolvedStatementRow[];
+};
+
+export type ResolvedStatementView = {
+  readonly statementKey: TrentStatementKey;
+  readonly title: string;
+  readonly issuer: string;
+  readonly scope: string;
+  readonly unit: string;
+  readonly years: readonly TrentYear[];
+  readonly columnHeaders: readonly { year: TrentYear; label: string }[];
+  readonly caption: string;
+  readonly headline: string;
+  readonly summaryItems: readonly { year: TrentYear; label: string; value: string }[];
+  readonly groups: readonly ResolvedStatementGroup[];
+  readonly note: string;
+  readonly sourceUrl: string;
+  readonly sourceLabel: string;
+};
+
+const statementDescriptors = {
+  balance: {
+    statement: TRENT_BALANCE_SHEET_CONSOLIDATED,
+    periodCaption: (compareYears: boolean) =>
+      compareYears ? 'As at 31 March 2025 and 31 March 2026' : 'As at 31 March 2026',
+    yearLabels: { '2025': '31 March 2025', '2026': '31 March 2026' } as Record<TrentYear, string>,
+    summaryFor: (year: TrentYear) => TRENT_BALANCE_SHEET_CONSOLIDATED.equationCheck[year],
+  },
+  income: {
+    statement: TRENT_INCOME_STATEMENT_CONSOLIDATED,
+    periodCaption: (compareYears: boolean) =>
+      compareYears ? 'Years ended 31 March 2025 and 31 March 2026' : 'Year ended 31 March 2026',
+    yearLabels: { '2025': 'FY 2024–25', '2026': 'FY 2025–26' } as Record<TrentYear, string>,
+    summaryFor: (year: TrentYear) => TRENT_INCOME_STATEMENT_CONSOLIDATED.summaryValues[year],
+  },
+  cash: {
+    statement: TRENT_CASH_FLOW_CONSOLIDATED,
+    periodCaption: (compareYears: boolean) =>
+      compareYears ? 'Years ended 31 March 2025 and 31 March 2026' : 'Year ended 31 March 2026',
+    yearLabels: { '2025': 'FY 2024–25', '2026': 'FY 2025–26' } as Record<TrentYear, string>,
+    summaryFor: (year: TrentYear) => TRENT_CASH_FLOW_CONSOLIDATED.summaryValues[year],
+  },
+} as const;
+
+function resolveRow(row: TrentStatementRow, years: readonly TrentYear[]): ResolvedStatementRow {
+  return {
+    key: row.key,
+    label: row.label,
+    kind: row.kind,
+    kindLabel: row.kind === 'reported' ? 'Reported' : 'Derived',
+    emphasis: row.emphasis,
+    note: row.note,
+    cells: years.map((year) => {
+      const value = row.values[year];
+      if (value === null) {
+        return { year, display: '—', negative: false };
+      }
+      return {
+        year,
+        display: formatCroreNumber(value, { signed: row.signed }),
+        negative: value < 0,
+      };
+    }),
+  };
+}
+
+function groupRows(rows: readonly TrentStatementRow[], years: readonly TrentYear[]): readonly ResolvedStatementGroup[] {
+  const groups: { group: string; rows: ResolvedStatementRow[] }[] = [];
+  for (const row of rows) {
+    const resolved = resolveRow(row, years);
+    const existing = groups.find((entry) => entry.group === row.group);
+    if (existing) {
+      existing.rows.push(resolved);
+    } else {
+      groups.push({ group: row.group, rows: [resolved] });
+    }
+  }
+  return groups;
+}
+
+/** Resolve the full app-owned statement view model from validated Widget inputs. */
+export function resolveTrentStatementView(inputs: StatementWidgetInputs): ResolvedStatementView {
+  const descriptor = statementDescriptors[inputs.statement];
+  const { statement } = descriptor;
+  const years: readonly TrentYear[] = inputs.compareYears ? ['2025', '2026'] : ['2026'];
+  const periodCaption = descriptor.periodCaption(inputs.compareYears);
+
+  return {
+    statementKey: statement.key,
+    title: statement.title,
+    issuer: statement.issuer,
+    scope: statement.scope,
+    unit: statement.unit,
+    years,
+    columnHeaders: years.map((year) => ({ year, label: descriptor.yearLabels[year] })),
+    caption: `${statement.title} · ${periodCaption} · ${statement.issuer} · ${statement.scope} · ${statement.unit}`,
+    headline: statement.headline,
+    summaryItems: years.map((year) => ({
+      year,
+      label: descriptor.yearLabels[year],
+      value: descriptor.summaryFor(year),
+    })),
+    groups: groupRows(statement.rows, years),
+    note: statement.note,
+    sourceUrl: statement.sourceUrl,
+    sourceLabel: statement.sourceLabel,
+  };
+}

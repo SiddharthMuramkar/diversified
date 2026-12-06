@@ -6,7 +6,16 @@ import type { TopicLink } from './site-nav';
 
 // Registered workspaces may be reviewed locally or on Vercel Preview
 // before their Lesson becomes Available.
-export const lessonWorkspaceIds: readonly string[] = [LESSON_ID, ...engineLessons.map(({ id }) => id)];
+export const pilotWorkspaceIds: readonly string[] = ['company-accounts'];
+export const lessonWorkspaceIds: readonly string[] = [
+  LESSON_ID,
+  ...pilotWorkspaceIds,
+  ...engineLessons.map(({ id }) => id).filter((id) => !pilotWorkspaceIds.includes(id)),
+];
+
+export function isPilotLessonWorkspace(lessonId: string): boolean {
+  return pilotWorkspaceIds.includes(lessonId);
+}
 
 // What the Lesson page hands every Lesson workspace.
 export type LessonWorkspaceProps = {
