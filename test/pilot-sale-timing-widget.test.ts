@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DEFAULT_SALE_TIMING_WIDGET_INPUTS,
   buildSaleTimingWidgetSpec,
+  describeSaleTimingComparison,
   parseSaleTimingWidgetInputs,
   pilotLesson2Catalog,
   resolveSaleTimingWidgetView,
@@ -70,4 +71,21 @@ test('resolveSaleTimingWidgetView resolves all three scenarios with rupees, cuto
   assert.equal(s3.cutoffRows.find((r) => r.key === 'advance')?.display, '₹100');
   assert.equal(s3.cutoffRows.find((r) => r.key === 'revenue')?.display, '₹0');
   assert.match(s3.cutoffRows.find((r) => r.key === 'related-cost')?.display ?? '', /₹0 in March.*held in inventory/i);
+});
+
+test('pinning one scenario then changing the live order compares March revenue with a signed direction', () => {
+  const pinned = { scenarioId: 'delivery-31-mar-payment-2-apr' } as const;
+  const laterDelivery = describeSaleTimingComparison(
+    { scenarioId: 'delivery-2-apr-payment-30-mar' },
+    pinned,
+  );
+  assert.equal(laterDelivery.direction, 'lower');
+  assert.equal(laterDelivery.deltaRupees, -100);
+  assert.equal(laterDelivery.deltaFormatted, '−₹100');
+  assert.match(laterDelivery.pinnedLabel, /31 March delivery \/ 2 April payment/);
+  assert.match(laterDelivery.summary, /pinned view is fixed/i);
+
+  const same = describeSaleTimingComparison(pinned, pinned);
+  assert.equal(same.direction, 'same');
+  assert.equal(same.deltaFormatted, '₹0');
 });

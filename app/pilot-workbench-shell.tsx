@@ -1,6 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import {
+  HEIGHT_SPLIT_MIN_REM,
+  SPLIT_TRACK_REM,
+  WIDTH_SPLIT_MIN_REM,
+  applySplitKey,
+  clampSplitPx,
+  splitBounds,
+  splitPercent,
+  type SplitOrientation,
+} from "@/lib/pilot/workbench";
 import styles from "./pilot-workbench.module.css";
 
 export type PilotStorageStatus = "loading" | "local" | "memory-only";
@@ -97,6 +114,110 @@ function PaneIcon({ kind }: { kind: "tutor" | "widget" | "pin" }) {
   );
 }
 
+type SplitMeasure = { availablePx: number; minFirstPx: number; minSecondPx: number };
+
+function WorkbenchDivider({
+  orientation,
+  measure,
+  positionPx,
+  onPositionPx,
+  onReset,
+  labelledBy,
+  controls,
+  firstLabel,
+  secondLabel,
+  helpId,
+}: {
+  orientation: SplitOrientation;
+  measure: SplitMeasure;
+  positionPx: number;
+  onPositionPx: (px: number) => void;
+  onReset: () => void;
+  labelledBy: string;
+  controls: string;
+  firstLabel: string;
+  secondLabel: string;
+  helpId: string;
+}) {
+  const drag = useRef<{ id: number; start: number; position: number } | null>(null);
+  const { availablePx, minFirstPx, minSecondPx } = measure;
+  const bounds = splitBounds(availablePx, minFirstPx, minSecondPx);
+  const percent = (value: number, fallback: number) =>
+    availablePx ? splitPercent(value, availablePx) : fallback;
+  const currentPercent = percent(positionPx, 50);
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.dataset.dragging = "";
+    drag.current = {
+      id: event.pointerId,
+      start: orientation === "vertical" ? event.clientX : event.clientY,
+      position: positionPx,
+    };
+  }
+
+  return (
+    <>
+      <div
+        className={styles.splitter}
+        data-orientation={orientation}
+        role="separator"
+        tabIndex={0}
+        aria-orientation={orientation}
+        aria-labelledby={labelledBy}
+        aria-controls={controls}
+        aria-valuemin={percent(bounds.minPx, 0)}
+        aria-valuemax={percent(bounds.maxPx, 100)}
+        aria-valuenow={currentPercent}
+        aria-valuetext={`${currentPercent}% ${firstLabel}, ${100 - currentPercent}% ${secondLabel}`}
+        aria-describedby={helpId}
+        title="Resize panes · Double-click to reset to 50:50"
+        onKeyDown={(event) => {
+          const next = applySplitKey(
+            positionPx,
+            event.key,
+            orientation,
+            availablePx,
+            minFirstPx,
+            minSecondPx,
+          );
+          if (next === null) return;
+          event.preventDefault();
+          onPositionPx(next);
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={(event) => {
+          if (drag.current?.id !== event.pointerId) return;
+          const current = orientation === "vertical" ? event.clientX : event.clientY;
+          onPositionPx(
+            clampSplitPx(
+              drag.current.position + current - drag.current.start,
+              availablePx,
+              minFirstPx,
+              minSecondPx,
+            ),
+          );
+        }}
+        onLostPointerCapture={(event) => {
+          drag.current = null;
+          delete event.currentTarget.dataset.dragging;
+        }}
+        onDoubleClick={onReset}
+      >
+        <span aria-hidden="true" />
+        <span id={helpId} className={styles.visuallyHidden}>
+          {orientation === "vertical"
+            ? "Left and Right arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to 50:50."
+            : "Up and Down arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to 50:50."}
+        </span>
+      </div>
+    </>
+  );
+}
+
 /** Shared Always-visible three-pane shell for pilot Lessons. */
 export default function PilotWorkbenchShell({
   heading,
@@ -106,8 +227,7 @@ export default function PilotWorkbenchShell({
   storageStatus,
   widgetAriaLabel,
   widget,
-  emptyPinTitle,
-  emptyPinHint,
+  pinned,
 }: {
   heading: ReactNode;
   tutorAccess?: ReactNode;
@@ -116,22 +236,131 @@ export default function PilotWorkbenchShell({
   storageStatus: PilotStorageStatus;
   widgetAriaLabel: string;
   widget: ReactNode;
-  emptyPinTitle: string;
-  emptyPinHint: string;
+  pinned: ReactNode;
 }) {
+  const workbenchRef = useRef<HTMLDivElement>(null);
+  const rightColumnRef = useRef<HTMLDivElement>(null);
+  const reopenRef = useRef<HTMLButtonElement>(null);
+  const widgetTitleRef = useRef<HTMLHeadingElement>(null);
+  const focusTarget = useRef<"reopen" | "widget" | null>(null);
+  const [widgetClosed, setWidgetClosed] = useState(false);
+  const [widthFraction, setWidthFraction] = useState(0.5);
+  const [heightFraction, setHeightFraction] = useState(0.5);
+  const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
+    availablePx: 0,
+    minFirstPx: WIDTH_SPLIT_MIN_REM.first * 16,
+    minSecondPx: WIDTH_SPLIT_MIN_REM.second * 16,
+  });
+  const [heightMeasure, setHeightMeasure] = useState<SplitMeasure>({
+    availablePx: 0,
+    minFirstPx: HEIGHT_SPLIT_MIN_REM.first * 16,
+    minSecondPx: HEIGHT_SPLIT_MIN_REM.second * 16,
+  });
+
+  useEffect(() => {
+    const workbench = workbenchRef.current;
+    const rightColumn = rightColumnRef.current;
+    if (!workbench || !rightColumn) return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const trackPx = SPLIT_TRACK_REM * rem;
+      const nextWidth: SplitMeasure = {
+        availablePx: Math.max(0, workbench.clientWidth - trackPx),
+        minFirstPx: WIDTH_SPLIT_MIN_REM.first * rem,
+        minSecondPx: WIDTH_SPLIT_MIN_REM.second * rem,
+      };
+      const nextHeight: SplitMeasure = {
+        availablePx: Math.max(0, rightColumn.clientHeight - trackPx),
+        minFirstPx: HEIGHT_SPLIT_MIN_REM.first * rem,
+        minSecondPx: HEIGHT_SPLIT_MIN_REM.second * rem,
+      };
+      setWidthMeasure((prev) =>
+        prev.availablePx === nextWidth.availablePx &&
+        prev.minFirstPx === nextWidth.minFirstPx &&
+        prev.minSecondPx === nextWidth.minSecondPx
+          ? prev
+          : nextWidth,
+      );
+      setHeightMeasure((prev) =>
+        prev.availablePx === nextHeight.availablePx &&
+        prev.minFirstPx === nextHeight.minFirstPx &&
+        prev.minSecondPx === nextHeight.minSecondPx
+          ? prev
+          : nextHeight,
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(workbench);
+    observer.observe(rightColumn);
+    measure();
+    return () => observer.disconnect();
+  }, [widgetClosed]);
+
+  useEffect(() => {
+    if (focusTarget.current === "reopen" && widgetClosed) {
+      reopenRef.current?.focus({ preventScroll: true });
+      focusTarget.current = null;
+    }
+    if (focusTarget.current === "widget" && !widgetClosed) {
+      widgetTitleRef.current?.focus({ preventScroll: true });
+      focusTarget.current = null;
+    }
+  }, [widgetClosed]);
+
+  const tutorPx = widthMeasure.availablePx
+    ? clampSplitPx(
+        widthFraction * widthMeasure.availablePx,
+        widthMeasure.availablePx,
+        widthMeasure.minFirstPx,
+        widthMeasure.minSecondPx,
+      )
+    : 0;
+  const widgetPx = heightMeasure.availablePx
+    ? clampSplitPx(
+        heightFraction * heightMeasure.availablePx,
+        heightMeasure.availablePx,
+        heightMeasure.minFirstPx,
+        heightMeasure.minSecondPx,
+      )
+    : 0;
+
+  function moveWidth(px: number) {
+    if (!widthMeasure.availablePx) return;
+    setWidthFraction(
+      clampSplitPx(px, widthMeasure.availablePx, widthMeasure.minFirstPx, widthMeasure.minSecondPx) /
+        widthMeasure.availablePx,
+    );
+  }
+
+  function moveHeight(px: number) {
+    if (!heightMeasure.availablePx) return;
+    setHeightFraction(
+      clampSplitPx(px, heightMeasure.availablePx, heightMeasure.minFirstPx, heightMeasure.minSecondPx) /
+        heightMeasure.availablePx,
+    );
+  }
+
   return (
     <div className={styles.shell}>
       <header className={styles.lessonRail}>{heading}</header>
 
-      <div className={styles.workbench}>
+      <div
+        className={styles.workbench}
+        ref={workbenchRef}
+        style={
+          widthMeasure.availablePx
+            ? ({ "--split-left": `${tutorPx}px` } as CSSProperties)
+            : undefined
+        }
+      >
         <section className={styles.pane} id="tutor-pane" tabIndex={-1} aria-labelledby="tutor-pane-title">
           <header className={styles.paneHead}>
             <div className={styles.paneName}>
               <PaneIcon kind="tutor" />
               <h2 id="tutor-pane-title">Tutor</h2>
             </div>
-            <a className={styles.jumpLink} href="#widget-pane-title">
-              Jump to Widget ↓
+            <a className={styles.jumpLink} href={widgetClosed ? "#pinned-pane-title" : "#widget-pane-title"}>
+              {widgetClosed ? "Jump to Pinned comparison ↓" : "Jump to Widget ↓"}
             </a>
           </header>
 
@@ -158,21 +387,94 @@ export default function PilotWorkbenchShell({
           </div>
         </section>
 
-        <div className={styles.rightColumn}>
-          <section className={styles.pane} id="widget-pane" aria-labelledby="widget-pane-title">
-            <header className={styles.paneHead}>
-              <div className={styles.paneName}>
-                <PaneIcon kind="widget" />
-                <h2 id="widget-pane-title" tabIndex={-1}>Widget</h2>
+        <WorkbenchDivider
+          orientation="vertical"
+          measure={widthMeasure}
+          positionPx={tutorPx}
+          onPositionPx={moveWidth}
+          onReset={() => setWidthFraction(0.5)}
+          labelledBy="tutor-pane-title"
+          controls="tutor-pane"
+          firstLabel="Tutor"
+          secondLabel="Widget workspace"
+          helpId="width-resize-help"
+        />
+
+        <div
+          className={widgetClosed ? `${styles.rightColumn} ${styles.rightColumnClosed}` : styles.rightColumn}
+          ref={rightColumnRef}
+          style={
+            !widgetClosed && heightMeasure.availablePx
+              ? ({ "--widget-top": `${widgetPx}px` } as CSSProperties)
+              : undefined
+          }
+        >
+          {widgetClosed ? (
+            <div className={styles.closedWidget} role="region" aria-label="Widget closed">
+              <div>
+                <h3>Widget closed</h3>
+                <p className={styles.metaLine}>
+                  You closed the live Widget. Your reading, last confirmed inputs and pinned
+                  comparison are still here — this is a deliberate close, not an empty or failed view.
+                </p>
               </div>
-              <a className={styles.jumpLink} href="#tutor-pane">
-                Back to Tutor ↑
-              </a>
-            </header>
-            <div className={styles.paneScroll} role="region" aria-label={widgetAriaLabel} tabIndex={0}>
-              {widget}
+              <button
+                type="button"
+                className={styles.toggleButton}
+                ref={reopenRef}
+                onClick={() => {
+                  focusTarget.current = "widget";
+                  setWidgetClosed(false);
+                }}
+              >
+                Reopen Widget
+              </button>
             </div>
-          </section>
+          ) : (
+            <>
+              <section className={styles.pane} id="widget-pane" aria-labelledby="widget-pane-title">
+                <header className={styles.paneHead}>
+                  <div className={styles.paneName}>
+                    <PaneIcon kind="widget" />
+                    <h2 id="widget-pane-title" tabIndex={-1} ref={widgetTitleRef}>Widget</h2>
+                  </div>
+                  <div className={styles.paneHeadActions}>
+                    <button
+                      type="button"
+                      className={styles.closeButton}
+                      aria-label="Close Widget"
+                      title="Close Widget"
+                      onClick={() => {
+                        focusTarget.current = "reopen";
+                        setWidgetClosed(true);
+                      }}
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
+                    <a className={styles.jumpLink} href="#tutor-pane">
+                      Back to Tutor ↑
+                    </a>
+                  </div>
+                </header>
+                <div className={styles.paneScroll} role="region" aria-label={widgetAriaLabel} tabIndex={0}>
+                  {widget}
+                </div>
+              </section>
+
+              <WorkbenchDivider
+                orientation="horizontal"
+                measure={heightMeasure}
+                positionPx={widgetPx}
+                onPositionPx={moveHeight}
+                onReset={() => setHeightFraction(0.5)}
+                labelledBy="widget-pane-title"
+                controls="widget-pane"
+                firstLabel="Widget"
+                secondLabel="Pinned comparison"
+                helpId="height-resize-help"
+              />
+            </>
+          )}
 
           <section className={styles.pane} id="pinned-pane" aria-labelledby="pinned-pane-title">
             <header className={styles.paneHead}>
@@ -185,13 +487,7 @@ export default function PilotWorkbenchShell({
               </a>
             </header>
             <div className={styles.paneScroll} role="region" aria-label="Pinned comparison" tabIndex={0}>
-              <div className={styles.emptyPin}>
-                <div className={styles.widgetIntro}>
-                  <h3>{emptyPinTitle}</h3>
-                  <span className={styles.stateTag} data-state="pinned">Empty frame</span>
-                </div>
-                <p className={styles.metaLine}>{emptyPinHint}</p>
-              </div>
+              {pinned}
             </div>
           </section>
         </div>

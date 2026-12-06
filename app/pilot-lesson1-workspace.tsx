@@ -15,8 +15,10 @@ import {
 } from "@/lib/pilot/lesson1-assessment";
 import {
   DEFAULT_STATEMENT_WIDGET_INPUTS,
+  describeStatementComparison,
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
+import { capturePinSnapshot, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import PilotStatementWidget from "./pilot-statement-widget";
 import PilotWorkbenchShell, { usePilotAssessmentProgress } from "./pilot-workbench-shell";
@@ -28,6 +30,8 @@ export default function PilotLesson1Workspace({
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   const [widgetInputs, setWidgetInputs] = useState<StatementWidgetInputs>(DEFAULT_STATEMENT_WIDGET_INPUTS);
+  // Transient workbench state: in memory only, never written to assessment progress.
+  const [pinnedInputs, setPinnedInputs] = useState<Readonly<StatementWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -51,14 +55,15 @@ export default function PilotLesson1Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
+  const pinIsCurrent = pinnedInputs !== null && pinSnapshotsEqual(pinnedInputs, widgetInputs);
+  const comparison = pinnedInputs ? describeStatementComparison(widgetInputs, pinnedInputs) : null;
+
   return (
     <PilotWorkbenchShell
       heading={heading}
       tutorAccess={tutorAccess}
       storageStatus={storageStatus}
       widgetAriaLabel="Prepared financial statement Widget"
-      emptyPinTitle="No pinned statement"
-      emptyPinHint="Pinning a fixed statement snapshot arrives in a later workbench update. For now, use Compare years above to place FY 2024–25 and FY 2025–26 side by side."
       tutorReading={(
         <>
           <article className={styles.tutorTurn}>
@@ -149,8 +154,47 @@ export default function PilotLesson1Workspace({
         <PilotStatementWidget
           inputs={widgetInputs}
           onPatch={(patch) => setWidgetInputs((prev) => ({ ...prev, ...patch }))}
+          pinActionLabel={
+            pinnedInputs === null ? "Pin this view" : pinIsCurrent ? "Pin this view" : "Replace pinned view"
+          }
+          onPin={() => setPinnedInputs(capturePinSnapshot(widgetInputs))}
+          onReset={() => setWidgetInputs(DEFAULT_STATEMENT_WIDGET_INPUTS)}
         />
       )}
+      pinned={
+        pinnedInputs === null ? (
+          <div className={styles.emptyPin}>
+            <div className={styles.widgetIntro}>
+              <h3>No pinned statement</h3>
+              <span className={styles.stateTag} data-state="pinned">Empty frame</span>
+            </div>
+            <p className={styles.metaLine}>
+              Use Pin this view on the live Widget to fix a statement here. Pin Cash flow, then
+              switch the live statement — this snapshot will stay fixed for comparison.
+            </p>
+          </div>
+        ) : (
+          <div className={styles.pinnedStack}>
+            <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />
+            {comparison && (
+              <div className={styles.comparisonBox} data-direction={comparison.direction}>
+                <strong>Live versus pinned</strong>
+                <p>{comparison.summary}</p>
+                {comparison.deltaFormatted && <p>Change: {comparison.deltaFormatted}</p>}
+              </div>
+            )}
+            <div className={styles.widgetActions}>
+              <button
+                type="button"
+                className={styles.toggleButton}
+                onClick={() => setPinnedInputs(null)}
+              >
+                Remove pinned view
+              </button>
+            </div>
+          </div>
+        )
+      }
     />
   );
 }

@@ -3,9 +3,11 @@ import test from 'node:test';
 import {
   DEFAULT_STATEMENT_WIDGET_INPUTS,
   buildTrentStatementSpec,
+  describeStatementComparison,
   parseStatementWidgetInputs,
   pilotLesson1Catalog,
   resolveTrentStatementView,
+  statementHeadlineFigure,
 } from '../lib/pilot/statement-widget';
 
 test('prepared statement Widget defaults to Balance sheet in One year mode and validates strict inputs', () => {
@@ -76,4 +78,28 @@ test('resolveTrentStatementView exposes exact figures, reported vs derived badge
   assert.deepEqual(acquisitionRow?.cells.map((c) => c.display), ['+0.40', '—']);
   assert.deepEqual(openingRow?.cells.map((c) => c.display), ['294.55', '338.47']);
   assert.deepEqual(closingRow?.cells.map((c) => c.display), ['338.47', '281.36']);
+});
+
+test('pinning Cash flow then switching live statement keeps the snapshot and names the difference', () => {
+  const pinned = { statement: 'cash', compareYears: false } as const;
+  assert.deepEqual(statementHeadlineFigure(pinned), {
+    label: 'Net change from the four lines above · FY 2025–26',
+    valueCentiCrore: -5711,
+    formatted: '−₹57.11 crore',
+  });
+
+  // Same statement, Compare years toggled: the 2026 headline is unchanged.
+  const same = describeStatementComparison({ statement: 'cash', compareYears: true }, pinned);
+  assert.equal(same.direction, 'same');
+  assert.equal(same.deltaFormatted, '₹0.00 crore');
+  assert.match(same.summary, /same .* as the pinned view/i);
+
+  // Live moves to Income statement: no single signed delta across statements.
+  const different = describeStatementComparison({ statement: 'income', compareYears: false }, pinned);
+  assert.equal(different.direction, 'different-statement');
+  assert.equal(different.deltaFormatted, null);
+  assert.match(different.pinnedLabel, /Cash flow statement/);
+  assert.match(different.liveLabel, /Income statement/);
+  assert.match(different.summary, /pinned view is fixed/i);
+  assert.match(different.summary, /different statements/i);
 });

@@ -15,8 +15,10 @@ import {
 } from "@/lib/pilot/lesson2-assessment";
 import {
   DEFAULT_SALE_TIMING_WIDGET_INPUTS,
+  describeSaleTimingComparison,
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
+import { capturePinSnapshot, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import PilotLesson2Assessment from "./pilot-lesson2-assessment";
 import PilotSaleTimingWidget from "./pilot-sale-timing-widget";
@@ -31,6 +33,8 @@ export default function PilotLesson2Workspace({
   const [widgetInputs, setWidgetInputs] = useState<SaleTimingWidgetInputs>(
     DEFAULT_SALE_TIMING_WIDGET_INPUTS,
   );
+  // Transient workbench state: in memory only, never written to assessment progress.
+  const [pinnedInputs, setPinnedInputs] = useState<Readonly<SaleTimingWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson2Progress>({
       storageKey: PILOT_LESSON2_PROGRESS_KEY,
@@ -54,14 +58,15 @@ export default function PilotLesson2Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
+  const pinIsCurrent = pinnedInputs !== null && pinSnapshotsEqual(pinnedInputs, widgetInputs);
+  const comparison = pinnedInputs ? describeSaleTimingComparison(widgetInputs, pinnedInputs) : null;
+
   return (
     <PilotWorkbenchShell
       heading={heading}
       tutorAccess={tutorAccess}
       storageStatus={storageStatus}
       widgetAriaLabel="Hypothetical ₹100 order timing Widget"
-      emptyPinTitle="No pinned scenario"
-      emptyPinHint="Pinning a fixed scenario snapshot arrives in a later workbench update. For now, switch between the three delivery and payment combinations above to compare cutoff outcomes."
       tutorReading={(
         <>
           <article className={styles.tutorTurn}>
@@ -215,8 +220,47 @@ export default function PilotLesson2Workspace({
         <PilotSaleTimingWidget
           inputs={widgetInputs}
           onPatch={(patch) => setWidgetInputs((prev) => ({ ...prev, ...patch }))}
+          pinActionLabel={
+            pinnedInputs === null ? "Pin this view" : pinIsCurrent ? "Pin this view" : "Replace pinned view"
+          }
+          onPin={() => setPinnedInputs(capturePinSnapshot(widgetInputs))}
+          onReset={() => setWidgetInputs(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
         />
       )}
+      pinned={
+        pinnedInputs === null ? (
+          <div className={styles.emptyPin}>
+            <div className={styles.widgetIntro}>
+              <h3>No pinned scenario</h3>
+              <span className={styles.stateTag} data-state="pinned">Empty frame</span>
+            </div>
+            <p className={styles.metaLine}>
+              Use Pin this view on the live Widget to fix a scenario here. Change the live
+              delivery and payment combination afterwards — this snapshot will stay fixed for comparison.
+            </p>
+          </div>
+        ) : (
+          <div className={styles.pinnedStack}>
+            <PilotSaleTimingWidget inputs={pinnedInputs} variant="pinned" />
+            {comparison && (
+              <div className={styles.comparisonBox} data-direction={comparison.direction}>
+                <strong>Live versus pinned</strong>
+                <p>{comparison.summary}</p>
+                <p>Change in March revenue: {comparison.deltaFormatted}</p>
+              </div>
+            )}
+            <div className={styles.widgetActions}>
+              <button
+                type="button"
+                className={styles.toggleButton}
+                onClick={() => setPinnedInputs(null)}
+              >
+                Remove pinned view
+              </button>
+            </div>
+          </div>
+        )
+      }
     />
   );
 }

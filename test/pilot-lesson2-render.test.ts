@@ -51,6 +51,11 @@ test('PilotLesson2Workspace renders Always visible shell, heading order, Trent p
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=228/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=213/);
   assert.match(html, /Empty frame/);
+  assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
+  assert.match(html, /role="separator"[^>]*aria-orientation="horizontal"/);
+  assert.match(html, /aria-label="Close Widget"/);
+  assert.match(html, /Pin this view/);
+  assert.match(html, /Reset live view/);
   assert.match(html, /Start Final assessment/);
 });
 
@@ -89,6 +94,32 @@ test('PilotSaleTimingWidget renders all three hypothetical ₹100 scenarios thro
   assert.match(s3Html, /Revenue in April · ₹0 in March/);
   assert.match(s3Html, /goods held in inventory/i);
   assert.match(s3Html, /2 April delivery releases the ₹100 advance liability/);
+});
+
+test('PilotSaleTimingWidget live view offers Pin and Reset, pinned view is a disabled fixed snapshot', async () => {
+  const { default: PilotSaleTimingWidget } = await import('../app/pilot-sale-timing-widget');
+
+  const liveHtml = renderToStaticMarkup(
+    createElement(PilotSaleTimingWidget, {
+      inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' },
+      onPatch: () => {},
+      onPin: () => {},
+      onReset: () => {},
+    }),
+  );
+  assert.match(liveHtml, /Pin this view/);
+  assert.match(liveHtml, /Reset live view/);
+
+  const pinnedHtml = renderToStaticMarkup(
+    createElement(PilotSaleTimingWidget, {
+      inputs: { scenarioId: 'delivery-2-apr-payment-30-mar' },
+      variant: 'pinned',
+    }),
+  );
+  assert.match(pinnedHtml, /Pinned view · Fixed snapshot/);
+  assert.match(pinnedHtml, /₹100 advance/);
+  assert.doesNotMatch(pinnedHtml, /Pin this view/);
+  assert.match(pinnedHtml, /disabled=""/);
 });
 
 test('PilotLesson2Assessment renders all three DMart filing links and both outcomes without leaking unit cues', async () => {

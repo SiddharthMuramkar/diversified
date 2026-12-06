@@ -15,6 +15,10 @@ import styles from "./pilot-workbench.module.css";
 type StatementWidgetContext = {
   inputs: StatementWidgetInputs;
   updateInputs: (patch: Partial<StatementWidgetInputs>) => void;
+  variant: "live" | "pinned";
+  onPin?: () => void;
+  onReset?: () => void;
+  pinActionLabel?: string;
 };
 
 const WidgetContext = createContext<StatementWidgetContext | null>(null);
@@ -43,7 +47,8 @@ function TrentAccountsStatementView({
   statement: TrentStatementKey;
   compareYears: boolean;
 }) {
-  const { inputs, updateInputs } = useStatementContext();
+  const { inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useStatementContext();
+  const pinned = variant === "pinned";
   const selectId = useId();
   const view = resolveTrentStatementView({ statement, compareYears });
 
@@ -51,8 +56,13 @@ function TrentAccountsStatementView({
     <article className={styles.widgetCard} aria-label="Trent Limited consolidated statements">
       <div className={styles.widgetIntro}>
         <h3 className={styles.widgetTitle}>Read Trent’s accounts</h3>
-        <span className={styles.stateTag}>Live view</span>
+        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
+          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
+        </span>
       </div>
+      {pinned && (
+        <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>
+      )}
       <p className={styles.metaLine}>
         {view.issuer} · {view.scope} · {view.unit}
       </p>
@@ -63,6 +73,7 @@ function TrentAccountsStatementView({
           <select
             id={selectId}
             value={inputs.statement}
+            disabled={pinned}
             onChange={(event) =>
               updateInputs({
                 statement: event.currentTarget.value as TrentStatementKey,
@@ -82,6 +93,7 @@ function TrentAccountsStatementView({
             type="button"
             className={styles.toggleButton}
             aria-pressed={!inputs.compareYears}
+            disabled={pinned}
             onClick={() => updateInputs({ compareYears: false })}
           >
             One year
@@ -90,12 +102,28 @@ function TrentAccountsStatementView({
             type="button"
             className={styles.toggleButton}
             aria-pressed={inputs.compareYears}
+            disabled={pinned}
             onClick={() => updateInputs({ compareYears: true })}
           >
             Compare years
           </button>
         </div>
       </div>
+
+      {!pinned && (onPin || onReset) && (
+        <div className={styles.widgetActions}>
+          {onPin && (
+            <button type="button" className={styles.toggleButton} onClick={onPin}>
+              {pinActionLabel ?? "Pin this view"}
+            </button>
+          )}
+          {onReset && (
+            <button type="button" className={styles.toggleButton} onClick={onReset}>
+              Reset live view
+            </button>
+          )}
+        </div>
+      )}
 
       <div className={styles.readoutBox}>
         <p className={styles.metaLine}>
@@ -182,14 +210,24 @@ function TrentAccountsStatementView({
 export default function PilotStatementWidget({
   inputs,
   onPatch,
+  variant = "live",
+  onPin,
+  onReset,
+  pinActionLabel,
 }: {
   inputs: StatementWidgetInputs;
-  onPatch: (patch: Partial<StatementWidgetInputs>) => void;
+  onPatch?: (patch: Partial<StatementWidgetInputs>) => void;
+  variant?: "live" | "pinned";
+  onPin?: () => void;
+  onReset?: () => void;
+  pinActionLabel?: string;
 }) {
   const spec = buildTrentStatementSpec(inputs);
 
   return (
-    <WidgetContext.Provider value={{ inputs, updateInputs: onPatch }}>
+    <WidgetContext.Provider
+      value={{ inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
+    >
       <JSONUIProvider registry={registry}>
         <Renderer spec={spec} registry={registry} />
       </JSONUIProvider>
