@@ -1,3 +1,26 @@
+@layer tokens {
+  .panel {
+    --tutor-ui: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --tutor-panel: #0c1926;
+    --line: #273745;
+    --line-strong: #526a7d;
+    --raised: #172839;
+    --text: #c9dbe6;
+    --muted: #8da3b6;
+    --accent: #93d6e3;
+  }
+
+  :global([data-theme="light"]) .panel {
+    --tutor-panel: #f3f7fa;
+    --line: #c7d6e1;
+    --line-strong: #677b91;
+    --raised: #e3edf3;
+    --text: #172e41;
+    --muted: #4b6073;
+    --accent: #0c6077;
+  }
+}
+
 .panel {
   display: flex;
   flex-wrap: wrap;
@@ -7,8 +30,9 @@
   margin-block-end: var(--space-16);
   padding: var(--space-12);
   border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  font-size: var(--text-small);
+  border-radius: 0.65rem;
+  background: var(--tutor-panel);
+  font: 400 0.875rem / 1.55 var(--tutor-ui);
   color: var(--muted);
 }
 
@@ -20,11 +44,19 @@
 .panel > div > .title {
   margin-block-end: var(--space-4);
   color: var(--text);
-  font: 600 var(--text-small) / 1.25 var(--font-sans), system-ui, sans-serif;
+  font: inherit;
+  font-weight: 650;
 }
 
-.panel > a.action,
-.panel button.action {
+.panel :is(a, button).action {
   min-block-size: max(var(--target), 3rem);
   margin-block-start: 0;
+  font: 600 0.8125rem / 1.25 var(--tutor-ui);
+}
+
+@media (forced-colors: active) {
+  .panel { border-color: CanvasText; }
+  .panel a.action { border-color: LinkText; color: LinkText; }
+  .panel button.action { border-color: ButtonText; color: ButtonText; }
+  .panel .action:focus-visible { outline-color: Highlight; }
 }

@@ -3,11 +3,11 @@
 import { signOut } from "@workos-inc/authkit-nextjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { FIRST_PILOT_LESSON, pilotLessonPath } from "@/lib/pilot-lesson-path";
+import { pilotLessonReturnPath } from "@/lib/pilot-lesson-path";
 import { workosCallback } from "@/lib/workos-tutor-config";
 
 export async function signOutOfTutor(formData: FormData) {
-  const returnTo = pilotLessonPath(formData.get("returnTo")) ?? FIRST_PILOT_LESSON;
+  const returnTo = pilotLessonReturnPath(formData.get("returnTo"));
   const callback = workosCallback((await headers()).get("host"));
   if (!callback) redirect(returnTo);
 
