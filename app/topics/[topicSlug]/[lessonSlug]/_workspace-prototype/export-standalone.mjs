@@ -4,11 +4,12 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const fromHere = (relative) => new URL(relative, import.meta.url);
-const [siteCss, prototypeCss, geist, newsreader] = await Promise.all([
+const [siteCss, prototypeCss, geist, newsreader, newsreaderItalic] = await Promise.all([
   readFile(fromHere("../../../../globals.css"), "utf8"),
   readFile(fromHere("prototype.css"), "utf8"),
   readFile("node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"),
   readFile("node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2"),
+  readFile("node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-italic.woff2"),
 ]);
 
 const bundle = await build({
@@ -23,14 +24,16 @@ await writeFile(process.argv[2] ?? "/tmp/diversify-workspace.html", `<!doctype h
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Diversify workspace prototype</title>
+<script>if(new URLSearchParams(location.search).get("theme")==="light")document.documentElement.dataset.theme="light"</script>
 <style>
 @font-face{font-family:"Geist Variable";font-weight:100 900;src:url(data:font/woff2;base64,${geist.toString("base64")}) format("woff2")}
 @font-face{font-family:"Newsreader Variable";font-weight:200 800;src:url(data:font/woff2;base64,${newsreader.toString("base64")}) format("woff2")}
+@font-face{font-family:"Newsreader Variable";font-style:italic;font-weight:200 800;src:url(data:font/woff2;base64,${newsreaderItalic.toString("base64")}) format("woff2")}
 ${siteCss}
 ${prototypeCss}
 #prototype-root{display:contents}
-#prototype-root .pw-offline-bar{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 </style>
 </head>
 <body><div id="prototype-root"></div><script>${embedded}</script></body></html>\n`);

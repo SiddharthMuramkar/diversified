@@ -3,6 +3,7 @@
 // Throwaway Wayfinder review only. Three lower-card roles in both existing pilot Lesson routes.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { pilots, type PilotLesson } from "./fixtures";
+import PreviewHeader from "./preview-header";
 
 const variants = [
   ["A", "Filing desk"],
@@ -22,12 +23,13 @@ export function isVariant(value: unknown): value is Variant {
 }
 
 export default function WorkspacePrototype({
-  lesson, initialVariant, breadcrumbs, standalone = false,
+  lesson, initialVariant, initialTheme, breadcrumbs, standalone = false,
 }: {
-  lesson: PilotLesson; initialVariant: Variant; breadcrumbs?: ReactNode; standalone?: boolean;
+  lesson: PilotLesson; initialVariant: Variant; initialTheme?: "light" | "dark"; breadcrumbs?: ReactNode; standalone?: boolean;
 }) {
   const pilot = pilots[lesson];
   const [variant, setVariant] = useState(initialVariant);
+  const [theme, setTheme] = useState(initialTheme);
   const [widget, setWidget] = useState<WidgetState>("active");
   const [viewIndex, setView] = useState(0);
   const [pinned, setPinned] = useState<number | null>(null);
@@ -55,6 +57,10 @@ export default function WorkspacePrototype({
 
   useEffect(() => () => window.clearTimeout(retryTimer.current), []);
   useEffect(() => {
+    if (!theme) return;
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  useEffect(() => {
     if (scrollNewReply.current && transcript.current && getComputedStyle(transcript.current).overflowY === "auto") {
       transcript.current.scrollTop = transcript.current.scrollHeight;
     }
@@ -69,7 +75,7 @@ export default function WorkspacePrototype({
     const next = variants[(position + variants.length + offset) % variants.length][0];
     const url = new URL(window.location.href);
     url.searchParams.set("variant", next);
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
     setVariant(next);
     setStatus(variants.find(([key]) => key === next)![1] + " variant selected.");
   }
@@ -193,153 +199,173 @@ export default function WorkspacePrototype({
   );
 
   function lessonHref(id: PilotLesson) {
-    return standalone
-      ? "?lesson=" + id + "&variant=" + variant
-      : "/topics/numbers-and-stats/" + id + "?variant=" + variant;
+    const query = new URLSearchParams({ variant });
+    if (theme) query.set("theme", theme);
+    if (standalone) {
+      query.set("lesson", id);
+      return "?" + query;
+    }
+    return "/topics/numbers-and-stats/" + id + "?" + query;
+  }
+
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    const url = new URL(window.location.href);
+    url.searchParams.set("theme", next);
+    window.history.replaceState(window.history.state, "", url);
+    setTheme(next);
   }
 
   return (
-    <div className="pw">
-      <header className="pw-heading">
-        {breadcrumbs}
-        <div>
-          <p className="pw-eyebrow">{pilot.position}</p>
-          <h1>{pilot.title}</h1>
+    <div className="pw-preview">
+      <PreviewHeader toggleTheme={toggleTheme}>{({ dismiss }) => <>
+        <div className="pw-option-group">
+          <h3>Lower card</h3>
+          <div className="pw-variant-controls" onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            chooseVariant(event.key === "ArrowRight" ? 1 : -1);
+          }}>
+            <button className="button" type="button" aria-label="Previous lower card variant" onClick={() => chooseVariant(-1)}>←</button>
+            <span>{variant} · {variants[position][1]}</span>
+            <button className="button" type="button" aria-label="Next lower card variant" onClick={() => chooseVariant(1)}>→</button>
+          </div>
         </div>
-        <nav className="pw-lesson-links" aria-label="Pilot Lessons">
-          {(Object.keys(pilots) as PilotLesson[]).map((id) => (
-            <a key={id} href={lessonHref(id)} aria-current={id === lesson ? "page" : undefined}>{pilots[id].position}</a>
+        <nav aria-label="Pilot Lessons" className="pw-option-group">
+          <h3>Pilot Lessons</h3>
+          {Object.entries(pilots).map(([id, entry]) => (
+            <a key={id} href={lessonHref(id as PilotLesson)} aria-current={id === lesson ? "page" : undefined}>{entry.title}</a>
           ))}
         </nav>
-      </header>
-
-      <aside className="pw-switcher" aria-label="Prototype controls" onKeyDown={(event) => {
-        if (event.target instanceof HTMLButtonElement && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-          event.preventDefault();
-          chooseVariant(event.key === "ArrowRight" ? 1 : -1);
-        }
-      }}>
-        <span className="pw-eyebrow">Prototype</span>
-        <button type="button" aria-label="Previous lower card variant" onClick={() => chooseVariant(-1)}>←</button>
-        <span className="pw-variant-name">{variant} · {variants[position][1]}</span>
-        <button type="button" aria-label="Next lower card variant" onClick={() => chooseVariant(1)}>→</button>
-        <label>Widget state
-          <select value={widget} onChange={(event) => selectState(event.target.value as WidgetState)}>
+        <div className="pw-option-group">
+          <label htmlFor="pw-simulated-state">Widget state</label>
+          <select id="pw-simulated-state" value={widget} onChange={(event) => selectState(event.target.value as WidgetState)}>
             {states.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
           </select>
-        </label>
-        <button type="button" aria-pressed={failNextReply} onClick={() => setFailNextReply(!failNextReply)}>
-          Fail next Tutor reply
-        </button>
-      </aside>
-
-      <div className="pw-grid">
-        <section className="pw-tutor pw-card" aria-labelledby="pw-tutor-title">
-          <header className="pw-card-head">
-            <h2 id="pw-tutor-title" tabIndex={-1}>Tutor</h2>
-            <div className="pw-pane-jumps"><a href="#pw-widget-title">Jump to Widgets</a></div>
-          </header>
-          <div className="pw-transcript" role="region" aria-label="Tutor conversation" tabIndex={0} ref={transcript}>
-            <article className="pw-message" data-speaker="tutor">
-              <p className="pw-eyebrow">Tutor · sample conversation</p>
-              {pilot.introduction.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-            </article>
-            <details className="pw-support">
-              <summary>Optional Checkpoint</summary>
-              <p>{pilot.checkpoint.prompt}</p>
-              <details><summary>See an explanation</summary><p>{pilot.checkpoint.feedback}</p></details>
-            </details>
-            {messages.map((message, index) => <article className="pw-message" data-speaker={message.speaker === "Tutor" ? "tutor" : "learner"} key={index}>
-              <p className="pw-eyebrow">{message.speaker}</p>
-              <p>{message.text}</p>
-            </article>)}
-            {variant !== "C" && assessmentCard}
-          </div>
-          <form className="pw-composer" onSubmit={send}>
-            {turnError && <div className="pw-actions">
-              <span className="pw-status">The sample reply failed. Your message is still here.</span>
-              <button type="button" onClick={() => {
-                setTurnError(false);
-                append({ speaker: "Tutor", text: pilot.reply });
-                setStatus("Simulated reply retried. Widget and assessment unchanged.");
-                composer.current?.focus();
-              }}>Retry Tutor reply</button>
-            </div>}
-            <label htmlFor="pw-draft">Message the Tutor <span className="pw-muted">· simulation</span></label>
-            <div className="pw-composer-row">
-              <input id="pw-draft" ref={composer} type="text" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask about this Lesson…" />
-              <button type="submit" aria-disabled={turnError || undefined}>Send</button>
-            </div>
-            <div className="pw-actions pw-composer-actions">
-              <button type="button" disabled={turnError} onClick={playExchange}>Play sample exchange</button>
-              <a href="#pw-widget-title">Jump to Widgets</a>
-            </div>
-          </form>
-        </section>
-
-        <section className="pw-widget-pane" aria-label="Widget workspace" tabIndex={0}>
-          <section className="pw-card pw-primary" aria-labelledby="pw-widget-title">
-            <header className="pw-card-head">
-              <div><p className="pw-eyebrow">Widget workspace</p><h2 id="pw-widget-title" tabIndex={-1} ref={widgetHeading}>{pilot.widgetName}</h2></div>
-              <div className="pw-pane-jumps">
-                <a href="#pw-supporting-card" aria-label={"Jump to " + variants[position][1]}>Lower card ↓</a>
-                <a href="#pw-draft">Back to Tutor</a>
+          <button className="button" type="button" aria-pressed={failNextReply} onClick={() => setFailNextReply(!failNextReply)}>
+            Fail next Tutor reply
+          </button>
+          <button className="button" type="button" disabled={turnError} onClick={() => { playExchange(); dismiss(); }}>Play sample exchange</button>
+        </div>
+      </>}</PreviewHeader>
+      <main id="main-content" tabIndex={-1}>
+        <div className="page-shell pw-shell">
+          <div className="pw">
+            <header className="pw-heading">
+              <div className="pw-heading-meta">
+                {breadcrumbs}
+                <p className="pw-eyebrow">{pilot.position}</p>
+                <a className="pw-jump-start" href="#pw-widget-title">Jump to Widgets ↓</a>
               </div>
+              <h1>{pilot.title}</h1>
             </header>
-            <div className="pw-card-body" aria-busy={widget === "loading"}>
-              {confirmed && <>
-                <p className="pw-muted">{pilot.widgetHint}</p>
-                {widget === "refresh-error" &&
-                  <p className="pw-status" data-tone="error">Couldn’t update the Widget. Showing the last confirmed view.</p>}
-                <div className="pw-actions pw-widget-actions">
-                  <label className="pw-widget-choice">View
-                    <select value={viewIndex} disabled={widget !== "active"} onChange={(event) => {
-                      const index = Number(event.target.value);
-                      setView(index);
-                      setStatus(pilot.views[index].label + " selected.");
-                    }}>
-                      {pilot.views.map(({ label }, index) => <option value={index} key={label}>{label}</option>)}
-                    </select>
-                  </label>
-                  {variant === "B" && widget === "active" && <button type="button" onClick={() => {
-                    setPinned(viewIndex);
-                    setStatus(view.label + " pinned below.");
-                  }}>Pin this view</button>}
-                </div>
-                <div className="pw-readout"><strong>{view.readout}</strong><span>{view.qualifier}</span></div>
-                <dl className="pw-facts">{view.details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-                <p>{view.explanation}</p>
-              </>}
-              {widget === "empty" && <>
-                <p className="pw-muted">No Widget is open. You can keep talking to the Tutor, or try the example when useful.</p>
-                <button type="button" onClick={retryWidget}>Open example Widget</button>
-              </>}
-              {widget === "loading" && <>
-                <p className="pw-status">Opening the Widget…</p>
-                {!loadingWithPrevious && <div className="pw-skeleton" aria-hidden="true"></div>}
-              </>}
-              {widget === "error" && <p className="pw-status" data-tone="error">The Widget didn’t open. You can keep using the Tutor.</p>}
-              {(widget === "error" || widget === "refresh-error") &&
-                <button type="button" onClick={retryWidget}>Retry Widget</button>}
-            </div>
-          </section>
 
-          <section id="pw-supporting-card" tabIndex={-1} className="pw-card pw-lower" aria-label={variants[position][1]}>
-            <div className="pw-card-body">
-              {variant === "A" && <VariantA source={pilot.source} />}
-              {variant === "B" && <VariantB view={pinned === null ? null : pilot.views[pinned]} onClear={(event) => {
-                const stableTarget = event.currentTarget.closest(".pw-lower")?.querySelector<HTMLElement>("h3");
-                stableTarget?.focus();
-                setPinned(null);
-                setStatus("Pinned view cleared.");
-              }} />}
-              {variant === "C" && <VariantC>{assessmentCard}</VariantC>}
-              <div className="pw-pane-jumps pw-return"><a href="#pw-draft">Back to Tutor composer</a></div>
+            <div className="pw-grid">
+              <section className="pw-tutor pw-card" aria-labelledby="pw-tutor-title">
+                <header className="pw-card-head">
+                  <h2 id="pw-tutor-title" tabIndex={-1}>Tutor</h2>
+                </header>
+                <div className="pw-transcript" role="region" aria-label="Tutor conversation" tabIndex={0} ref={transcript}>
+                  <article className="pw-message" data-speaker="tutor">
+                    <p className="pw-eyebrow">Tutor</p>
+                    {pilot.introduction.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                  </article>
+                  <details className="pw-support">
+                    <summary>Optional Checkpoint</summary>
+                    <p>{pilot.checkpoint.prompt}</p>
+                    <details><summary>See an explanation</summary><p>{pilot.checkpoint.feedback}</p></details>
+                  </details>
+                  {messages.map((message, index) => <article className="pw-message" data-speaker={message.speaker === "Tutor" ? "tutor" : "learner"} key={index}>
+                    <p className="pw-eyebrow">{message.speaker}</p>
+                    <p>{message.text}</p>
+                  </article>)}
+                  {variant !== "C" && assessmentCard}
+                </div>
+                <form className="pw-composer" onSubmit={send}>
+                  {turnError && <div className="pw-actions">
+                    <span className="pw-status">The sample reply failed. Your message is still here.</span>
+                    <button type="button" onClick={() => {
+                      setTurnError(false);
+                      append({ speaker: "Tutor", text: pilot.reply });
+                      setStatus("Simulated reply retried. Widget and assessment unchanged.");
+                      composer.current?.focus();
+                    }}>Retry Tutor reply</button>
+                  </div>}
+                  <label htmlFor="pw-draft">Message the Tutor</label>
+                  <div className="pw-composer-row">
+                    <input id="pw-draft" ref={composer} type="text" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask about this Lesson…" />
+                    <button type="submit" aria-disabled={turnError || undefined}>Send</button>
+                  </div>
+                </form>
+              </section>
+
+              <section className="pw-widget-pane" aria-label="Widget workspace" tabIndex={0}>
+                <section className="pw-card pw-primary" aria-labelledby="pw-widget-title">
+                  <header className="pw-card-head">
+                    <h2 id="pw-widget-title" tabIndex={-1} ref={widgetHeading}>{pilot.widgetName}</h2>
+                    <div className="pw-pane-jumps">
+                      <a href="#pw-supporting-card" aria-label={"Jump to " + variants[position][1]}>Lower card ↓</a>
+                      <a className="pw-jump-mobile" href="#pw-draft">Back to Tutor</a>
+                    </div>
+                  </header>
+                  <div className="pw-card-body" aria-busy={widget === "loading"}>
+                    {confirmed && <>
+                      <p className="pw-muted">{pilot.widgetHint}</p>
+                      {widget === "refresh-error" &&
+                        <p className="pw-status" data-tone="error">Couldn’t update the Widget. Showing the last confirmed view.</p>}
+                      <div className="pw-actions pw-widget-actions">
+                        <div className="pw-widget-choice">
+                          <label htmlFor="pw-widget-view">View</label>
+                          <select id="pw-widget-view" value={viewIndex} disabled={widget !== "active"} onChange={(event) => {
+                            const index = Number(event.target.value);
+                            setView(index);
+                            setStatus(pilot.views[index].label + " selected.");
+                          }}>
+                            {pilot.views.map(({ label }, index) => <option value={index} key={label}>{label}</option>)}
+                          </select>
+                        </div>
+                        {variant === "B" && widget === "active" && <button type="button" onClick={() => {
+                          setPinned(viewIndex);
+                          setStatus(view.label + " pinned below.");
+                        }}>Pin this view</button>}
+                      </div>
+                      <div className="pw-readout"><strong>{view.readout}</strong><span>{view.qualifier}</span></div>
+                      <dl className="pw-facts">{view.details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+                      <p>{view.explanation}</p>
+                    </>}
+                    {widget === "empty" && <>
+                      <p className="pw-muted">No Widget is open. You can keep talking to the Tutor, or try the example when useful.</p>
+                      <button type="button" onClick={retryWidget}>Open example Widget</button>
+                    </>}
+                    {widget === "loading" && <>
+                      <p className="pw-status">Opening the Widget…</p>
+                      {!loadingWithPrevious && <div className="pw-skeleton" aria-hidden="true"></div>}
+                    </>}
+                    {widget === "error" && <p className="pw-status" data-tone="error">The Widget didn’t open. You can keep using the Tutor.</p>}
+                    {(widget === "error" || widget === "refresh-error") &&
+                      <button type="button" onClick={retryWidget}>Retry Widget</button>}
+                  </div>
+                </section>
+
+                <section id="pw-supporting-card" tabIndex={-1} className="pw-card pw-lower" aria-label={variants[position][1]}>
+                  <div className="pw-card-body">
+                    {variant === "A" && <VariantA source={pilot.source} />}
+                    {variant === "B" && <VariantB view={pinned === null ? null : pilot.views[pinned]} onClear={(event) => {
+                      const stableTarget = event.currentTarget.closest(".pw-lower")?.querySelector<HTMLElement>("h3");
+                      stableTarget?.focus();
+                      setPinned(null);
+                      setStatus("Pinned view cleared.");
+                    }} />}
+                    {variant === "C" && <VariantC>{assessmentCard}</VariantC>}
+                    <div className="pw-pane-jumps pw-return"><a href="#pw-draft">Back to Tutor composer</a></div>
+                  </div>
+                </section>
+              </section>
             </div>
-          </section>
-        </section>
-      </div>
-      <p className="pw-sr" role="status">{status}</p>
+            <p className="pw-sr" role="status">{status}</p>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
