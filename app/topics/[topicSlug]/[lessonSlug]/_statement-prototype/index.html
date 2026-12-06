@@ -54,6 +54,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .message .who { font-weight: 650; font-size: .8125rem; color: var(--accent); }
 .message.learner { border-inline-start: 1px solid var(--edge); padding-inline-start: .75rem; }
 .message.learner .who,.prompt-marker { color: var(--mint); }
+.tutor-cue { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
 .composer { padding: .55rem .75rem; border-block-start: 1px solid var(--line); background: var(--bar); border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .prompt-marker { margin-inline-end: .6rem; font-weight: 700; }
 .pane-content { padding: .9rem clamp(.65rem,2vw,1.35rem); }
@@ -87,6 +88,13 @@ tbody th { font-weight: 400; }
 .total th,.total td,.key th,.key td { font-weight: 650; }
 .key th,.key td { border-block-start: 1px solid var(--edge); color: var(--mint); }
 td.negative { color: var(--loss); }
+[data-tutor-highlight] {
+  padding: .08em .18em;
+  margin-inline: -.18em;
+  border-radius: .2rem;
+  background: color-mix(in srgb,var(--accent) 14%,transparent);
+  outline: 1px solid color-mix(in srgb,var(--accent) 52%,transparent);
+}
 .note { margin-block-start: .65rem; }
 details summary { width: fit-content; padding: .25rem .15rem; }
 details summary::marker { color: var(--accent); }
@@ -98,9 +106,11 @@ details summary::marker { color: var(--accent); }
   .site,.shelf { flex: none; }
   main { display: flex; flex-direction: column; flex: 1 1 0; min-block-size: 0; }
   .workspace { flex: 1 1 0; gap: 0; grid-template-columns: minmax(0,var(--left,1fr)) var(--splitter) minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
-  .widgets { grid-template-rows: repeat(2,minmax(0,1fr)); }
+  .widgets { gap: 0; grid-template-rows: minmax(0,var(--widget-top,1fr)) var(--splitter) minmax(0,1fr); }
   .divider { display: grid; place-items: center; cursor: col-resize; user-select: none; touch-action: pan-y; }
   .divider b { inline-size: 3px; block-size: 1.85rem; border-radius: 3px; background: var(--edge); pointer-events: none; }
+  .divider[aria-orientation="horizontal"] { cursor: row-resize; touch-action: pan-x; }
+  .divider[aria-orientation="horizontal"] b { inline-size: 1.85rem; block-size: 3px; }
   .divider:is(:hover,:focus-visible,[data-dragging]) b { background: var(--accent); }
   .divider:focus-visible,.scroll:focus-visible { outline-offset: -2px; }
   .scroll { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; flex: 1 1 0; scroll-padding-block: 2rem .6rem; }
@@ -120,7 +130,7 @@ details summary::marker { color: var(--accent); }
 @media (prefers-contrast: more) { :root { --line: var(--edge); } }
 @media (forced-colors: active) {
   .divider b { border: 1px solid ButtonText; }
-  :focus-visible { outline-color: Highlight; }
+  :focus-visible,[data-tutor-highlight] { outline-color: Highlight; }
 }
 </style>
 </head>
@@ -147,17 +157,17 @@ details summary::marker { color: var(--accent); }
       </header>
       <div class="scroll transcript" role="region" aria-label="Example Tutor conversation" tabindex="0">
         <div class="messages">
-          <article class="message tutor"><p class="who">Tutor</p><p>Let’s read the accounts of Kiran Bakes, a fictional bakery. Start with the balance sheet. On 31 March 2026, the bakery had ₹725,000 of assets, funded by ₹295,000 of liabilities and ₹430,000 of equity.</p></article>
+          <article class="message tutor"><p class="who">Tutor</p><p>Let’s read the accounts of Kiran Bakes, a fictional bakery. Start with the balance sheet. On 31 March 2026, the bakery had ₹725,000 of assets, funded by ₹295,000 of liabilities and ₹430,000 of equity.</p><div class="row"><button type="button" class="chrome tutor-cue" data-tutor-cue="totalAssets">Show total assets</button></div></article>
           <article class="message learner"><p class="who">Learner</p><p>The bakery made more profit this year, but it ended up with less cash. How can both be true?</p></article>
-          <article class="message tutor"><p class="who">Tutor</p><p>The income statement shows what the bakery earned after expenses over the year. It reports ₹110,000 of profit. The cash flow statement shows what actually moved cash. A ₹190,000 equipment purchase was the biggest outflow.</p></article>
-          <article class="message tutor"><p class="who">Tutor</p><p>Pin the balance sheet, then open the cash flow statement. Both report the same closing cash: ₹95,000. Try comparing years to see where cash fell while net equipment grew.</p></article>
+          <article class="message tutor"><p class="who">Tutor</p><p>The income statement shows what the bakery earned after expenses over the year. It reports ₹110,000 of profit. The cash flow statement shows what actually moved cash. A ₹190,000 equipment purchase was the biggest outflow.</p><div class="row"><button type="button" class="chrome tutor-cue" data-tutor-cue="netProfit">Show net profit</button><button type="button" class="chrome tutor-cue" data-tutor-cue="equipmentPurchase">Show equipment purchase</button></div></article>
+          <article class="message tutor"><p class="who">Tutor</p><p>Pin the balance sheet, then open the cash flow statement. Both report the same closing cash: ₹95,000. Try comparing years to see where cash fell while net equipment grew.</p><div class="row"><button type="button" class="chrome tutor-cue" data-tutor-cue="closingCash">Show closing cash</button></div></article>
         </div>
       </div>
-      <div class="composer"><p class="meta"><span class="prompt-marker" aria-hidden="true">›</span>Example conversation · Tutor chat is not interactive.</p></div>
+      <div class="composer"><p class="meta"><span class="prompt-marker" aria-hidden="true">›</span>Example conversation · Scripted callouts, no live chat.</p><p class="meta" id="cue-feedback" aria-hidden="true" hidden></p></div>
     </section>
     <div class="divider" role="separator" tabindex="0" aria-labelledby="tutor-title" aria-controls="tutor" aria-orientation="vertical" aria-describedby="resize-help" title="Resize panes · Double-click to center"><b aria-hidden="true"></b></div>
     <div class="widgets">
-      <section class="pane" aria-labelledby="widget-title">
+      <section class="pane" id="widget" aria-labelledby="widget-title">
         <header class="pane-head row spread">
           <div class="pane-name">
             <svg class="pane-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.25" y="2.5" width="11.5" height="11" rx="1.5" stroke="currentColor"/><path d="M2.5 6h11M6 6v7" stroke="currentColor"/></svg>
@@ -191,6 +201,7 @@ details summary::marker { color: var(--accent); }
           </div>
         </div>
       </section>
+      <div class="divider" id="widget-divider" role="separator" tabindex="0" aria-labelledby="widget-title" aria-controls="widget" aria-orientation="horizontal" aria-describedby="resize-help" title="Resize Widget and Pinned comparison · Double-click to center"><b aria-hidden="true"></b></div>
       <section class="pane" aria-labelledby="pin-title">
         <header class="pane-head row spread">
           <div class="pane-name">
@@ -217,6 +228,7 @@ details summary::marker { color: var(--accent); }
   </div>
   <p class="sr" id="resize-help">Use the arrow keys to resize, Home or End to move to the limits, and Enter to center the split.</p>
   <p class="sr" id="status" role="status"></p>
+  <span hidden id="tutor-highlight-description">Tutor callout</span>
 </main>
 <footer class="shelf"><small>Financial statement rendering · Fictional teaching figures</small><small>Wayfinder prototype</small></footer>
 <script>
@@ -229,7 +241,7 @@ const fixtures = {
     note: 'A balance sheet is a snapshot of what a business has and how it is funded on a particular date.',
     groups: [
       ['Assets', [
-        ['Cash',120,95],['Trade receivables',60,95],['Inventory',90,115],['Net equipment',270,420],['Total assets',540,725,'total']
+        ['Cash',120,95],['Trade receivables',60,95],['Inventory',90,115],['Net equipment',270,420],['Total assets',540,725,'total','total-assets']
       ]],
       ['Liabilities', [
         ['Trade payables',65,90],['Borrowings',145,205],['Total liabilities',210,295,'total']
@@ -247,7 +259,7 @@ const fixtures = {
       ['Revenue and costs', [
         ['Sales',800,960],['Cost of sales',-450,-540],['Gross profit',350,420,'total'],
         ['Other operating expenses',-190,-220],['Depreciation',-30,-40],['Operating profit',130,160,'total'],
-        ['Interest',-10,-15],['Income tax',-30,-35],['Net profit',90,110,'key']
+        ['Interest',-10,-15],['Income tax',-30,-35],['Net profit',90,110,'key','net-profit']
       ]]
     ]
   },
@@ -259,9 +271,9 @@ const fixtures = {
       ['Operating activities', [
         ['Net profit',90,110],['Add back depreciation',30,40],['Increase in receivables',-15,-35],['Increase in inventory',-10,-25],['Increase in payables',15,25],['Net operating cash flow',110,115,'total']
       ]],
-      ['Investing activities', [['Equipment purchases (net investing cash flow)',-50,-190,'total']]],
+      ['Investing activities', [['Equipment purchases (net investing cash flow)',-50,-190,'total','equipment-purchase']]],
       ['Financing activities', [['Net new borrowing',0,60],['Owner distributions',-20,-10],['Net financing cash flow',-20,50,'total']]],
-      ['Cash reconciliation', [['Change in cash',40,-25,'total'],['Opening cash',80,120],['Closing cash',120,95,'key']]]
+      ['Cash reconciliation', [['Change in cash',40,-25,'total'],['Opening cash',80,120],['Closing cash',120,95,'key','closing-cash']]]
     ]
   }
 };
@@ -274,35 +286,94 @@ const state = {
   pin: null
 };
 const fmt = new Intl.NumberFormat('en-IN');
+// Scripted Tutor requests refer to approved fixture fields, not selectors, values or styles.
+const scriptedCues = {
+  totalAssets: { statement: 'balance', line: 'total-assets', year: 2026 },
+  netProfit: { statement: 'income', line: 'net-profit', year: 2026 },
+  equipmentPurchase: { statement: 'cash', line: 'equipment-purchase', year: 2026 },
+  closingCash: { statement: 'cash', line: 'closing-cash', year: 2026 }
+};
+let activeCue = null;
 function selectedPeriods(compare) { return compare ? [0,1] : [1]; }
 function summaryHtml(view, compare) {
   const periods = selectedPeriods(compare);
   return '<div class="readout"><p class="meta">' + view.headline + ' · ₹ thousands</p><dl>' +
     periods.map(i => '<div><dt>' + years[i] + '</dt><dd>' + view.summary[i] + '</dd></div>').join('') + '</dl></div>';
 }
-function tableHtml(view, compare) {
+function tableHtml(view, compare, live = false) {
   const periods = selectedPeriods(compare);
   const value = n => (n < 0 ? '−' : '') + fmt.format(Math.abs(n));
   return '<table><caption>' + view.title + ' · ' + view.period + ' 31 March · ₹ thousands</caption>' +
     '<colgroup><col>' + periods.map(() => '<col class="number">').join('') + '</colgroup>' +
     '<thead><tr><th scope="col">Line item</th>' + periods.map(i => '<th scope="col">' + years[i] + '</th>').join('') + '</tr></thead>' +
     view.groups.map(([label, rows]) => '<tbody><tr class="group"><th scope="rowgroup" colspan="' + (1+periods.length) + '">' + label + '</th></tr>' +
-      rows.map(([name, a, b, kind = '']) => {
+      rows.map(([name, a, b, kind = '', line]) => {
         const nums = [a,b];
-        return '<tr class="' + kind + '"><th scope="row">' + name + '</th>' + periods.map(i =>
-          '<td' + (nums[i] < 0 ? ' class="negative"' : '') + '>' + value(nums[i]) + '</td>').join('') + '</tr>';
+        return '<tr class="' + kind + '"><th scope="row">' + name + '</th>' + periods.map(i => {
+          const amount = value(nums[i]);
+          const target = live && line
+            ? '<span data-cue-line="' + line + '" data-cue-year="' + years[i] + '">' + amount + '</span>'
+            : amount;
+          return '<td' + (nums[i] < 0 ? ' class="negative"' : '') + '>' + target + '</td>';
+        }).join('') + '</tr>';
       }).join('') + '</tbody>').join('') + '</table>';
 }
+function findCue(target) {
+  if (!target || target.statement !== state.key) return null;
+  return Array.from($('live-content').querySelectorAll('[data-cue-line]')).find(amount =>
+    amount.dataset.cueLine === target.line && Number(amount.dataset.cueYear) === target.year) ?? null;
+}
+function renderCue() {
+  const previous = $('live-content').querySelector('[data-tutor-highlight]');
+  previous?.closest('td').removeAttribute('aria-describedby');
+  previous?.removeAttribute('data-tutor-highlight');
+
+  const amount = findCue(activeCue);
+  if (!amount) {
+    activeCue = null;
+    return;
+  }
+  amount.setAttribute('data-tutor-highlight', '');
+  amount.closest('td').setAttribute('aria-describedby', 'tutor-highlight-description');
+}
+function showTutorCue(target, { reveal = false } = {}) {
+  const amount = findCue(target);
+  if (!amount) return false;
+  activeCue = target;
+  renderCue();
+  if (reveal) amount.scrollIntoView({ block: 'center', inline: 'nearest' });
+  const line = amount.closest('tr').querySelector('th').textContent;
+  $('status').textContent = 'Tutor is pointing to ' + line + ' in ' + target.year + ': ' + amount.textContent + ' thousand rupees.';
+  return true;
+}
+function setCueFeedback(message = '') {
+  $('cue-feedback').textContent = message;
+  $('cue-feedback').hidden = !message;
+}
+document.querySelectorAll('[data-tutor-cue]').forEach(button => {
+  button.addEventListener('click', () => {
+    const target = scriptedCues[button.dataset.tutorCue];
+    if (!target) return;
+    if (showTutorCue(target, { reveal: true })) setCueFeedback();
+    else {
+      const message = 'Open the ' + fixtures[target.statement].title + ' to see this Tutor callout.';
+      setCueFeedback(message);
+      $('status').textContent = message;
+    }
+  });
+});
 function renderLive() {
   const view = fixtures[state.key];
   $('live-title').textContent = view.title;
   $('statement').value = state.key;
   $('single').setAttribute('aria-pressed', String(!state.compare));
   $('compare').setAttribute('aria-pressed', String(state.compare));
-  $('live-content').innerHTML = summaryHtml(view, state.compare) + tableHtml(view, state.compare) + '<p class="meta note">' + view.note + '</p>';
+  $('live-content').innerHTML = summaryHtml(view, state.compare) + tableHtml(view, state.compare, true) + '<p class="meta note">' + view.note + '</p>';
+  renderCue();
   $('widget-scroll').scrollTop = 0;
 }
 function update() {
+  setCueFeedback();
   query.set('statement', state.key);
   query.set('variant', state.compare ? 'B' : 'A');
   try { history.replaceState(null, '', '?' + query.toString()); } catch { /* File previews can disallow URL changes. */ }
@@ -332,59 +403,71 @@ $('clear-pin').addEventListener('click', () => {
   $('status').textContent = 'Pinned statement removed.';
 });
 
-const grid = document.querySelector('.workspace');
-const divider = document.querySelector('.divider');
 const media = matchMedia('(min-width: 56rem) and (min-height: 44rem)');
-let ratio = .5;
-let drag = null;
-function metrics() {
-  const width = grid.clientWidth - divider.offsetWidth;
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  return { width, min: Math.min(20 * rem, width/2), max: width - Math.min(22 * rem, width/2) };
-}
 const between = (value, min, max) => Math.max(min, Math.min(max, value));
-function split() {
-  if (!media.matches) return;
-  const { width,min,max } = metrics();
-  if (width <= 0) return;
-  const px = between(ratio * width,min,max);
-  const pct = n => Math.round(100*n/width);
-  grid.style.setProperty('--left', px + 'px');
-  divider.setAttribute('aria-valuemin', pct(min));
-  divider.setAttribute('aria-valuemax', pct(max));
-  divider.setAttribute('aria-valuenow', pct(px));
-  divider.setAttribute('aria-valuetext', pct(px) + '% Tutor, ' + (100-pct(px)) + '% Widget workspace');
-}
-function move(px) {
-  const {width,min,max} = metrics();
-  ratio = between(px,min,max)/width;
+function attachSplitter(divider, property, minFirst, minSecond, secondLabel) {
+  const grid = divider.parentElement;
+  const pane = $(divider.getAttribute('aria-controls'));
+  const firstLabel = $(divider.getAttribute('aria-labelledby')).textContent;
+  const verticalResize = divider.getAttribute('aria-orientation') === 'horizontal';
+  const paneSize = () => pane.getBoundingClientRect()[verticalResize ? 'height' : 'width'];
+  const pointerPosition = event => verticalResize ? event.clientY : event.clientX;
+  let ratio = .5;
+  let drag = null;
+  function metrics() {
+    const size = verticalResize ? grid.clientHeight - divider.offsetHeight : grid.clientWidth - divider.offsetWidth;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return { size, min: Math.min(minFirst * rem, size/2), max: size - Math.min(minSecond * rem, size/2) };
+  }
+  function split() {
+    if (!media.matches) return;
+    const { size, min, max } = metrics();
+    if (size <= 0) return;
+    const px = between(ratio * size, min, max);
+    const pct = n => Math.round(100*n/size);
+    grid.style.setProperty(property, px + 'px');
+    divider.setAttribute('aria-valuemin', pct(min));
+    divider.setAttribute('aria-valuemax', pct(max));
+    divider.setAttribute('aria-valuenow', pct(px));
+    divider.setAttribute('aria-valuetext', pct(px) + '% ' + firstLabel + ', ' + (100-pct(px)) + '% ' + secondLabel);
+  }
+  function move(px) {
+    const { size, min, max } = metrics();
+    if (size <= 0) return;
+    ratio = between(px, min, max)/size;
+    split();
+  }
+  function reset() { ratio = .5; split(); }
+  divider.addEventListener('keydown', event => {
+    const { min, max } = metrics();
+    if (event.key === 'Enter') reset();
+    else if (event.key === 'Home') move(min);
+    else if (event.key === 'End') move(max);
+    else if (event.key === (verticalResize ? 'ArrowUp' : 'ArrowLeft')) move(paneSize() - 36);
+    else if (event.key === (verticalResize ? 'ArrowDown' : 'ArrowRight')) move(paneSize() + 36);
+    else return;
+    event.preventDefault();
+  });
+  divider.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    divider.focus({ preventScroll: true });
+    divider.setPointerCapture(event.pointerId);
+    divider.dataset.dragging = '';
+    drag = { id: event.pointerId, position: pointerPosition(event), size: paneSize() };
+  });
+  divider.addEventListener('pointermove', event => {
+    if (drag?.id === event.pointerId) move(drag.size + pointerPosition(event) - drag.position);
+  });
+  divider.addEventListener('lostpointercapture', () => { drag = null; delete divider.dataset.dragging; });
+  divider.addEventListener('dblclick', reset);
+  media.addEventListener('change', split);
+  new ResizeObserver(split).observe(grid);
   split();
 }
-function reset() { ratio = .5; split(); }
-divider.addEventListener('keydown', event => {
-  const {min,max} = metrics();
-  const left = $('tutor').getBoundingClientRect().width;
-  const targets = { ArrowLeft: left - 36, ArrowRight: left + 36, Home: min, End: max };
-  if (event.key === 'Enter') reset();
-  else if (Object.hasOwn(targets, event.key)) move(targets[event.key]);
-  else return;
-  event.preventDefault();
-});
-divider.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !event.isPrimary) return;
-  event.preventDefault();
-  divider.focus({ preventScroll: true });
-  divider.setPointerCapture(event.pointerId);
-  divider.dataset.dragging = '';
-  drag = { id: event.pointerId, x: event.clientX, left: $('tutor').getBoundingClientRect().width };
-});
-divider.addEventListener('pointermove', event => { if (drag?.id === event.pointerId) move(drag.left + event.clientX - drag.x); });
-divider.addEventListener('lostpointercapture', () => { drag = null; delete divider.dataset.dragging; });
-divider.addEventListener('dblclick', reset);
-media.addEventListener('change', split);
-new ResizeObserver(split).observe(grid);
+attachSplitter(document.querySelector('.workspace > .divider'), '--left', 20, 22, 'Widget workspace');
+attachSplitter($('widget-divider'), '--widget-top', 10, 10, 'Pinned comparison');
 renderLive();
-split();
 </script>
 </body>
 </html>
