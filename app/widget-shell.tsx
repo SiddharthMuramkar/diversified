@@ -18,7 +18,7 @@ export default function WidgetShell({ children, className, ...section }: Compone
 }
 
 // A Widget's eyebrow: the Topic that teaches its idea, as a link to that
-// Topic (WIDGETS.md §8). The same line on the landing page and in a Lesson.
+// Topic (docs/WIDGETS.md §8). The same line on the landing page and in a Lesson.
 export function WidgetTopic({ topicLink }: { topicLink: TopicLink }) {
   return (
     <Link className="widget-topic" href={topicLink.href}>

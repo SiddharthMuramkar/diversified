@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import type { TopicLink } from "@/lib/site-nav";
 import WidgetShell, { WidgetTopic } from "../widget-shell";
 
-// Pieces shared by the four landing Widgets (WIDGETS.md §2 to §5 and §14). They hold
+// Pieces shared by the four landing Widgets (docs/WIDGETS.md §2 to §5 and §14). They hold
 // no state and import no catalogue copy, so client Widgets can use them freely.
 //
 // The classes are the shared Widget ones (under "The Widget shell" in

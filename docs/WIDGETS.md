@@ -4,7 +4,7 @@ Version 1.0 · 2026-12-04
 Companion to `DESIGN.md` for tokens, type, and layout.
 Historical: the first mockups, the Widget library page of https://claude.ai/artifact/CrVQocT2rWRHN1NKN68uop. They predate the product's name and the landing Widgets (§14). Where they and this file differ, this file is right.
 
-A Widget is an interactive teaching tool: the learner moves an input and one key number answers (`GLOSSARY.md`). Inside a Lesson, the Widget pane renders Widgets from a json-render catalog (`app/widgets.tsx` and `app/engine-widgets.tsx`, §11). On the landing page, four compact Widgets are plain React components (§14). In both, React components implement each interaction and TypeScript computes each result in the browser.
+A Widget is an interactive teaching tool: the learner moves an input and one key number answers (`../GLOSSARY.md`). Inside a Lesson, the Widget pane renders Widgets from a json-render catalog (`app/widgets.tsx` and `app/engine-widgets.tsx`, §11). On the landing page, four compact Widgets are plain React components (§14). In both, React components implement each interaction and TypeScript computes each result in the browser.
 
 ---
 
