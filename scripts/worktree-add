@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( $# < 1 || $# > 2 )); then
+  printf 'Usage: %s <branch> [<start-point>]\n' "${0##*/}" >&2
+  exit 2
+fi
+
+branch=$1
+shift
+if [[ $(git check-ref-format --branch "$branch" 2>/dev/null) != "$branch" || -z $branch ]]; then
+  printf 'Invalid branch name: %s\n' "$branch" >&2
+  exit 2
+fi
+
+# Git lists the primary checkout first. NUL termination preserves unusual paths.
+IFS= read -r -d '' primary < <(git worktree list --porcelain -z)
+primary=${primary#worktree }
+if [[ $(git -C "$primary" rev-parse --is-bare-repository) != false ]]; then
+  printf 'A non-bare primary checkout is required.\n' >&2
+  exit 1
+fi
+destination=$primary/.worktree/$branch
+
+# Keep existing symlinks from redirecting the worktree outside the primary checkout.
+component=$destination
+while [[ $component != "$primary" ]]; do
+  if [[ -L $component ]]; then
+    printf 'Worktree path must not contain a symlink: %s\n' "$component" >&2
+    exit 1
+  fi
+  component=${component%/*}
+done
+
+if (( $# == 0 )) && git show-ref --verify --quiet "refs/heads/$branch"; then
+  exec git worktree add -- "$destination" "$branch"
+fi
+
+exec git worktree add -b "$branch" -- "$destination" "$@"

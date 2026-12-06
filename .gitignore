@@ -7,4 +7,6 @@
 .DS_Store
 /next-env.d.ts
 
+/.worktree/
+# Keep legacy worktree checkouts ignored.
 /.worktrees/

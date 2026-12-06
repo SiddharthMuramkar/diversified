@@ -18,7 +18,9 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Git worktrees
 
-Create new worktrees inside the primary repository at `.worktrees/<branch>`, using the branch name as the directory name. Keep `.worktrees/` ignored by Git. For example, run `git worktree add -b <branch> .worktrees/<branch>` from the primary checkout.
+Use `./scripts/worktree-add <branch> [<start-point>]` from the root of any checkout. It puts linked worktrees at `.worktree/<branch>` under the primary checkout, even when run from a linked checkout. Omit the start point to attach an existing local branch or create a new branch from the current checkout's HEAD.
+
+When using a tool that calls Git directly, set its worktree destination to the same path under the primary checkout. Git ignores `.worktree/`.
 
 ## Show a browser preview
 
