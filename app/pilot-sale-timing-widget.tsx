@@ -15,6 +15,10 @@ import styles from "./pilot-workbench.module.css";
 type SaleTimingContext = {
   inputs: SaleTimingWidgetInputs;
   updateInputs: (patch: Partial<SaleTimingWidgetInputs>) => void;
+  variant: "live" | "pinned";
+  onPin?: () => void;
+  onReset?: () => void;
+  pinActionLabel?: string;
 };
 
 const WidgetContext = createContext<SaleTimingContext | null>(null);
@@ -40,7 +44,8 @@ const eventTypeLabels = {
 } as const;
 
 function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenarioId }) {
-  const { inputs, updateInputs } = useSaleTimingContext();
+  const { inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useSaleTimingContext();
+  const pinned = variant === "pinned";
   const view = resolveSaleTimingWidgetView({ scenarioId });
   const { scenario, filingEvidence } = view;
 
@@ -48,8 +53,13 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
     <article className={styles.widgetCard} aria-label="Hypothetical ₹100 order timing around cutoff">
       <div className={styles.widgetIntro}>
         <h3 className={styles.widgetTitle}>Delivery, payment, and cost around cutoff</h3>
-        <span className={styles.stateTag}>Live view</span>
+        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
+          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
+        </span>
       </div>
+      {pinned && (
+        <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>
+      )}
       <p className={styles.metaLine}>{view.hypotheticalDisclosure}</p>
 
       <div className={styles.controlsBar}>
@@ -60,6 +70,7 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
               type="button"
               className={styles.toggleButton}
               aria-pressed={inputs.scenarioId === option.value}
+              disabled={pinned}
               onClick={() => updateInputs({ scenarioId: option.value })}
             >
               {option.label}
@@ -67,6 +78,21 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
           ))}
         </div>
       </div>
+
+      {!pinned && (onPin || onReset) && (
+        <div className={styles.widgetActions}>
+          {onPin && (
+            <button type="button" className={styles.toggleButton} onClick={onPin}>
+              {pinActionLabel ?? "Pin this view"}
+            </button>
+          )}
+          {onReset && (
+            <button type="button" className={styles.toggleButton} onClick={onReset}>
+              Reset live view
+            </button>
+          )}
+        </div>
+      )}
 
       <div className={styles.readoutBox}>
         <p className={styles.metaLine}>
@@ -172,14 +198,24 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
 export default function PilotSaleTimingWidget({
   inputs,
   onPatch,
+  variant = "live",
+  onPin,
+  onReset,
+  pinActionLabel,
 }: {
   inputs: SaleTimingWidgetInputs;
-  onPatch: (patch: Partial<SaleTimingWidgetInputs>) => void;
+  onPatch?: (patch: Partial<SaleTimingWidgetInputs>) => void;
+  variant?: "live" | "pinned";
+  onPin?: () => void;
+  onReset?: () => void;
+  pinActionLabel?: string;
 }) {
   const spec = buildSaleTimingWidgetSpec(inputs);
 
   return (
-    <WidgetContext.Provider value={{ inputs, updateInputs: onPatch }}>
+    <WidgetContext.Provider
+      value={{ inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
+    >
       <JSONUIProvider registry={registry}>
         <Renderer spec={spec} registry={registry} />
       </JSONUIProvider>

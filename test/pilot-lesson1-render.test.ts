@@ -44,6 +44,12 @@ test('PilotLesson1Workspace renders Always visible shell, heading order, Trent r
   assert.match(html, /−₹57\.11 crore/);
   assert.match(html, /same-day retail sale/);
   assert.match(html, /No pinned statement/);
+  assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
+  assert.match(html, /role="separator"[^>]*aria-orientation="horizontal"/);
+  assert.match(html, /aria-label="Close Widget"/);
+  assert.match(html, /Pin this view/);
+  assert.match(html, /Reset live view/);
+  assert.match(html, /Jump to Pinned comparison/);
   assert.match(html, /Start Final assessment/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=213/);
 });
@@ -78,6 +84,34 @@ test('PilotStatementWidget renders all three statements and Compare years throug
   assert.match(cfHtml, /281\.36/);
   assert.match(cfHtml, /Period: Years ended 31 March 2025 and 31 March 2026/);
   assert.match(cfHtml, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=215/);
+});
+
+test('PilotStatementWidget live view offers Pin and Reset, pinned view is a disabled fixed snapshot', async () => {
+  const { default: PilotStatementWidget } = await import('../app/pilot-statement-widget');
+
+  const liveHtml = renderToStaticMarkup(
+    createElement(PilotStatementWidget, {
+      inputs: { statement: 'cash', compareYears: false },
+      onPatch: () => {},
+      onPin: () => {},
+      onReset: () => {},
+    }),
+  );
+  assert.match(liveHtml, /Live view/);
+  assert.match(liveHtml, /Pin this view/);
+  assert.match(liveHtml, /Reset live view/);
+
+  const pinnedHtml = renderToStaticMarkup(
+    createElement(PilotStatementWidget, {
+      inputs: { statement: 'cash', compareYears: false },
+      variant: 'pinned',
+    }),
+  );
+  assert.match(pinnedHtml, /Pinned view · Fixed snapshot/);
+  assert.match(pinnedHtml, /−57\.11/);
+  assert.doesNotMatch(pinnedHtml, /Pin this view/);
+  // Pinned controls cannot change the snapshot.
+  assert.match(pinnedHtml, /<select[^>]*disabled/);
 });
 
 test('PilotLesson1Assessment renders DMart filing link and both outcomes without leaking unit cues', async () => {

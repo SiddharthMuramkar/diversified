@@ -94,6 +94,43 @@ export type ResolvedSaleTimingView = {
   readonly filingEvidence: typeof TRENT_REVENUE_FILING;
 };
 
+export type SaleTimingComparison = {
+  readonly liveLabel: string;
+  readonly pinnedLabel: string;
+  readonly liveRevenueRupees: number;
+  readonly pinnedRevenueRupees: number;
+  readonly direction: 'higher' | 'lower' | 'same';
+  readonly deltaRupees: number;
+  readonly deltaFormatted: string;
+  readonly summary: string;
+};
+
+/** Compare live March revenue with a fixed pinned scenario, with a signed direction. */
+export function describeSaleTimingComparison(
+  live: SaleTimingWidgetInputs,
+  pinned: SaleTimingWidgetInputs,
+): SaleTimingComparison {
+  const liveScenario = getHypotheticalSaleScenario(live.scenarioId);
+  const pinnedScenario = getHypotheticalSaleScenario(pinned.scenarioId);
+  const deltaRupees = liveScenario.revenueAtCutoffRupees - pinnedScenario.revenueAtCutoffRupees;
+  const direction = deltaRupees > 0 ? 'higher' : deltaRupees < 0 ? 'lower' : 'same';
+  const deltaFormatted = deltaRupees > 0 ? `+${formatRupees(deltaRupees)}` : formatRupees(deltaRupees);
+  const summary =
+    direction === 'same'
+      ? `Live March revenue is the same as the pinned view (${formatRupees(pinnedScenario.revenueAtCutoffRupees)}); the pinned view is fixed on ${pinnedScenario.label}.`
+      : `Live March revenue is ${deltaFormatted} ${direction} than the pinned view (${formatRupees(pinnedScenario.revenueAtCutoffRupees)} → ${formatRupees(liveScenario.revenueAtCutoffRupees)}); the pinned view is fixed on ${pinnedScenario.label}.`;
+  return {
+    liveLabel: liveScenario.label,
+    pinnedLabel: pinnedScenario.label,
+    liveRevenueRupees: liveScenario.revenueAtCutoffRupees,
+    pinnedRevenueRupees: pinnedScenario.revenueAtCutoffRupees,
+    direction,
+    deltaRupees,
+    deltaFormatted,
+    summary,
+  };
+}
+
 /** Resolve the full app-owned view model for the hypothetical ₹100 order and Trent's filing policy. */
 export function resolveSaleTimingWidgetView(inputs: SaleTimingWidgetInputs): ResolvedSaleTimingView {
   const scenario = getHypotheticalSaleScenario(inputs.scenarioId);

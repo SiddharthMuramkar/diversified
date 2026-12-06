@@ -5,6 +5,7 @@ import {
   TRENT_BALANCE_SHEET_CONSOLIDATED,
   TRENT_CASH_FLOW_CONSOLIDATED,
   TRENT_INCOME_STATEMENT_CONSOLIDATED,
+  formatCrore,
   formatCroreNumber,
   type LineKind,
   type TrentStatementKey,
@@ -175,6 +176,80 @@ function groupRows(rows: readonly TrentStatementRow[], years: readonly TrentYear
     }
   }
   return groups;
+}
+
+const headlineRowKeys = {
+  balance: 'total-assets',
+  income: 'total-profit',
+  cash: 'net-change',
+} as const satisfies Record<TrentStatementKey, string>;
+
+export type StatementHeadlineFigure = {
+  readonly label: string;
+  readonly valueCentiCrore: number;
+  readonly formatted: string;
+};
+
+/** The one 2026 headline figure used to compare a live view with a pinned snapshot. */
+export function statementHeadlineFigure(inputs: StatementWidgetInputs): StatementHeadlineFigure {
+  const { statement } = statementDescriptors[inputs.statement];
+  const found = statement.rows.find((entry) => entry.key === headlineRowKeys[inputs.statement]);
+  const row: TrentStatementRow | undefined = found;
+  const value = row?.values['2026'];
+  if (!row || value === null || value === undefined) {
+    throw new Error(`Missing headline figure for ${inputs.statement}.`);
+  }
+  const yearLabel = statementDescriptors[inputs.statement].yearLabels['2026'];
+  return {
+    label: `${row.label} · ${yearLabel}`,
+    valueCentiCrore: value,
+    formatted: formatCrore(value, { signed: true }),
+  };
+}
+
+export type StatementComparison = {
+  readonly liveLabel: string;
+  readonly pinnedLabel: string;
+  readonly liveFigure: StatementHeadlineFigure;
+  readonly pinnedFigure: StatementHeadlineFigure;
+  readonly direction: 'higher' | 'lower' | 'same' | 'different-statement';
+  readonly deltaFormatted: string | null;
+  readonly summary: string;
+};
+
+function statementViewLabel(inputs: StatementWidgetInputs): string {
+  const view = resolveTrentStatementView(inputs);
+  return `${view.title} · ${inputs.compareYears ? 'Compare years' : 'One year'}`;
+}
+
+/** Compare the live statement with a fixed pinned snapshot, with a signed direction when comparable. */
+export function describeStatementComparison(
+  live: StatementWidgetInputs,
+  pinned: StatementWidgetInputs,
+): StatementComparison {
+  const liveFigure = statementHeadlineFigure(live);
+  const pinnedFigure = statementHeadlineFigure(pinned);
+  const liveLabel = statementViewLabel(live);
+  const pinnedLabel = statementViewLabel(pinned);
+  if (live.statement !== pinned.statement) {
+    return {
+      liveLabel,
+      pinnedLabel,
+      liveFigure,
+      pinnedFigure,
+      direction: 'different-statement',
+      deltaFormatted: null,
+      summary: `Live is ${liveLabel} (${liveFigure.formatted}) while the pinned view is fixed on ${pinnedLabel} (${pinnedFigure.formatted}) — different statements, so there is no single signed change; compare their dates, periods and units.`,
+    };
+  }
+  const delta = liveFigure.valueCentiCrore - pinnedFigure.valueCentiCrore;
+  const direction = delta > 0 ? 'higher' : delta < 0 ? 'lower' : 'same';
+  const deltaFormatted = formatCrore(delta, { signed: true });
+  const summary =
+    direction === 'same'
+      ? `Live ${liveFigure.label} is the same headline figure as the pinned view (${pinnedFigure.formatted}).`
+      : `Live ${liveFigure.label} is ${deltaFormatted} ${direction} than the pinned view (${pinnedFigure.formatted} → ${liveFigure.formatted}).`;
+  return { liveLabel, pinnedLabel, liveFigure, pinnedFigure, direction, deltaFormatted, summary };
 }
 
 /** Resolve the full app-owned statement view model from validated Widget inputs. */

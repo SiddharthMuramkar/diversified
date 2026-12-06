@@ -141,6 +141,95 @@
   min-block-size: 0;
 }
 
+.splitter {
+  display: none;
+  position: relative;
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.paneHeadActions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.closeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--wb-edge);
+  border-radius: var(--wb-control-radius);
+  background: var(--wb-well);
+  color: var(--wb-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.closeButton:hover {
+  background: var(--wb-hover);
+}
+
+.widgetActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.closedWidget {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius);
+  background: var(--wb-pane);
+}
+
+.closedWidget h3 {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.comparisonBox {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-control-radius);
+  background: var(--wb-bar);
+  font-size: 0.8125rem;
+}
+
+.comparisonBox[data-direction="higher"] {
+  border-color: var(--wb-gain);
+}
+
+.comparisonBox[data-direction="lower"] {
+  border-color: var(--wb-loss);
+}
+
+.pinnedStack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.workbench button:disabled,
+.workbench select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .pane {
   display: flex;
   flex-direction: column;
@@ -846,12 +935,53 @@
 
   .workbench {
     flex: 1 1 0;
-    grid-template-columns: minmax(20rem, 1fr) minmax(22rem, 1fr);
+    grid-template-columns: minmax(0, var(--split-left, 1fr)) 0.8rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+    gap: 0;
   }
 
   .rightColumn {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, var(--widget-top, 1fr)) 0.8rem minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .rightColumnClosed {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--wb-gutter);
+  }
+
+  .splitter {
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .splitter[data-orientation="horizontal"] {
+    cursor: row-resize;
+    touch-action: pan-x;
+  }
+
+  .splitter > span[aria-hidden="true"] {
+    inline-size: 3px;
+    block-size: 1.85rem;
+    border-radius: 3px;
+    background: var(--wb-edge);
+    pointer-events: none;
+  }
+
+  .splitter[data-orientation="horizontal"] > span[aria-hidden="true"] {
+    inline-size: 1.85rem;
+    block-size: 3px;
+  }
+
+  .splitter:is(:hover, :focus-visible, [data-dragging]) > span[aria-hidden="true"] {
+    background: var(--wb-accent);
+  }
+
+  .splitter:focus-visible {
+    outline-offset: -2px;
   }
 
   .paneScroll {
@@ -868,6 +998,10 @@
 }
 
 @media (forced-colors: active) {
+  .splitter > span[aria-hidden="true"] {
+    border: 1px solid ButtonText;
+  }
+
   .pane,
   .assessmentCard,
   .locatorGroup,
