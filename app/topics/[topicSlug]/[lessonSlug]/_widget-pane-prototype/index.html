@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widget pane walkthrough | Diversify</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #05101c; --surface: #0c1a2a; --panel: #071320; --raised: #15283d;
+  --line: #1f344a; --edge: #536d88; --text: #eef3f9; --muted: #9db1c7;
+  --accent: #6d93ff; --link: #a5bbff; --risk: #ffb866; --reference: #64d2e8;
+  --frame: 70rem; --divider: 20px;
+  font: 100%/1.5 system-ui, sans-serif;
+  scroll-padding-block: .75rem 5.25rem;
+  background: var(--bg); color: var(--text);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 0 1rem 6rem; }
+button, select, textarea, input { font: inherit; }
+button, select, textarea {
+  color: var(--text); background: var(--panel); border: 1px solid var(--edge);
+  border-radius: 8px; min-block-size: 2.75rem;
+}
+button, select { padding: .45rem .75rem; }
+button, summary { cursor: pointer; }
+button:hover, select:hover, summary:hover { background-color: var(--raised); }
+button:disabled, button[aria-disabled="true"] { cursor: wait; opacity: .7; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 650; }
+button.primary:hover { background: var(--link); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+p, h1, h2, h3, dl, dd { margin: 0; }
+p { overflow-wrap: break-word; }
+small, .meta { color: var(--muted); font-size: .8125rem; }
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .75rem; }
+.spread { justify-content: space-between; }
+.site, main { max-inline-size: var(--frame); margin-inline: auto; }
+.site {
+  min-block-size: 3.75rem; padding-block: .4rem;
+  border-block-end: 1px solid var(--line); position: relative;
+}
+.brand { font-size: 1.125rem; font-weight: 750; letter-spacing: -.03em; display: flex; align-items: center; gap: .6rem; }
+.brand svg { color: var(--accent); }
+.tag { border: 1px solid var(--line); border-radius: 5px; padding: .12rem .4rem; font-weight: 550; }
+.preview { position: relative; font-size: .875rem; }
+.preview summary { padding: .6rem; border-radius: 8px; }
+.preview-menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: 100%; z-index: 3;
+  inline-size: min(19.5rem, calc(100vw - 2rem)); display: grid; gap: .65rem;
+  border: 1px solid var(--edge); background: var(--surface); border-radius: 12px;
+  padding: .85rem; box-shadow: 0 8px 28px #0008;
+}
+.preview-menu label { display: flex; flex-direction: column; gap: .3rem; }
+.preview-menu .checkbox { flex-direction: row; align-items: center; min-block-size: 2rem; }
+input { accent-color: var(--accent); }
+.lesson { padding-block: 1rem; }
+h1 { font-size: clamp(1.45rem, 1.1rem + 1.15vw, 2rem); line-height: 1.18; letter-spacing: -.035em; margin-block: .2rem .3rem; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.pane, .rail { min-inline-size: 0; min-block-size: 0; }
+.pane {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); display: flex; flex-direction: column;
+}
+.pane-head { padding: .6rem 1rem; border-block-end: 1px solid var(--line); min-block-size: 3.7rem; }
+.pane-head h2 { font-size: 1rem; }
+.pane-head button, .jump { font-size: .8125rem; }
+.scroll { min-block-size: 0; min-inline-size: 0; }
+.transcript { padding: 1.25rem 1rem; }
+.messages, .composer-inner { max-inline-size: 38rem; margin-inline: auto; }
+.message + .message { margin-block-start: 1rem; }
+.message .who { font-size: .8125rem; color: var(--muted); font-weight: 650; margin-block-end: .2rem; }
+.message.tutor p { font: 1.13rem/1.53 Georgia, serif; max-inline-size: 56ch; }
+.message.learner { border-inline-start: 2px solid var(--edge); padding-inline-start: .75rem; }
+.message.learner p { font-size: .9375rem; overflow-wrap: anywhere; }
+.composer {
+  padding: .7rem 1rem .85rem; border-block-start: 1px solid var(--line);
+  background: var(--surface); border-end-start-radius: inherit; border-end-end-radius: inherit;
+}
+.prompt-row { display: flex; align-items: stretch; gap: .5rem; }
+textarea { padding: .55rem .65rem; min-inline-size: 0; flex: 1 1 0; resize: none; }
+textarea::placeholder { color: var(--muted); }
+.actions { margin-block-end: .65rem; font-size: .875rem; }
+.actions button { min-block-size: 2.4rem; }
+.actions .notice { flex-basis: 100%; margin: 0; color: var(--muted); }
+.actions .notice.error { color: var(--risk); }
+.composer .meta { margin-block-start: .4rem; }
+.widgets { background: var(--panel); }
+.widget-scroll { padding: .7rem; }
+.cards { max-inline-size: 37rem; margin-inline: auto; display: grid; gap: .7rem; }
+.card { border: 1px solid var(--line); border-radius: 11px; padding: 1rem; background: var(--surface); }
+.card h3 { font-size: 1.06rem; line-height: 1.3; }
+.card .row { align-items: start; }
+.card .subtitle { margin-block: .45rem .8rem; color: var(--muted); font-size: .875rem; }
+.card .row button { font-size: .8125rem; }
+.card-body { display: grid; gap: .75rem; }
+.card-body label { display: grid; gap: .3rem; font-size: .875rem; }
+.card-body select { inline-size: 100%; max-inline-size: 100%; }
+.result { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: .75rem; }
+.result strong { display: block; font-size: 1.75rem; line-height: 1.25; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.result dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; margin-block-start: .6rem; }
+.result dd { font-variant-numeric: tabular-nums; }
+.inset { font-size: .875rem; }
+.pin { border-inline-start: 2px solid var(--reference); }
+.pin p { margin-block-start: .4rem; }
+.pin button { margin-block-start: .5rem; }
+.rail { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; display: grid; place-items: center; padding: .35rem; }
+.rail button { border-color: transparent; }
+.divider { display: none; }
+.shelf {
+  z-index: 2; position: fixed; inset-inline-start: 50%; inset-block-end: .65rem; transform: translateX(-50%);
+  inline-size: max-content; max-inline-size: calc(100% - 1rem); border: 1px solid var(--edge);
+  border-radius: 12px; padding: .25rem .35rem; background: var(--panel);
+  box-shadow: 0 5px 20px #0008; color: var(--muted);
+}
+.shelf .row { justify-content: space-between; flex-wrap: nowrap; gap: .4rem; }
+.shelf button { min-inline-size: 2.75rem; }
+.shelf strong { display: block; color: var(--text); font-size: .85rem; }
+.shelf small { display: block; }
+@media (min-width: 56rem) and (min-height: 44rem) {
+  body { block-size: 100vh; block-size: 100dvb; padding-block-end: 4.75rem; display: flex; flex-direction: column; }
+  .site { inline-size: 100%; flex: none; }
+  main { inline-size: 100%; display: flex; flex-direction: column; flex: 1 1 0; min-block-size: 0; }
+  .lesson { flex: none; }
+  .workspace { gap: 0; flex: 1 1 0; min-block-size: 0; }
+  .workspace[data-layout="single"] { inline-size: 100%; max-inline-size: 46rem; margin-inline: auto; }
+  .workspace[data-layout="rail"] { inline-size: 100%; max-inline-size: 50rem; margin-inline: auto; grid-template-columns: minmax(0, 1fr) 3rem; gap: .35rem; }
+  .rail button { writing-mode: vertical-rl; min-block-size: 7rem; padding: .55rem; }
+  .workspace[data-layout="split"] { grid-template-columns: minmax(0, var(--left, 48%)) var(--divider) minmax(0, 1fr); }
+  .workspace[data-layout="split"] .divider {
+    display: grid; place-items: center; block-size: 100%; cursor: col-resize;
+    touch-action: pan-y; position: relative; user-select: none;
+  }
+  .divider::before {
+    content: ""; position: absolute; inset-block: .6rem; inset-inline: 4px;
+    background: var(--panel); border-inline: 1px solid var(--line); pointer-events: none;
+  }
+  .divider b { z-index: 1; inline-size: 4px; block-size: 36px; border: 2px solid var(--edge); border-radius: 2px; pointer-events: none; }
+  .divider:hover::before, .divider:focus-visible::before, .divider[data-dragging]::before { border-color: var(--edge); background: var(--raised); }
+  .divider:focus-visible { outline-offset: -2px; }
+  .scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; flex: 1 1 0; }
+  .widgets .jump, .composer .jump { display: none; }
+}
+@media (max-width: 30rem) {
+  body { padding-inline: .75rem; }
+  .lesson { padding-block: .75rem; }
+  .preview-menu { inline-size: min(19rem, calc(100vw - 1.5rem)); }
+  .site .tag { display: none; }
+  .pane-head, .composer, .transcript { padding-inline: .75rem; }
+}
+@media (forced-colors: active) {
+  .divider b, button.primary, .pin { border-color: ButtonText; }
+  :focus-visible { outline-color: Highlight; }
+}
+</style>
+</head>
+<body>
+<header class="site row spread">
+  <div class="brand">
+    <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26" fill="none"><rect x="1" y="1" width="26" height="26" rx="6" stroke="currentColor" stroke-width="1.5"/><path d="M8 20V14m6 6V10m6 10V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    Diversify <small class="tag">Prototype</small>
+  </div>
+  <details class="preview">
+    <summary>Fixture controls</summary>
+    <div class="preview-menu">
+      <label>Lesson <select id="lesson-select"><option value="sale">When does a sale count?</option><option value="accounts">What do a company’s accounts tell you?</option></select></label>
+      <label>Next Tutor reply <select id="scenario"><option value="next">Different Widget</option><option value="repeat">Repeat the same Widget</option><option value="text">Text only</option></select></label>
+      <label class="checkbox"><input id="fail" type="checkbox"> Fail the next Widget load</label>
+      <label class="checkbox"><input id="slow" type="checkbox"> Slow next load (5 seconds)</label>
+      <label>After closing, on a later different Widget <select id="policy"><option value="offer">Offer it in Tutor chat</option><option value="auto">Open it automatically</option></select></label>
+      <label>Workbench width <select id="frame"><option value="70rem">Framed · 1120 px max</option><option value="76rem">Roomier · 1216 px max</option></select></label>
+      <p class="meta" id="state"></p>
+      <button type="button" id="restart">Restart walkthrough</button>
+    </div>
+  </details>
+</header>
+<main>
+  <header class="lesson row spread">
+    <div>
+      <p class="meta" id="path">Topic 1 · Numbers and stats / Lesson 2</p>
+      <h1 id="lesson-title">When does a sale count?</h1>
+      <p class="meta">Try opening, resizing and closing a Widget without losing your place with the Tutor.</p>
+    </div>
+    <button type="button" id="play">Play a Tutor reply</button>
+  </header>
+  <div class="workspace" id="workspace" data-layout="single">
+    <section class="pane" id="tutor-pane" aria-labelledby="tutor-title">
+      <header class="pane-head row spread">
+        <h2 id="tutor-title" tabindex="-1">Tutor</h2>
+        <button type="button" id="latest" hidden>Latest reply ↓</button>
+      </header>
+      <div class="scroll transcript" id="transcript" role="region" aria-label="Tutor transcript" tabindex="0">
+        <div id="messages" class="messages" role="log" aria-label="Tutor and learner messages"></div>
+      </div>
+      <form class="composer" id="form">
+        <div class="composer-inner">
+          <div class="actions row" id="actions" hidden>
+            <p class="notice" id="notice" hidden></p>
+            <button type="button" id="accept" hidden>Open offered Widget</button>
+            <button type="button" id="retry" hidden>Retry Widget</button>
+            <button type="button" id="reopen" hidden>Reopen Widget</button>
+            <button type="button" class="jump" id="jump-widgets" hidden>Go to Widgets ↓</button>
+          </div>
+          <div class="prompt-row">
+            <label class="sr" for="draft">Message the Tutor</label>
+            <textarea id="draft" rows="2" placeholder="Ask the Tutor a question…" required></textarea>
+            <button class="primary" type="submit" id="send">Send</button>
+          </div>
+          <p class="meta">Fixture replies only. Nothing is sent or saved.</p>
+        </div>
+      </form>
+    </section>
+    <div class="divider" id="divider" role="separator" aria-orientation="vertical"
+         aria-labelledby="tutor-title" aria-controls="tutor-pane" aria-describedby="resize-help" tabindex="0" hidden><b aria-hidden="true"></b></div>
+    <aside class="rail" id="rail" aria-label="Collapsed Widget workspace" hidden>
+      <button type="button" id="rail-button">Widgets</button>
+    </aside>
+    <section class="pane widgets" id="widgets" aria-labelledby="widgets-title" hidden>
+      <header class="pane-head row spread">
+        <h2 id="widgets-title" tabindex="-1">Widget workspace</h2>
+        <div class="row">
+          <button type="button" id="reset-split">Reset split</button>
+          <button type="button" class="jump" id="jump-tutor">Back to Tutor ↑</button>
+        </div>
+      </header>
+      <div class="scroll widget-scroll" id="widget-scroll" role="region" aria-label="Widget and pinned comparison" tabindex="0">
+        <div class="cards">
+          <article class="card" id="active-card">
+            <div class="row spread">
+              <div><p class="meta" id="widget-label">Upper Widget</p><h3 id="widget-title" tabindex="-1">No Widget open</h3></div>
+              <button type="button" id="close" hidden>Close Widget</button>
+            </div>
+            <p class="subtitle" id="widget-intro">The Tutor can open a Widget when it helps explain a reply.</p>
+            <div class="card-body" id="widget-body" hidden>
+              <label id="input-label" for="choice"><span id="choice-label"></span><select id="choice"></select></label>
+              <div class="result" id="result"></div>
+              <p class="meta" id="result-explanation"></p>
+              <div class="row"><button type="button" id="pin">Pin this view</button></div>
+            </div>
+          </article>
+          <article class="card pin" id="pin-card" hidden>
+            <p class="meta">Learner-pinned snapshot</p>
+            <h3 id="pin-title">Pinned comparison</h3>
+            <div id="pin-content"></div>
+            <button type="button" id="unpin">Remove pin</button>
+          </article>
+          <article class="card" id="pin-empty" hidden>
+            <h3>Pin a comparison</h3>
+            <p class="meta">Pin the current view before changing its inputs to compare the two.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="sr" id="resize-help">Use Arrow Left and Arrow Right to resize. Home and End move to the split limits.</p>
+  <div class="sr" role="status" id="announce"></div>
+</main>
+<footer class="shelf" aria-label="Prototype layout variants">
+  <div class="row">
+    <button type="button" id="prev" aria-label="Previous layout variant">←</button>
+    <div><strong id="variant"></strong><small id="variant-note"></small></div>
+    <button type="button" id="next" aria-label="Next layout variant">→</button>
+  </div>
+</footer>
+<script>
+'use strict';
+
+const lessons = {
+  sale: {
+    title: 'When does a sale count?',
+    number: 2,
+    initial: [
+      ['Tutor', 'Suppose Kiran Bakes delivers a ₹1,200 order on Monday. The customer pays on Friday. Which day would you count the sale?'],
+      ['Learner', 'I’d count it on Friday. That’s when the bakery gets the money.'],
+      ['Tutor', 'Friday is when cash comes in. If the sale is complete on Monday, the bakery has earned the revenue then, even though the customer still owes it money.'],
+      ['Learner', 'What if the customer pays before the bakery delivers?'],
+      ['Tutor', 'The cash and the sale can still fall on different days. We can compare what the bakery has earned, what it has collected, and what it still owes or is owed.']
+    ],
+    views: [
+      {
+        title: 'Delivery and payment are separate events',
+        intro: 'Kiran Bakes sells a ₹1,200 order. Compare the two event orders just after the first event.',
+        reply: 'Compare the delivery and payment dates. After delivery, an unpaid order is a receivable; before delivery, money collected is an advance. You can reason about the two cases without a chart.',
+        input: 'Which event happens first?',
+        options: [
+          { name: 'Delivery comes first', value: 1200, cash: 0, other: 'Receivable', amount: 1200, why: 'The bakery has earned the sale and the customer still owes ₹1,200.' },
+          { name: 'Payment comes first', value: 0, cash: 1200, other: 'Customer advance', amount: 1200, why: 'The bakery has collected cash but still owes the customer an order.' }
+        ],
+        metric: 'Revenue so far'
+      },
+      {
+        title: 'Cash catches up when the customer pays',
+        intro: 'Kiran Bakes delivers the same ₹1,200 order on Monday. Compare the figures before and after Friday’s payment.',
+        reply: 'Now hold delivery fixed on Monday and follow the receivable through Friday. The payment clears what the customer owes and increases cash, but it does not create a second sale.',
+        input: 'When are you looking?',
+        options: [
+          { name: 'Monday, just after delivery', value: 1200, cash: 0, other: 'Revenue to date', amount: 1200, why: 'The sale is complete; the cash has not arrived.' },
+          { name: 'Friday, just after payment', value: 0, cash: 1200, other: 'Revenue to date', amount: 1200, why: 'Cash rises and the receivable is cleared. Revenue is unchanged.' }
+        ],
+        metric: 'Receivable left'
+      }
+    ]
+  },
+  accounts: {
+    title: 'What do a company’s accounts tell you?',
+    number: 1,
+    initial: [
+      ['Tutor', 'Think of Kiran Bakes at the end of the week. The bakery took orders, paid for ingredients and bought an oven. What would you look at to tell how it did?'],
+      ['Learner', 'I’d check how much cash it has left.'],
+      ['Tutor', 'Cash is useful, but it doesn’t answer every question. Profit describes what it earned after costs. The balance sheet shows what it owns and owes. Cash flow explains why the cash balance moved.'],
+      ['Learner', 'Can the bakery show a profit and still be short of cash?'],
+      ['Tutor', 'Yes. If a customer hasn’t paid, there can be a sale and a profit without the corresponding cash. A small example makes the two statements easier to tell apart.']
+    ],
+    views: [
+      {
+        title: 'Profit is not cash in the till',
+        intro: 'A ₹1,200 order is delivered; ₹400 of ingredients have been used and paid for. Ignore other costs.',
+        reply: 'The bakery earned ₹1,200 and used ₹400 of ingredients, so profit is ₹800. If the customer hasn’t paid, that profit doesn’t put ₹800 in the till.',
+        input: 'Has the customer paid?',
+        options: [
+          { name: 'Not yet', value: 800, cash: -400, other: 'Receivable', amount: 1200, why: 'Profit is ₹800, but the only cash movement so far was the ingredient payment.' },
+          { name: 'Yes, in full', value: 800, cash: 800, other: 'Receivable', amount: 0, why: 'Collection changes cash and clears the receivable, not the profit from the order.' }
+        ],
+        metric: 'Profit on the order'
+      },
+      {
+        title: 'The same oven can be paid for in different ways',
+        intro: 'The bakery buys an oven for ₹10,000. Compare cash outflow and the amount it owes; ignore interest and depreciation.',
+        reply: 'The balance sheet can tell you something that profit alone can’t: how the bakery paid for the oven. The oven is an asset either way, but a credit purchase leaves an amount due.',
+        input: 'How did the bakery pay?',
+        options: [
+          { name: 'Paid in cash', value: 10000, cash: -10000, other: 'Amount still due', amount: 0, why: 'The bakery gains an oven and uses ₹10,000 of cash.' },
+          { name: 'Bought on credit', value: 10000, cash: 0, other: 'Amount still due', amount: 10000, why: 'The bakery gains the same oven and owes the supplier ₹10,000.' }
+        ],
+        metric: 'Oven at cost'
+      }
+    ]
+  }
+};
+const variants = [
+  { key: 'A', name: 'Tutor first', detail: 'Expand only when needed.' },
+  { key: 'B', name: 'Collapsed rail', detail: 'Keep a small Widgets entry.' },
+  { key: 'C', name: 'Always visible', detail: 'Reserve the Workspace pane.' }
+];
+
+const fresh = () => ({ active: null, last: null, pin: null, dismissed: false,
+  offer: null, failed: null, pending: null, inspect: false, requested: null });
+function openView(s, key) {
+  const view = s.active?.key === key ? s.active : s.last?.key === key ? s.last : { key, choice: 0, edited: false };
+  return { ...s, active: view, last: view, dismissed: false, offer: s.offer === key ? null : s.offer };
+}
+function reduce(s, event) {
+  switch (event.type) {
+    case 'request':
+      return { ...s, failed: null, offer: null, requested: event.key,
+        pending: { key: event.key, policy: event.policy, closedDuring: false } };
+    case 'ready': {
+      if (s.pending === null) return s;
+      const { key, policy, closedDuring } = s.pending;
+      const next = { ...s, failed: null, pending: null };
+      if (s.active?.key === key) return next;
+      if (closedDuring || (s.dismissed && (policy === 'offer' || s.last?.key === key)) ||
+          s.active?.edited) return { ...next, offer: key };
+      return openView(next, key);
+    }
+    case 'failed':
+      return { ...s, failed: s.pending?.key ?? null, pending: null };
+    case 'close':
+      return { ...s, active: null, dismissed: true, inspect: false,
+        pending: s.pending ? { ...s.pending, closedDuring: true } : null };
+    case 'reopen':
+      return s.last ? openView(s, s.last.key) : s;
+    case 'accept':
+      return s.offer === null ? s : openView(s, s.offer);
+    case 'choose': {
+      if (!s.active) return s;
+      const view = { ...s.active, choice: event.choice, edited: true };
+      return { ...s, active: view, last: view };
+    }
+    case 'pin':
+      return s.active ? { ...s, pin: { ...s.active } } : s;
+    case 'unpin':
+      return { ...s, pin: null };
+    case 'inspect':
+      return { ...s, inspect: !s.inspect };
+    default:
+      return s;
+  }
+}
+function showsLoading(s) {
+  return Boolean(s.pending && !s.pending.closedDuring &&
+    (!s.dismissed || (s.pending.policy === 'auto' && s.last?.key !== s.pending.key)));
+}
+function layoutOf(s, variant) {
+  if (s.active || s.pin || s.inspect || showsLoading(s) || variant === 2) return 'split';
+  return variant === 1 ? 'rail' : 'single';
+}
+
+const $ = id => document.getElementById(id);
+const matchesWide = matchMedia('(min-width: 56rem) and (min-height: 44rem)');
+const getVariant = () => Math.max(0, variants.findIndex(v => v.key === new URLSearchParams(location.search).get('variant')));
+let variant = getVariant();
+let lesson = lessons.sale;
+let state = fresh();
+let preferred = .48;
+let timer;
+let pointer = null;
+let announceTimer;
+let selectedKey = null;
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const money = n => currency.format(n).replace('-', '−');
+const setHidden = (id, hidden) => { $(id).hidden = Boolean(hidden); };
+const setText = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
+
+function announce(message) {
+  clearTimeout(announceTimer);
+  $('announce').textContent = '';
+  announceTimer = setTimeout(() => setText('announce', message), 60);
+}
+function append(speaker, content) {
+  const node = document.createElement('article');
+  node.className = 'message ' + speaker.toLowerCase();
+  const who = document.createElement('p');
+  who.className = 'who';
+  who.textContent = speaker;
+  const body = document.createElement('p');
+  body.textContent = content;
+  node.append(who, body);
+  $('messages').append(node);
+}
+function anchor() {
+  if (!matchesWide.matches) {
+    const draft = $('draft');
+    const rect = draft.getBoundingClientRect();
+    const limit = document.querySelector('.shelf').getBoundingClientRect().top;
+    return document.activeElement === draft && rect.bottom > 0 && rect.top < limit
+      ? { draftTop: Math.max(8, Math.min(rect.top, limit - rect.height - 8)) } : null;
+  }
+  const transcript = $('transcript');
+  const top = transcript.getBoundingClientRect().top;
+  const node = [...$('messages').children].find(child => child.getBoundingClientRect().bottom > top);
+  return {
+    node,
+    offset: node?.getBoundingClientRect().top - top,
+    latest: transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 24
+  };
+}
+function restore(mark) {
+  if (!mark) return;
+  if (!matchesWide.matches) {
+    if (mark.draftTop !== undefined && document.activeElement === $('draft')) {
+      window.scrollBy(0, $('draft').getBoundingClientRect().top - mark.draftTop);
+    }
+    return;
+  }
+  const transcript = $('transcript');
+  if (mark.latest) transcript.scrollTop = transcript.scrollHeight;
+  else if (mark.node && mark.node.isConnected) {
+    transcript.scrollTop += mark.node.getBoundingClientRect().top - transcript.getBoundingClientRect().top - mark.offset;
+  }
+  updateLatest();
+}
+function updateLatest() {
+  const transcript = $('transcript');
+  const visible = matchesWide.matches && transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight > 40;
+  if (!visible && document.activeElement === $('latest')) transcript.focus({ preventScroll: true });
+  setHidden('latest', !visible);
+}
+function minMax() {
+  const width = $('workspace').clientWidth - $('divider').offsetWidth;
+  return { width, min: 320, max: Math.max(320, width - 416) };
+}
+function split() {
+  if (!matchesWide.matches || $('workspace').dataset.layout !== 'split') return;
+  const { width, min, max } = minMax();
+  const widthLeft = Math.max(min, Math.min(max, preferred * width));
+  $('workspace').style.setProperty('--left', widthLeft + 'px');
+  const pct = value => Math.round(100 * value / width);
+  for (const [attr, value] of Object.entries({ valuemin: pct(min), valuemax: pct(max), valuenow: pct(widthLeft) })) {
+    $('divider').setAttribute('aria-' + attr, value);
+  }
+  $('divider').setAttribute('aria-valuetext', pct(widthLeft) + '% Tutor, ' + (100 - pct(widthLeft)) + '% Widget workspace');
+}
+function setSplit(px) {
+  const mark = anchor();
+  const { width, min, max } = minMax();
+  preferred = Math.max(min, Math.min(max, px)) / width;
+  split();
+  restore(mark);
+  describe();
+}
+function describe() {
+  const layout = $('workspace').dataset.layout;
+  const phase = state.pending ? 'loading' : state.failed !== null ? 'load failed' :
+    state.active ? 'open' : state.dismissed ? 'closed by learner' : 'not opened';
+  const active = state.active ? lesson.views[state.active.key].options[state.active.choice].name : 'none';
+  const pin = state.pin ? lesson.views[state.pin.key].options[state.pin.choice].name : 'none';
+  const pane = layout === 'split' && matchesWide.matches ? $('divider').getAttribute('aria-valuetext') :
+    layout === 'split' ? 'stacked' : layout === 'rail' ? 'collapsed' : 'hidden';
+  setText('state', 'Widget: ' + phase + ' · Pane: ' + pane + ' · Active: ' + active +
+    ' · Pin: ' + pin + (state.offer !== null ? ' · Tutor offer available' : '') +
+    (state.last && !state.active ? ' · Last view can be reopened' : ''));
+}
+function resultHtml(view, opt) {
+  // Only original, local fixture strings and formatted numbers enter this markup.
+  return '<p class="meta">' + view.metric + '</p><strong>' + money(opt.value) +
+    '</strong><dl><div><dt class="meta">Cash change</dt><dd>' + money(opt.cash) +
+    '</dd></div><div><dt class="meta">' + opt.other + '</dt><dd>' + money(opt.amount) + '</dd></div></dl>';
+}
+function focus(id, scroll = false) {
+  const el = $(id);
+  el.focus({ preventScroll: true });
+  if (scroll && !matchesWide.matches) el.scrollIntoView({ block: 'center' });
+}
+function goToWidgets() {
+  const id = state.active || !$('active-card').hidden ? 'widget-title' : 'widgets-title';
+  if (matchesWide.matches) $('widget-scroll').scrollTop = 0;
+  focus(id, true);
+}
+function paint(previousFocus = document.activeElement, mark = anchor()) {
+  const layout = layoutOf(state, variant);
+  $('workspace').dataset.layout = layout;
+  setHidden('widgets', layout !== 'split');
+  setHidden('divider', layout !== 'split');
+  setHidden('rail', layout !== 'rail');
+  setHidden('reset-split', !matchesWide.matches);
+  setHidden('collapse-pane', !(variant === 1 && state.inspect && !state.active && !state.pin && !state.pending));
+  $('rail-button').textContent = state.last ? 'Reopen Widgets' : 'Widgets';
+  split();
+
+  const active = state.active;
+  const key = active?.key ?? null;
+  const view = active ? lesson.views[key] : null;
+  const pendingVisible = showsLoading(state);
+  const showActiveCard = Boolean(active || !state.pin || pendingVisible || state.failed !== null);
+  setHidden('active-card', !showActiveCard);
+  setHidden('widget-body', !active);
+  setHidden('close', !active && !pendingVisible);
+  setText('close', active ? 'Close Widget' : 'Close loading Widget');
+  let name = 'No Widget open';
+  let intro = 'The Tutor can open a Widget when it helps explain a reply.';
+  if (active && view) {
+    name = view.title;
+    intro = view.intro;
+    setText('choice-label', view.input);
+    if (key !== selectedKey) {
+      $('choice').replaceChildren(...view.options.map((option, i) => new Option(option.name, i)));
+      selectedKey = key;
+    }
+    $('choice').value = active.choice;
+    const opt = view.options[active.choice];
+    $('result').innerHTML = resultHtml(view, opt);
+    setText('result-explanation', opt.why + ' Hypothetical example.');
+  } else if (pendingVisible) {
+    name = 'Loading a Widget';
+    intro = 'The Tutor’s explanation is already in chat. This card is waiting for the Widget.';
+  } else if (state.failed !== null) {
+    name = 'Widget didn’t load';
+    intro = 'The Tutor’s explanation is still in chat. You can retry from there.';
+  } else if (state.dismissed) {
+    name = 'Widget closed';
+    intro = 'You can keep reading the Tutor. Any confirmed view can be reopened from chat.';
+  }
+  setText('widget-title', name);
+  setText('widget-intro', intro);
+
+  setHidden('pin-card', !state.pin);
+  setHidden('pin-empty', !active || state.pin);
+  if (state.pin) {
+    const fixed = lesson.views[state.pin.key];
+    const opt = fixed.options[state.pin.choice];
+    $('pin-content').innerHTML = '<p>' + opt.name + '</p><p class="meta">' + fixed.metric + ': ' +
+      money(opt.value) + ' · Cash change: ' + money(opt.cash) + '</p>';
+  }
+
+  const error = state.failed !== null;
+  const offer = state.offer !== null;
+  const canReopen = !active && !!state.last;
+  const target = layout === 'split' && !matchesWide.matches;
+  const notice = state.pending
+    ? (active ? 'Checking the Tutor’s Widget. Your current view is still here.' : 'Checking the Tutor’s Widget…')
+    : error ? (active ? 'The new Widget didn’t load. Your current view and inputs are unchanged.'
+        : 'The Widget didn’t load. The Tutor’s explanation is still available.')
+    : offer ? 'The Tutor offered a Widget: ' + lesson.views[state.offer].title + '.'
+    : state.dismissed ? 'Widget closed. Your conversation' + (state.pin ? ' and pinned comparison are' : ' is') + ' still here.'
+    : '';
+  setText('notice', notice);
+  $('notice').classList.toggle('error', error);
+  setHidden('notice', !notice);
+  setHidden('accept', !offer);
+  setHidden('retry', !error);
+  setHidden('reopen', !canReopen);
+  setHidden('jump-widgets', !target);
+  setHidden('actions', !notice && !offer && !error && !canReopen && !target);
+  $('play').setAttribute('aria-disabled', String(!!state.pending));
+  $('send').setAttribute('aria-disabled', String(!!state.pending));
+
+  setText('variant', variants[variant].key + ' · ' + variants[variant].name);
+  setText('variant-note', variants[variant].detail);
+  describe();
+  restore(mark);
+  updateLatest();
+
+  if (previousFocus && previousFocus !== document.body &&
+      (previousFocus.closest('[hidden]') || !previousFocus.getClientRects().length)) {
+    focus(!($('reopen').hidden) ? 'reopen' : !($('accept').hidden) ? 'accept' :
+      !($('retry').hidden) ? 'retry' : 'tutor-title', true);
+  }
+}
+function action(event) {
+  const mark = anchor();
+  const before = document.activeElement;
+  state = reduce(state, event);
+  paint(before, mark);
+}
+function playback({ key, fail = false, delay = 1250, retry = false } = {}) {
+  if (state.pending) return;
+  const mark = anchor();
+  const before = document.activeElement;
+  if (!retry) append('Tutor', lesson.views[key].reply);
+  state = reduce(state, { type: 'request', key, policy: $('policy').value });
+  paint(before, mark);
+  timer = setTimeout(() => {
+    const beforeState = state;
+    action({ type: fail ? 'failed' : 'ready' });
+    if (fail) announce('Widget didn’t load. Retry is available in the Tutor.');
+    else if (state.offer !== null) announce('The Tutor offered a Widget. Open it from the Tutor when ready.');
+    else if (state.active && beforeState.active?.key !== state.active.key) announce('Widget opened: ' + lesson.views[state.active.key].title + '.');
+    else announce('Widget unchanged.');
+  }, delay);
+}
+function play() {
+  if (state.pending) return;
+  if ($('scenario').value === 'text') {
+    const mark = anchor();
+    append('Tutor', 'We can keep going in the conversation. Which part of that example would you like to unpack?');
+    paint(document.activeElement, mark);
+    announce('New Tutor reply. No Widget requested.');
+    return;
+  }
+  const current = state.active?.key ?? state.last?.key ?? state.requested;
+  const key = current === null ? 0 : $('scenario').value === 'repeat' ? current : 1 - current;
+  playback({ key, fail: $('fail').checked, delay: $('slow').checked ? 5000 : 1250 });
+  $('fail').checked = $('slow').checked = false;
+}
+function reset() {
+  clearTimeout(timer);
+  clearTimeout(announceTimer);
+  setText('announce', '');
+  state = fresh();
+  preferred = .48;
+  selectedKey = null;
+  $('scenario').value = 'next';
+  $('fail').checked = $('slow').checked = false;
+  $('draft').value = '';
+  $('messages').replaceChildren();
+  for (const [speaker, line] of lesson.initial) append(speaker, line);
+  setText('path', 'Topic 1 · Numbers and stats / Lesson ' + lesson.number);
+  setText('lesson-title', lesson.title);
+  paint();
+  if (matchesWide.matches) $('transcript').scrollTop = $('transcript').scrollHeight;
+  updateLatest();
+}
+
+const collapse = document.createElement('button');
+collapse.id = 'collapse-pane';
+collapse.type = 'button';
+collapse.textContent = 'Collapse pane';
+$('reset-split').before(collapse);
+collapse.addEventListener('click', () => { action({ type: 'inspect' }); focus('rail-button', true); });
+
+$('play').addEventListener('click', play);
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const draft = $('draft').value.trim();
+  if (!draft || state.pending) return;
+  const mark = anchor();
+  append('Learner', draft);
+  $('draft').value = '';
+  focus('draft');
+  restore(mark);
+  play();
+});
+$('retry').addEventListener('click', () => {
+  const key = state.failed;
+  if (key === null) return;
+  focus('draft');
+  playback({ key, retry: true });
+});
+$('close').addEventListener('click', () => { action({ type: 'close' }); announce('Widget closed.'); });
+$('reopen').addEventListener('click', () => { action({ type: 'reopen' }); goToWidgets(); announce('Last Widget reopened with its inputs.'); });
+$('accept').addEventListener('click', () => { action({ type: 'accept' }); goToWidgets(); announce('Offered Widget opened.'); });
+$('rail-button').addEventListener('click', () => {
+  action({ type: state.last ? 'reopen' : 'inspect' });
+  goToWidgets();
+});
+$('choice').addEventListener('change', e => action({ type: 'choose', choice: Number(e.target.value) }));
+$('pin').addEventListener('click', () => { action({ type: 'pin' }); announce('Current Widget view pinned for comparison.'); });
+$('unpin').addEventListener('click', () => { action({ type: 'unpin' }); announce('Pinned comparison removed.'); });
+$('latest').addEventListener('click', () => { $('transcript').scrollTop = $('transcript').scrollHeight; updateLatest(); });
+$('transcript').addEventListener('scroll', updateLatest, { passive: true });
+$('jump-tutor').addEventListener('click', () => {
+  $('draft').scrollIntoView({ block: 'center' });
+  focus('draft');
+});
+$('jump-widgets').addEventListener('click', goToWidgets);
+$('restart').addEventListener('click', () => { reset(); document.querySelector('.preview').open = false; focus('play', true); });
+$('lesson-select').addEventListener('change', e => { lesson = lessons[e.target.value]; reset(); });
+$('frame').addEventListener('change', e => {
+  const mark = anchor();
+  document.documentElement.style.setProperty('--frame', e.target.value);
+  split();
+  restore(mark);
+  describe();
+});
+$('reset-split').addEventListener('click', () => {
+  const mark = anchor();
+  preferred = .48;
+  split(); restore(mark); describe();
+});
+function changeVariant(direction) {
+  variant = (variant + direction + variants.length) % variants.length;
+  const url = new URL(location);
+  url.searchParams.set('variant', variants[variant].key);
+  try { history.replaceState(null, '', url); } catch { /* Local browsers can disallow history edits. */ }
+  paint();
+}
+for (const [id, dir] of [['prev', -1], ['next', 1]]) {
+  $(id).addEventListener('click', () => changeVariant(dir));
+  $(id).addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    changeVariant(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+}
+$('divider').addEventListener('keydown', e => {
+  const { min, max } = minMax();
+  const current = $('tutor-pane').offsetWidth;
+  const values = { ArrowLeft: current - 36, ArrowRight: current + 36, Home: min, End: max };
+  if (!(e.key in values)) return;
+  e.preventDefault(); setSplit(values[e.key]);
+});
+$('divider').addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !e.isPrimary) return;
+  e.preventDefault();
+  focus('divider');
+  pointer = { id: e.pointerId, start: e.clientX, width: $('tutor-pane').offsetWidth };
+  $('divider').setPointerCapture(e.pointerId);
+  $('divider').toggleAttribute('data-dragging', true);
+});
+$('divider').addEventListener('pointermove', e => {
+  if (pointer?.id !== e.pointerId) return;
+  setSplit(pointer.width + e.clientX - pointer.start);
+});
+$('divider').addEventListener('lostpointercapture', () => {
+  pointer = null;
+  $('divider').removeAttribute('data-dragging');
+});
+matchesWide.addEventListener('change', () => paint());
+new ResizeObserver(() => { split(); updateLatest(); describe(); }).observe($('workspace'));
+reset();
+</script>
+</body>
+</html>
