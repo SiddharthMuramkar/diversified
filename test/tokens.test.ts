@@ -6,7 +6,7 @@ import { ink } from '../app/brand-image';
 import { THEME_COLORS } from '../lib/theme';
 
 // The colour tokens are read from the stylesheet itself, so the floors below
-// are checked against what a visitor is shown (DESIGN.md §2.1 and §2.3).
+// are checked against what a visitor is shown (docs/DESIGN.md §2.1 and §2.3).
 const css = readFileSync(join(import.meta.dirname, '..', 'app', 'globals.css'), 'utf8');
 
 type Tokens = Record<string, string>;

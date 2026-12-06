@@ -1,4 +1,4 @@
-/* Colour tokens (DESIGN.md §2.1). Dark is the default theme and light mirrors
+/* Colour tokens (docs/DESIGN.md §2.1). Dark is the default theme and light mirrors
    it: one low-chroma ramp, the same hue in both.
 
    --line draws containers and dividers. --line-strong draws the edge of
@@ -44,14 +44,14 @@
   color-scheme: light;
 }
 
-/* Fluid scale (DESIGN.md §3.3 and §4.4).
+/* Fluid scale (docs/DESIGN.md §3.3 and §4.4).
 
    Each token is clamp(smallest, a line through the viewport width, largest).
    The comment gives its size in px at 375, 1440 and 2560px wide. The middle
-   number is the size in DESIGN.md, so a 1440px desktop shows the spec exactly.
+   number is the size in docs/DESIGN.md, so a 1440px desktop shows the spec exactly.
 
    Text for reading and for the interface (prose down to caption) never goes
-   below its DESIGN.md size: it holds that size up to 1440px and grows a
+   below its docs/DESIGN.md size: it holds that size up to 1440px and grows a
    little beyond. Headings and the larger gaps also shrink on small screens.
 
    Every bound is in rem and every middle term mixes rem with vw, so sizes
@@ -211,7 +211,7 @@ body:has(main .page-shell.full-width) :is(.site-header, .site-footer) > .page-sh
 }
 
 /* ---- Site frame: skip link, sticky bar, Topics menu, small-screen menu,
-        footer, not-found page (ticket #5, DESIGN.md §5.1, §5.10, §5.12, §5.13) ---- */
+        footer, not-found page (ticket #5, docs/DESIGN.md §5.1, §5.10, §5.12, §5.13) ---- */
 
 .skip-link {
   position: fixed;
@@ -507,7 +507,7 @@ main:focus { outline: none; }
   .not-found { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: start; column-gap: var(--space-56); }
 }
 
-/* ---- About page (ticket #7, DESIGN.md §5.14) ---- */
+/* ---- About page (ticket #7, docs/DESIGN.md §5.14) ---- */
 .about-header { display: grid; gap: var(--space-16); padding-block-end: var(--space-48); }
 .about-header .prose { color: var(--muted); }
 
@@ -648,7 +648,7 @@ main:focus { outline: none; }
   .about-section > h2 { position: static; }
 }
 
-/* ---- The Lesson guide frame (DESIGN.md §5.14 and §5.17) ----
+/* ---- The Lesson guide frame (docs/DESIGN.md §5.14 and §5.17) ----
 
    "How a Lesson works", drawn as the Lesson workspace in miniature
    (app/_topics/lesson-guide-frame.tsx). One frame holds two panes: the Tutor
@@ -693,7 +693,7 @@ main:focus { outline: none; }
   .lesson-guide-frame { grid-template-columns: repeat(2, minmax(0, 1fr)); min-block-size: 12rem; }
 }
 
-/* ---- Landing Widgets (ticket #10, WIDGETS.md §2 to §5 and §14) ----
+/* ---- Landing Widgets (ticket #10, docs/WIDGETS.md §2 to §5 and §14) ----
 
    A landing Widget is built from the parts a Lesson's Widget is built from:
    the shell, header, controls, visual panel and explanation are the shared
@@ -740,7 +740,7 @@ main:focus { outline: none; }
 }
 
 /* A field holding something it cannot use. The message under it says what
-   to type; red stays for a signed loss (WIDGETS.md §3). */
+   to type; red stays for a signed loss (docs/WIDGETS.md §3). */
 .landing-widget .text-input[aria-invalid="true"] { border-color: var(--text); }
 
 /* A label keeps 4px clear of its control, so the focus ring around the
@@ -831,7 +831,7 @@ main:focus { outline: none; }
   .mix-line { stroke: CanvasText; }
 }
 
-/* ---- Topics index, Topic page, Lesson page (ticket #6, DESIGN.md §5.15) ---- */
+/* ---- Topics index, Topic page, Lesson page (ticket #6, docs/DESIGN.md §5.15) ---- */
 
 /* Shared pieces: breadcrumbs, Lesson status tag, "Topic N · Lesson M" line,
    previous and next, and the list of Topics. */
@@ -1056,7 +1056,7 @@ main:focus { outline: none; }
   :is(.topic-page-body, .lesson-page-body) > .outcomes { position: static; }
 }
 
-/* ---- Landing page (ticket #9, DESIGN.md §5.17) ---- */
+/* ---- Landing page (ticket #9, docs/DESIGN.md §5.17) ---- */
 
 .landing {
   /* The tagline: the one size above `display`, used once, on this page. */
@@ -1164,7 +1164,7 @@ main:focus { outline: none; }
   .landing-section.split .landing-section-head { position: static; }
 }
 
-/* Motion on this page (DESIGN.md §7). Both parts are extras: without them
+/* Motion on this page (docs/DESIGN.md §7). Both parts are extras: without them
    the page is complete, and under reduced motion neither exists.
 
    In-page links glide when they are clicked. <html> carries
@@ -1220,7 +1220,7 @@ main:focus { outline: none; }
   }
 }
 
-/* ---- Lesson workspace (ticket #8, DESIGN.md §4.2, §5.2, §5.3, §5.16) ---- */
+/* ---- Lesson workspace (ticket #8, docs/DESIGN.md §4.2, §5.2, §5.3, §5.16) ---- */
 
 /* Keep the Lesson and its site bar aligned on wide screens. */
 :root { --workspace-max: 120rem; }

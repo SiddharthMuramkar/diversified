@@ -6,7 +6,7 @@ import { formatCorrelation, formatPercent, formatSignedPoints, portfolioVolatili
 import { Delta, KeyReadout, LandingWidget, LegendItem, RangeField, WidgetVisual } from "./widget-parts";
 
 // Example assets: fixed, labelled volatilities, so the visitor moves only the two
-// inputs that carry the idea (WIDGETS.md §1.3, §5.13).
+// inputs that carry the idea (docs/WIDGETS.md §1.3, §5.13).
 const VOL_A_BPS = 2000;
 const VOL_B_BPS = 1000;
 const TOP_BPS = 2000; // top of the chart: the riskier asset

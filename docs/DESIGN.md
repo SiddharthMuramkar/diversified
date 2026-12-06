@@ -3,7 +3,7 @@
 Version 2.1 · 2026-12-06
 `WIDGETS.md` documents Widget behavior and calculations.
 
-This file is the source of truth for how Diversify looks and behaves visually across the site chrome, layout, typography, color system, controls, and Lesson workspace. The product vocabulary is in `GLOSSARY.md`: **Diversify**, **Topic**, **Lesson**, **Lesson status** (`Available` / `In progress`), **Lesson workspace**, **Key idea**, **Checkpoint**, **Kiran Bakes**, **Cast**, **Widget**, **Widget palette**, and **Tutor** are written as they are there, capitalised, in this file and on every page. When existing code and this file disagree, this file defines the target visual standard for the implementation pass.
+This file is the source of truth for how Diversify looks and behaves visually across the site chrome, layout, typography, color system, controls, and Lesson workspace. The product vocabulary is in `../GLOSSARY.md`: **Diversify**, **Topic**, **Lesson**, **Lesson status** (`Available` / `In progress`), **Lesson workspace**, **Key idea**, **Checkpoint**, **Kiran Bakes**, **Cast**, **Widget**, **Widget palette**, and **Tutor** are written as they are there, capitalised, in this file and on every page. When existing code and this file disagree, this file defines the target visual standard for the implementation pass.
 
 ---
 
@@ -320,7 +320,7 @@ Widgets are the core interactive teaching tools of Diversify, and they will unde
 - Sentence case for every heading, label, and button.
 - Action-specific button copy (`"Check answer"`, `"Reset split"`), never generic `"Submit"` or `"Go"`.
 - Currency in Indian grouping (`Intl.NumberFormat('en-IN')`: `₹1,53,280`, `₹1,533 cr`), percentages without a space (`18.0%`), and true Unicode minus (`−`, U+2212) placed before the currency symbol (`−₹8,333`).
-- Strict `GLOSSARY.md` capitalization across all learner-facing strings (`Topic`, `Lesson`, `Available`, `In progress`, `Widget`, `Tutor`, `Key idea`, `Checkpoint`, `Cast`); never `course`, `module`, `session`, or `coming soon`.
+- Strict `../GLOSSARY.md` capitalization across all learner-facing strings (`Topic`, `Lesson`, `Available`, `In progress`, `Widget`, `Tutor`, `Key idea`, `Checkpoint`, `Cast`); never `course`, `module`, `session`, or `coming soon`.
 - Shared strings stay single-sourced in `lib/brand.ts`, `lib/lesson-guide.ts`, `lib/topic-pages.ts`, and `lib/topic-menu.ts`.
 
 ---
