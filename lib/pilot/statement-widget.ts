@@ -111,6 +111,7 @@ export type ResolvedStatementView = {
   readonly years: readonly TrentYear[];
   readonly columnHeaders: readonly { year: TrentYear; label: string }[];
   readonly caption: string;
+  readonly periodLabel: string;
   readonly headline: string;
   readonly summaryItems: readonly { year: TrentYear; label: string; value: string }[];
   readonly groups: readonly ResolvedStatementGroup[];
@@ -192,6 +193,7 @@ export function resolveTrentStatementView(inputs: StatementWidgetInputs): Resolv
     years,
     columnHeaders: years.map((year) => ({ year, label: descriptor.yearLabels[year] })),
     caption: `${statement.title} · ${periodCaption} · ${statement.issuer} · ${statement.scope} · ${statement.unit}`,
+    periodLabel: periodCaption,
     headline: statement.headline,
     summaryItems: years.map((year) => ({
       year,

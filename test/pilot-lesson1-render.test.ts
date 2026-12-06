@@ -62,6 +62,8 @@ test('PilotStatementWidget renders all three statements and Compare years throug
   assert.match(bsHtml, /2,289\.01/);
   assert.match(bsHtml, /Reported/);
   assert.match(bsHtml, /Derived/);
+  assert.match(bsHtml, /Derived check: Total liabilities \+ Total equity equals Total assets\./);
+  assert.match(bsHtml, /Period: As at 31 March 2026/);
 
   const cfHtml = renderToStaticMarkup(
     createElement(PilotStatementWidget, {
@@ -74,6 +76,7 @@ test('PilotStatementWidget renders all three statements and Compare years throug
   assert.match(cfHtml, /−57\.11/);
   assert.match(cfHtml, /338\.47/);
   assert.match(cfHtml, /281\.36/);
+  assert.match(cfHtml, /Period: Years ended 31 March 2025 and 31 March 2026/);
   assert.match(cfHtml, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=215/);
 });
 

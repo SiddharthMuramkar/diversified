@@ -147,6 +147,7 @@ function TrentAccountsStatementView({
                           {row.kindLabel}
                         </span>
                       </span>
+                      {row.note && <span className={styles.rowNote}>{row.note}</span>}
                     </th>
                     {row.cells.map((cell) => (
                       <td
@@ -171,7 +172,7 @@ function TrentAccountsStatementView({
           {view.sourceLabel} (opens in a new tab)
         </a>
         <span>
-          Issuer: {view.issuer} · Scope: {view.scope} · Units: {view.unit}
+          Issuer: {view.issuer} · Scope: {view.scope} · Units: {view.unit} · Period: {view.periodLabel}
         </span>
       </footer>
     </article>

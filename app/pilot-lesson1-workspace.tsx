@@ -215,7 +215,7 @@ export default function PilotLesson1Workspace({
                 onSubmitOutcome={handleSubmitOutcome}
               />
 
-              <p className={styles.metaLine} role="status">
+              <p className={styles.metaLine} role={storageStatus === "memory-only" ? "status" : undefined}>
                 {storageMessage[storageStatus]}
               </p>
             </div>
