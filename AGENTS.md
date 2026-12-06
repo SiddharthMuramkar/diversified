@@ -33,4 +33,4 @@ When the user asks to see a prototype or UI running on the VPS, serve it over th
      -L 127.0.0.1:3108:127.0.0.1:3108 user@vps-host
    ```
 
-   Give the exact browser URL, `http://127.0.0.1:3108/<preview-path>/`, including the verified path. The first address in `-L` is the Mac listener; the second is the VPS listener. Closing SSH stops the forward. A VPS check verifies the server, not the Mac tunnel or browser.
+   Give the exact browser URL, `http://127.0.0.1:3108/<preview-path>/`, including the verified path and any required query parameters. Keep machine-specific SSH details out of Git. The first address in `-L` is the Mac listener; the second is the VPS listener. Closing SSH stops the forward. A VPS check verifies the server, not the Mac tunnel or browser.
