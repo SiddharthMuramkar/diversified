@@ -1,0 +1,21 @@
+# Local Tutor database: Postgres 17 with pgvector, pinned by major version.
+# Production uses hosted Postgres with pgvector and environment-specific credentials.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: diversify
+      POSTGRES_USER: diversify
+      POSTGRES_PASSWORD: diversify-local-only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - tutor-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diversify -d diversify"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+volumes:
+  tutor-db:

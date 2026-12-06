@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "check": "next typegen && tsc --noEmit",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "seed:tutor": "tsx scripts/seed-tutor-corpus.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -19,12 +20,14 @@
     "@json-render/react": "0.23.2",
     "@workos-inc/authkit-nextjs": "^4.6.4",
     "next": "16.5.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "tsx": "^4.20.0",

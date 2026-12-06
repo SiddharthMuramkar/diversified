@@ -83,8 +83,11 @@ an alias, pass its origin first and the configured canonical origin second.
    console.log(response.status, await response.json());
    ```
 
-   Without a session, expect `401` with `sign_in_required`. With a valid session,
-   expect `503` with `tutor_unavailable` and no Tutor reply. To check expiration,
+   Without a session, expect `401` with `sign_in_required`. With a valid session
+   but no live Tutor configuration (`DATABASE_URL`/`OPENAI_API_KEY` unset), expect
+   `503` with `tutor_unavailable` and no Tutor reply. With the live Tutor
+   configured and seeded (see [Live Tutor](tutor-live.md)), a supported Lesson 1
+   question returns `completed` with filing citations. To check expiration,
    use a disposable test learner session, revoke only that session in WorkOS,
    and wait for the current access token to expire without clearing the browser
    cookie. Once neither the token nor refresh is valid, the POST returns `401`

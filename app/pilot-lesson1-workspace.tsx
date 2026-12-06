@@ -20,6 +20,7 @@ import {
 } from "@/lib/pilot/statement-widget";
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
+import PilotTutorComposer from "./pilot-tutor-composer";
 import PilotStatementWidget from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
   PilotPinnedComparison,
@@ -66,6 +67,7 @@ export default function PilotLesson1Workspace({
       heading={heading}
       tutorAccess={tutorAccess}
       storageStatus={storageStatus}
+      composer={<PilotTutorComposer widgetInputs={widgetInputs} />}
       widgetAriaLabel="Prepared financial statement Widget"
       tutorReading={(
         <>

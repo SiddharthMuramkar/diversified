@@ -1,0 +1,16 @@
+.composer { display: grid; gap: 0.6rem; inline-size: 100%; }
+.row { display: flex; gap: 0.5rem; align-items: flex-start; }
+.input {
+  flex: 1; min-inline-size: 0; resize: vertical; min-block-size: 2.75rem;
+  padding: 0.5rem 0.6rem; border: 1px solid var(--wb-line); border-radius: 0.5rem;
+  background: var(--wb-bar); color: inherit; font: inherit;
+}
+.ask {
+  flex: none; min-block-size: 2.75rem; padding: 0.5rem 0.9rem; border: 1px solid var(--wb-line);
+  border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.ask:disabled { opacity: 0.55; cursor: wait; }
+.notice { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; font-size: 0.875rem; }
+.turns { display: grid; gap: 0.9rem; }
+.question { font-weight: 650; }
+.citation { font-size: 0.875rem; }

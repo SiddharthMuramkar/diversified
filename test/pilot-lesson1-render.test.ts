@@ -51,6 +51,8 @@ test('PilotLesson1Workspace renders Always visible shell, heading order, Trent r
   assert.match(html, /Reset live view/);
   assert.match(html, /Jump to Pinned comparison/);
   assert.match(html, /Start Final assessment/);
+  assert.match(html, /Ask Tutor/);
+  assert.match(html, /Ask the Tutor about this Lesson/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=213/);
 });
 

@@ -4,7 +4,7 @@ import styles from "./_tutor-access.module.css";
 
 const accessMessage = {
   "signed-out": "Sign in to try account access for the live Tutor. Live replies aren’t available yet. You can use this Lesson without an account.",
-  "signed-in": "You’re signed in. The live Tutor isn’t answering questions yet.",
+  "signed-in": "You’re signed in. Use the Tutor composer in the Lesson workspace where live turns are enabled.",
   unavailable: "Sign-in is unavailable here. You can still use this Lesson without an account.",
 };
 
