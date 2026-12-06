@@ -9,13 +9,14 @@ export type Treatment = keyof typeof treatments;
 
 type Pilot = (typeof pilots)[PilotLesson];
 type View = Pilot["views"][number];
-type Mark = "live" | "pin" | "delivery" | "payment" | "cutoff" | "source";
+type Mark = "widget" | "compare" | "pin" | "delivery" | "payment" | "cutoff" | "source";
 
 const trentPdf = "https://docs.trent-tata.com/Annual_Report_FY_2025-26.pdf?download=1";
 
 function Icon({ name }: { name: Mark }) {
   const shape: Record<Mark, ReactNode> = {
-    live: <><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none" /></>,
+    widget: <><rect x="2.25" y="2.5" width="11.5" height="11" rx="1.5" /><path d="M2.5 6h11M6 6v7" /></>,
+    compare: <path d="M3 4.5h10v7H3zM5.5 7.25h5m-5 2h3" />,
     pin: <path d="M6 2.5h4m-3.5 0v4L4.5 9v1h7V9l-2-2.5v-4M8 10v3.5" />,
     delivery: <path d="m8 2.5 5 2.75v5.5l-5 2.75-5-2.75v-5.5L8 2.5ZM3 5.25 8 8l5-2.75M8 8v5.5" />,
     payment: <><rect x="2.5" y="4.25" width="11" height="7.5" rx="1.25" /><path d="M3 7h10" /></>,
@@ -56,7 +57,7 @@ function Bridge({ view }: { view: View }) {
       {rows.map(([label, amount]) => {
         const positive = amount.startsWith("+");
         return <div className="wv-movement" data-sign={positive ? "up" : "down"} key={label}>
-          <dt>{label}</dt><dd>{amount}
+          <dt>{label}</dt><dd><span className="wv-movement-amount">{amount}</span>
             <span className="wv-scale" aria-hidden="true"><span style={{ "--extent": `${100 * magnitude(amount) / largest}%` } as CSSProperties} /></span>
           </dd>
         </div>;
@@ -109,13 +110,14 @@ export function LiveWidget({ lesson, index, treatment, hasPin, onSelect, onPin }
   const result = <Result view={view} lesson={lesson} index={index} />;
   return <article className="wv-widget wv-live" data-variant={treatment} aria-labelledby="pw-widget-title">
     <header className="wv-head">
-      <div>
-        <p className="wv-identity">Lesson Widget</p>
-        <h2 id="pw-widget-title" className="wv-heading" tabIndex={-1}>{pilot.widgetName}</h2>
-      </div>
-      <span className="wv-state"><span><Icon name="live" /></span>Live view</span>
+      <h2 id="pw-widget-title" className="wv-heading" tabIndex={-1}><Icon name="widget" />Widget</h2>
+      <button className="wv-pin" type="button" onClick={onPin}><Icon name="pin" />Pin this view</button>
     </header>
-    <div className="wv-body">
+    <div className="wv-body" role="region" aria-label="Live Widget content" tabIndex={0}>
+      <div className="wv-intro">
+        <h3 className="wv-identity">{pilot.widgetName}</h3>
+        <span className="wv-state">Live view</span>
+      </div>
       {treatment === "A" && result}
       <div className="wv-controls">
         <div className="wv-field">
@@ -124,7 +126,6 @@ export function LiveWidget({ lesson, index, treatment, hasPin, onSelect, onPin }
             {pilot.views.map((item, i) => <option value={i} key={item.label}>{item.label}</option>)}
           </select>
         </div>
-        <button className="wv-pin" type="button" onClick={onPin}><Icon name="pin" />Pin this view</button>
       </div>
       <div className="wv-hints">
         <p id="wv-input-hint" className="wv-hint">{pilot.widgetHint}</p>
@@ -144,14 +145,14 @@ export function PinnedWidget({ lesson, index, treatment, onClear }: {
   const view = index === null ? null : pilots[lesson].views[index];
   return <article className="wv-widget wv-pinned" data-variant={treatment} aria-labelledby="pw-supporting-title">
     <header className="wv-head">
-      <div>
-        <p className="wv-identity">{view ? view.label : "Compare two views"}</p>
-        <h2 className="wv-heading" id="pw-supporting-title" tabIndex={-1}>Pinned comparison</h2>
-      </div>
-      <span className="wv-state"><span><Icon name="pin" /></span>{view ? "Pinned view" : "No pin yet"}</span>
+      <h2 className="wv-heading" id="pw-supporting-title" tabIndex={-1}><Icon name="compare" />Pinned comparison</h2>
     </header>
-    <div className="wv-body">
+    <div className="wv-body" role="region" aria-label="Pinned comparison content" tabIndex={0}>
       {view && index !== null ? <>
+        <div className="wv-intro">
+          <h3 className="wv-identity">{view.label}</h3>
+          <span className="wv-state">Pinned view</span>
+        </div>
         <p className="wv-hint">Fixed snapshot · Changing the live view won’t update it.</p>
         <Result view={view} lesson={lesson} index={index} />
         <details className="wv-pinned-evidence">
@@ -161,7 +162,10 @@ export function PinnedWidget({ lesson, index, treatment, onClear }: {
           <Source lesson={lesson} index={index} />
         </details>
         <button className="wv-clear" type="button" onClick={onClear}>Clear pinned view</button>
-      </> : <p className="wv-empty">Pin the live view to keep its result here while you explore another.</p>}
+      </> : <div>
+        <h3 className="wv-identity">No pinned view</h3>
+        <p className="wv-empty">Pin the live view to keep its result here while you explore another.</p>
+      </div>}
     </div>
   </article>;
 }

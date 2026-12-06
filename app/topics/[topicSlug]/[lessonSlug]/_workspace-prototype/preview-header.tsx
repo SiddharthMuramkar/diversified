@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import BrandMark from "../../../../_frame/brand-mark";
 
 export default function PreviewHeader({
-  toggleTheme, children,
+  toggleTheme, context, children,
 }: {
   toggleTheme: () => void;
+  context: ReactNode;
   children: (options: { dismiss: () => void }) => ReactNode;
 }) {
   const panelId = useId();
@@ -65,13 +65,15 @@ export default function PreviewHeader({
   }, [panelId]);
 
   return (
-    <header className="site-header pw-site-header">
-      <div className="page-shell site-bar">
-        <div className="brand">
-          <BrandMark />
-          <span className="brand-wordmark">Diversify</span>
+    <header className="pw-site-header">
+      <div className="pw-identity">
+        <div className="pw-brand">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="19" height="19" fill="none"><path d="M3 15h14M5 11v2m5-5v5m5-9v9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+          <span>Diversify</span>
         </div>
-        <div className="pw-header-actions">
+        <div className="pw-context">{context}</div>
+      </div>
+      <div className="pw-header-actions">
           <button className="button quiet pw-preview-trigger" type="button" aria-label="Preview options" popoverTarget={panelId} ref={trigger}>
             Preview<span className="pw-trigger-suffix" aria-hidden="true"> options</span>
           </button>
@@ -111,7 +113,6 @@ export default function PreviewHeader({
               <span className="visually-hidden">Switch to dark theme</span>
             </span>
           </button>
-        </div>
       </div>
     </header>
   );
