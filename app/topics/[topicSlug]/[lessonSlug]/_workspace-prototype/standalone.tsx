@@ -7,9 +7,11 @@ const lesson = query.get("lesson") === "when-a-sale-counts" ? "when-a-sale-count
 const requestedVariant = query.get("variant");
 const variant = isVariant(requestedVariant) ? requestedVariant : "A";
 const theme = query.get("theme");
+const width = query.get("width");
 
 createRoot(document.getElementById("prototype-root")!).render(<>
   <a className="skip-link" href="#main-content">Skip to content</a>
   <WorkspacePrototype lesson={lesson} initialVariant={variant} initialTheme={theme === "light" ? "light" : "dark"} standalone
+    initialWidth={width === "narrow" ? "narrow" : "auto"}
     breadcrumbs={<nav aria-label="Breadcrumb" className="breadcrumbs">Topics / Numbers and stats</nav>} />
 </>);

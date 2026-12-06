@@ -32,12 +32,13 @@ export default async function LessonPage({ params, searchParams }: Props) {
   const lesson = await lessonFor(params);
   // Throwaway Wayfinder review; regular Lessons and release builds never mount it.
   if (process.env.NODE_ENV === "development" && (lesson.id === "company-accounts" || lesson.id === "when-a-sale-counts")) {
-    const { variant, theme } = await searchParams;
-    if (variant === "A" || variant === "B" || variant === "C") {
+    const { variant, theme, width } = await searchParams;
+    if (variant === "A" || variant === "B") {
       const { default: WorkspacePrototype } = await import("./_workspace-prototype/entry");
       return (
         <WorkspacePrototype lesson={lesson.id} initialVariant={variant}
           initialTheme={theme === "light" || theme === "dark" ? theme : undefined}
+          initialWidth={width === "narrow" ? "narrow" : "auto"}
           breadcrumbs={<Breadcrumbs trail={lessonTrail(lesson)} />} />
       );
     }
