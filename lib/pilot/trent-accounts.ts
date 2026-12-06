@@ -194,6 +194,10 @@ export const TRENT_BALANCE_SHEET_CONSOLIDATED = {
     '2026': `${formatCroreNumber(balanceTotals['2026'].assets)} = ${formatCroreNumber(balanceTotals['2026'].liabilities)} + ${formatCroreNumber(balanceTotals['2026'].equity)}`,
     '2025': `${formatCroreNumber(balanceTotals['2025'].assets)} = ${formatCroreNumber(balanceTotals['2025'].liabilities)} + ${formatCroreNumber(balanceTotals['2025'].equity)}`,
   },
+  summaryValues: {
+    '2026': `${formatCroreNumber(balanceTotals['2026'].assets)} = ${formatCroreNumber(balanceTotals['2026'].liabilities)} + ${formatCroreNumber(balanceTotals['2026'].equity)}`,
+    '2025': `${formatCroreNumber(balanceTotals['2025'].assets)} = ${formatCroreNumber(balanceTotals['2025'].liabilities)} + ${formatCroreNumber(balanceTotals['2025'].equity)}`,
+  },
   note: 'A balance sheet is a snapshot on one date: what Trent owned, what it owed, and owners’ equity at close.',
   rows: [
     {

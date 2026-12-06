@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findLesson, nearestAvailableLesson, nextAvailableLesson, type LessonEntry } from "@/lib/catalogue";
 import { lessonPosition, lessonTrail } from "@/lib/topic-pages";
-import { canOpenLessonWorkspace, isPilotLessonWorkspace, type LessonWorkspaceProps } from "@/lib/lesson-workspaces";
+import { canOpenLessonWorkspace, type LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import { findEngineLesson } from "@/lib/engine-lessons";
 import { pilotLessonPath } from "@/lib/pilot-lesson-path";
 import { lessonTopicLink, lessonHref } from "@/lib/site-nav";
@@ -65,7 +65,7 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
     ),
   };
 
-  if (isPilotLessonWorkspace(lesson.id) && lesson.id === "company-accounts") {
+  if (lesson.id === "company-accounts") {
     return (
       <SitePage showFooter={false}>
         <div className="page-shell full-width pilot-workspace-page">

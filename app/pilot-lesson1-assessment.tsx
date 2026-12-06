@@ -13,6 +13,9 @@ import {
   type InterpretAndLimitsSubmission,
   type Lesson1OutcomeId,
   type Lesson1Progress,
+  type Lesson1Submission,
+  type PublicInterpretAndLimitsItem,
+  type PublicSelectAndReadItem,
   type SelectAndReadSubmission,
 } from "@/lib/pilot/lesson1-assessment";
 import styles from "./pilot-workbench.module.css";
@@ -23,6 +26,7 @@ type FeedbackState = {
 } | null;
 
 const emptySelectAndRead: SelectAndReadSubmission = {
+  kind: "select-and-read",
   inventory: { statement: "", line: "", time: "" },
   profit: { statement: "", line: "", time: "" },
   operatingCash: { statement: "", line: "", time: "" },
@@ -32,6 +36,7 @@ const emptySelectAndRead: SelectAndReadSubmission = {
 };
 
 const emptyInterpretAndLimits: InterpretAndLimitsSubmission = {
+  kind: "interpret-and-limits",
   answer: "",
   revenueAndProfitStatement: "",
   operatingAndReconcilingStatement: "",
@@ -48,24 +53,35 @@ export default function PilotLesson1Assessment({
   nextLessonHref,
   onStart,
   onSelectOutcome,
-  onSubmitOutcome1,
-  onSubmitOutcome2,
+  onSubmitOutcome,
 }: {
   progress: Lesson1Progress;
   ready: boolean;
   nextLessonHref?: string;
   onStart: () => void;
   onSelectOutcome: (outcomeId: Lesson1OutcomeId) => void;
-  onSubmitOutcome1: (submission: SelectAndReadSubmission) => { passed: boolean; feedback: string };
-  onSubmitOutcome2: (submission: InterpretAndLimitsSubmission) => { passed: boolean; feedback: string };
+  onSubmitOutcome: (
+    outcomeId: Lesson1OutcomeId,
+    submission: Lesson1Submission,
+  ) => { passed: boolean; feedback: string };
 }) {
-  const [outcome1Feedback, setOutcome1Feedback] = useState<FeedbackState>(null);
-  const [outcome2Feedback, setOutcome2Feedback] = useState<FeedbackState>(null);
+  const [feedbackByOutcome, setFeedbackByOutcome] = useState<Record<Lesson1OutcomeId, FeedbackState>>({
+    "select-and-read": null,
+    "interpret-and-limits": null,
+  });
   const headingId = useId();
   const items = getLesson1AssessmentItems(progress);
   const earnedCount = outcomeOrder.filter((id) => progress.outcomes[id].independentCredit).length;
   const complete = isLesson1Complete(progress);
   const activeItem = items.find((item) => item.outcomeId === progress.activeOutcomeId) ?? items[0];
+
+  function recordSubmission(outcomeId: Lesson1OutcomeId, submission: Lesson1Submission) {
+    const res = onSubmitOutcome(outcomeId, submission);
+    setFeedbackByOutcome((prev) => ({
+      ...prev,
+      [outcomeId]: { passed: res.passed, text: res.feedback },
+    }));
+  }
 
   return (
     <section className={styles.assessmentSection} aria-labelledby={headingId}>
@@ -133,37 +149,38 @@ export default function PilotLesson1Assessment({
             <p>{activeItem.prompt}</p>
             {activeItem.outcomeId === "select-and-read" ? (
               <SelectAndReadForm
+                key={activeItem.id}
+                item={activeItem}
                 disabled={!ready}
-                feedback={outcome1Feedback}
-                onSubmit={(submission) => {
-                  const res = onSubmitOutcome1(submission);
-                  setOutcome1Feedback({ passed: res.passed, text: res.feedback });
-                }}
+                feedback={feedbackByOutcome["select-and-read"]}
+                onSubmit={(submission) => recordSubmission("select-and-read", submission)}
               />
             ) : (
               <InterpretAndLimitsForm
+                key={activeItem.id}
+                item={activeItem}
                 disabled={!ready}
-                feedback={outcome2Feedback}
-                onSubmit={(submission) => {
-                  const res = onSubmitOutcome2(submission);
-                  setOutcome2Feedback({ passed: res.passed, text: res.feedback });
-                }}
+                feedback={feedbackByOutcome["interpret-and-limits"]}
+                onSubmit={(submission) => recordSubmission("interpret-and-limits", submission)}
               />
             )}
           </div>
 
           {complete && (
             <div className={styles.feedbackBanner} data-tone="gain" role="status">
-              <p>
-                <strong>Lesson complete.</strong> Both DMart outcomes are earned independently.
-              </p>
-              {nextLessonHref && (
-                <div className={styles.nextActions}>
-                  <Link className={styles.primaryBtn} href={nextLessonHref}>
-                    Next Lesson
-                  </Link>
-                </div>
-              )}
+              <span className={styles.feedbackIcon} aria-hidden="true">✓</span>
+              <div className={styles.feedbackBody}>
+                <p>
+                  <strong>Lesson complete.</strong> Both DMart outcomes are earned independently.
+                </p>
+                {nextLessonHref && (
+                  <div className={styles.nextActions}>
+                    <Link className={styles.primaryBtn} href={nextLessonHref}>
+                      Next Lesson
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </>
@@ -207,6 +224,50 @@ function LabeledSelect({
   );
 }
 
+function ScopeAndUnitFields({
+  idPrefix,
+  title,
+  scope,
+  unit,
+  scopes,
+  units,
+  onScopeChange,
+  onUnitChange,
+}: {
+  idPrefix: string;
+  title: string;
+  scope: string;
+  unit: string;
+  scopes: readonly ChoiceOption[];
+  units: readonly ChoiceOption[];
+  onScopeChange: (scope: string) => void;
+  onUnitChange: (unit: string) => void;
+}) {
+  return (
+    <div className={styles.locatorGroup}>
+      <strong>{title}</strong>
+      <div className={styles.locatorGrid}>
+        <LabeledSelect
+          id={`${idPrefix}-scope`}
+          label="Reporting scope"
+          placeholder="Choose scope"
+          value={scope}
+          options={scopes}
+          onChange={onScopeChange}
+        />
+        <LabeledSelect
+          id={`${idPrefix}-unit`}
+          label="Units"
+          placeholder="Choose unit"
+          value={unit}
+          options={units}
+          onChange={onUnitChange}
+        />
+      </div>
+    </div>
+  );
+}
+
 function RadioChoiceFieldset({
   legend,
   name,
@@ -239,6 +300,22 @@ function RadioChoiceFieldset({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+function FeedbackBanner({ feedback }: { feedback: FeedbackState }) {
+  if (!feedback) return null;
+  return (
+    <p
+      className={styles.feedbackBanner}
+      data-tone={feedback.passed ? "gain" : "loss"}
+      role="status"
+    >
+      <span className={styles.feedbackIcon} aria-hidden="true">
+        {feedback.passed ? "✓" : "!"}
+      </span>
+      <span>{feedback.text}</span>
+    </p>
   );
 }
 
@@ -287,10 +364,12 @@ function LocatorRow({
 }
 
 function SelectAndReadForm({
+  item,
   disabled,
   feedback,
   onSubmit,
 }: {
+  item: PublicSelectAndReadItem;
   disabled: boolean;
   feedback: FeedbackState;
   onSubmit: (submission: SelectAndReadSubmission) => void;
@@ -307,64 +386,45 @@ function SelectAndReadForm({
       }}
     >
       <LocatorRow
-        title="1. Merchandise DMart held (₹5,900.64 crore)"
+        title={item.rowLabels[0]}
         prefix={`${id}-inv`}
         value={form.inventory}
         onChange={(inventory) => setForm((prev) => ({ ...prev, inventory }))}
       />
       <LocatorRow
-        title="2. Profit DMart earned (₹2,969.86 crore)"
+        title={item.rowLabels[1]}
         prefix={`${id}-profit`}
         value={form.profit}
         onChange={(profit) => setForm((prev) => ({ ...prev, profit }))}
       />
       <LocatorRow
-        title="3. Cash DMart’s operations generated (₹3,466.74 crore)"
+        title={item.rowLabels[2]}
         prefix={`${id}-cash`}
         value={form.operatingCash}
         onChange={(operatingCash) => setForm((prev) => ({ ...prev, operatingCash }))}
       />
 
-      <div className={styles.locatorGroup}>
-        <strong>4. Reporting scope and unit across all three lines</strong>
-        <div className={styles.locatorGrid}>
-          <LabeledSelect
-            id={`${id}-scope`}
-            label="Reporting scope"
-            placeholder="Choose scope"
-            value={form.scope}
-            options={selectAndReadFieldOptions.scopes}
-            onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
-          />
-          <LabeledSelect
-            id={`${id}-unit`}
-            label="Units"
-            placeholder="Choose unit"
-            value={form.unit}
-            options={selectAndReadFieldOptions.units}
-            onChange={(unit) => setForm((prev) => ({ ...prev, unit }))}
-          />
-        </div>
-      </div>
+      <ScopeAndUnitFields
+        idPrefix={id}
+        title="4. Reporting scope and unit across all three lines"
+        scope={form.scope}
+        unit={form.unit}
+        scopes={selectAndReadFieldOptions.scopes}
+        units={selectAndReadFieldOptions.units}
+        onScopeChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
+        onUnitChange={(unit) => setForm((prev) => ({ ...prev, unit }))}
+      />
 
       <RadioChoiceFieldset
-        legend="5. Why do their dates and periods differ?"
+        legend={item.reasonLegend}
         name={`${id}-reason`}
         value={form.reason}
-        options={selectAndReadFieldOptions.reasons}
+        options={item.reasons}
         disabled={disabled}
         onChange={(reason) => setForm((prev) => ({ ...prev, reason }))}
       />
 
-      {feedback && (
-        <p
-          className={styles.feedbackBanner}
-          data-tone={feedback.passed ? "gain" : "loss"}
-          role="status"
-        >
-          {feedback.text}
-        </p>
-      )}
+      <FeedbackBanner feedback={feedback} />
 
       <div>
         <button className={styles.primaryBtn} type="submit" disabled={disabled}>
@@ -376,10 +436,12 @@ function SelectAndReadForm({
 }
 
 function InterpretAndLimitsForm({
+  item,
   disabled,
   feedback,
   onSubmit,
 }: {
+  item: PublicInterpretAndLimitsItem;
   disabled: boolean;
   feedback: FeedbackState;
   onSubmit: (submission: InterpretAndLimitsSubmission) => void;
@@ -396,16 +458,16 @@ function InterpretAndLimitsForm({
       }}
     >
       <RadioChoiceFieldset
-        legend="1. Conclusion on interchangeability, market value, and forecasts"
+        legend={item.answerLegend}
         name={`${id}-answer`}
         value={form.answer}
-        options={interpretAndLimitsFieldOptions.answers}
+        options={item.answers}
         disabled={disabled}
         onChange={(answer) => setForm((prev) => ({ ...prev, answer }))}
       />
 
       <div className={styles.locatorGroup}>
-        <strong>2. Tie your answer to DMart’s statements, scope, and unit</strong>
+        <strong>2. Tie your answer to DMart’s statements</strong>
         <div className={styles.locatorGrid}>
           <LabeledSelect
             id={`${id}-pl`}
@@ -437,52 +499,39 @@ function InterpretAndLimitsForm({
               setForm((prev) => ({ ...prev, closingCashStatement }))
             }
           />
-          <LabeledSelect
-            id={`${id}-scope2`}
-            label="Reporting scope"
-            placeholder="Choose scope"
-            value={form.scope}
-            options={interpretAndLimitsFieldOptions.scopes}
-            onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
-          />
-          <LabeledSelect
-            id={`${id}-unit2`}
-            label="Units"
-            placeholder="Choose unit"
-            value={form.unit}
-            options={interpretAndLimitsFieldOptions.units}
-            onChange={(unit) => setForm((prev) => ({ ...prev, unit }))}
-          />
         </div>
       </div>
 
+      <ScopeAndUnitFields
+        idPrefix={id}
+        title="Reporting scope and unit"
+        scope={form.scope}
+        unit={form.unit}
+        scopes={interpretAndLimitsFieldOptions.scopes}
+        units={interpretAndLimitsFieldOptions.units}
+        onScopeChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
+        onUnitChange={(unit) => setForm((prev) => ({ ...prev, unit }))}
+      />
+
       <RadioChoiceFieldset
-        legend="3. Why can’t revenue, profit, operating cash, and closing cash be swapped?"
+        legend={item.measuresLegend}
         name={`${id}-measures-reason`}
         value={form.measuresReason}
-        options={interpretAndLimitsFieldOptions.measuresReasons}
+        options={item.measuresReasons}
         disabled={disabled}
         onChange={(measuresReason) => setForm((prev) => ({ ...prev, measuresReason }))}
       />
 
       <RadioChoiceFieldset
-        legend="4. Why don’t historical statements establish market value or guarantee future profit?"
+        legend={item.limitsLegend}
         name={`${id}-limits-reason`}
         value={form.limitsReason}
-        options={interpretAndLimitsFieldOptions.limitsReasons}
+        options={item.limitsReasons}
         disabled={disabled}
         onChange={(limitsReason) => setForm((prev) => ({ ...prev, limitsReason }))}
       />
 
-      {feedback && (
-        <p
-          className={styles.feedbackBanner}
-          data-tone={feedback.passed ? "gain" : "loss"}
-          role="status"
-        >
-          {feedback.text}
-        </p>
-      )}
+      <FeedbackBanner feedback={feedback} />
 
       <div>
         <button className={styles.primaryBtn} type="submit" disabled={disabled}>

@@ -125,21 +125,18 @@ const statementDescriptors = {
     periodCaption: (compareYears: boolean) =>
       compareYears ? 'As at 31 March 2025 and 31 March 2026' : 'As at 31 March 2026',
     yearLabels: { '2025': '31 March 2025', '2026': '31 March 2026' } as Record<TrentYear, string>,
-    summaryFor: (year: TrentYear) => TRENT_BALANCE_SHEET_CONSOLIDATED.equationCheck[year],
   },
   income: {
     statement: TRENT_INCOME_STATEMENT_CONSOLIDATED,
     periodCaption: (compareYears: boolean) =>
       compareYears ? 'Years ended 31 March 2025 and 31 March 2026' : 'Year ended 31 March 2026',
     yearLabels: { '2025': 'FY 2024–25', '2026': 'FY 2025–26' } as Record<TrentYear, string>,
-    summaryFor: (year: TrentYear) => TRENT_INCOME_STATEMENT_CONSOLIDATED.summaryValues[year],
   },
   cash: {
     statement: TRENT_CASH_FLOW_CONSOLIDATED,
     periodCaption: (compareYears: boolean) =>
       compareYears ? 'Years ended 31 March 2025 and 31 March 2026' : 'Year ended 31 March 2026',
     yearLabels: { '2025': 'FY 2024–25', '2026': 'FY 2025–26' } as Record<TrentYear, string>,
-    summaryFor: (year: TrentYear) => TRENT_CASH_FLOW_CONSOLIDATED.summaryValues[year],
   },
 } as const;
 
@@ -199,7 +196,7 @@ export function resolveTrentStatementView(inputs: StatementWidgetInputs): Resolv
     summaryItems: years.map((year) => ({
       year,
       label: descriptor.yearLabels[year],
-      value: descriptor.summaryFor(year),
+      value: statement.summaryValues[year],
     })),
     groups: groupRows(statement.rows, years),
     note: statement.note,

@@ -111,7 +111,7 @@ function TrentAccountsStatementView({
         </dl>
       </div>
 
-      <div className={styles.tableWrap}>
+      <div className={styles.tableWrap} role="region" aria-label={`${view.title} table`} tabIndex={0}>
         <table className={styles.statementTable}>
           <caption>{view.caption}</caption>
           <thead>
