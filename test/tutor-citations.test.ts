@@ -171,3 +171,45 @@ test('unsupported integer and metadata-only filing claims do not bypass validati
     'Trent held inventory in 2023.',
   ]) assert.equal(checkClaimSupport(answer, resolved.citations).ok, false, answer);
 });
+
+test('stock is a closing position, not the sum of purchases during the year', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Trent inventories on 31 March 2026 represent all purchases across the year.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent inventory is all the goods bought during 2026.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent inventories on 31 March 2026 do not represent all purchases across the year.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Inventory records the remaining goods, not all purchases during the year.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Do inventories represent all purchases during the year? Inventory is the stock left at close.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Inventory is all goods bought that are still unsold at closing time.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Inventory represents all purchases during the year, not cash.', resolved.citations).ok, false);
+});
+
+test('an affirmative cash flow direction needs matching cash flow evidence', () => {
+  const inventory = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in inventory);
+  const correctInventory = 'Trent held ₹2,289.01 crore of inventories at 31 March 2026.';
+  assert.equal(checkClaimSupport(correctInventory + ' Its operating activities lost money during the year.', inventory.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent held ₹2,289.01 crore of inventories and its operating cash flow was negative.', inventory.citations).ok, false);
+  const bridge = resolveCitations(['trent-cash-bridge-2026'], TUTOR_CORPUS);
+  assert.ok('citations' in bridge);
+  assert.equal(checkClaimSupport('Trent’s operating activities generated cash in 2026.', bridge.citations).ok, true);
+  assert.equal(checkClaimSupport('Trent’s operating cash flow was negative in 2026.', bridge.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent’s investing cash flow was an outflow in 2026.', bridge.citations).ok, true);
+  assert.equal(checkClaimSupport('Trent’s financing cash flow was positive in 2026.', bridge.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent held ₹2,289.01 crore of inventories and its operating cash flow was positive.', [...inventory.citations, ...bridge.citations]).ok, true);
+});
+
+test('an explicit hypothetical can continue across adjacent example sentences, but cannot hide a filing claim', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Imagine a shop holds ₹100 of goods on Monday. On Tuesday it sells ₹20. Inventory is the goods left unsold.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Imagine a shop holds ₹100 of goods. Trent held stock of ₹20. Inventory is the goods left unsold.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Imagine a shop holds ₹100 of goods. In the actual filing it reports ₹20 of inventory. Inventory is the goods left unsold.', resolved.citations).ok, false);
+});
+
+test('a bare year range requires both years while a fiscal-year range identifies the ending year', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Trent inventories in 2025–2026 were ₹2,289.01 crore.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent inventories at the end of FY 2025–2026 were ₹2,289.01 crore.', resolved.citations).ok, true);
+});

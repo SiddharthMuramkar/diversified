@@ -20,7 +20,7 @@ import {
 } from "@/lib/pilot/statement-widget";
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
-import PilotTutorComposer from "./pilot-tutor-composer";
+import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotStatementWidget from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
   PilotPinnedComparison,
@@ -34,6 +34,7 @@ export default function PilotLesson1Workspace({
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   const [widgetInputs, setWidgetInputs] = useState<StatementWidgetInputs>(DEFAULT_STATEMENT_WIDGET_INPUTS);
+  const conversation = usePilotTutorConversation(widgetInputs);
   // Transient workbench state: in memory only, never written to assessment progress.
   const [pinnedInputs, setPinnedInputs] = useState<Readonly<StatementWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
@@ -67,7 +68,8 @@ export default function PilotLesson1Workspace({
       heading={heading}
       tutorAccess={tutorAccess}
       storageStatus={storageStatus}
-      composer={<PilotTutorComposer widgetInputs={widgetInputs} />}
+      tutorConversation={<PilotTutorTranscript state={conversation.state} />}
+      composer={<PilotTutorComposer {...conversation} />}
       widgetAriaLabel="Prepared financial statement Widget"
       tutorReading={(
         <>

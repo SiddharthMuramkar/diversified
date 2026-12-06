@@ -11,7 +11,7 @@ import {
   turnFailed,
   turnSucceeded,
   type TutorClientState,
-  type TutorRequestContext,
+  type TutorRequest,
 } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import workbench from "./pilot-workbench.module.css";
@@ -27,40 +27,24 @@ const FAILURE_NOTICE: Record<string, string> = {
   invalid_request: "The Tutor could not accept this question. Retry it or ask a shorter question.",
 };
 
-/** Live Tutor composer for Lesson 1. Confirmed turns live in memory only. */
-export default function PilotTutorComposer({
-  widgetInputs,
-}: {
-  widgetInputs?: StatementWidgetInputs;
-}) {
+/** Lesson-owned conversation state is shared by the transcript and anchored composer. */
+export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
-  const [draft, setDraft] = useState("");
-  const questionId = useId();
-  const logRef = useRef<HTMLDivElement>(null);
-  const pendingRef = useRef<HTMLElement>(null);
 
-  // Reveal the pending question on an explicit send or retry, never move focus.
-  // A later reply replaces it in place so a learner reading older turns stays there.
-  useEffect(() => {
-    if (state.sending && pendingRef.current && logRef.current) {
-      logRef.current.scrollTop = pendingRef.current.offsetTop;
-    }
-  }, [state.sending]);
-
-  async function send(question: string, context: TutorRequestContext) {
+  async function send(request: TutorRequest) {
     try {
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonId: TUTOR_LESSON_ID, question, ...context }),
+        body: JSON.stringify({ lessonId: TUTOR_LESSON_ID, ...request }),
       });
       const payload = (await response.json()) as TutorTurnResult;
       if (response.ok && payload.status === "completed" && payload.answer && Array.isArray(payload.citations)) {
         setState((prev) =>
-          turnSucceeded(prev, { question, answer: payload.answer, citations: payload.citations }),
+          turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations }),
         );
       } else if (response.ok && payload.status === "no_evidence" && payload.message) {
-        setState((prev) => turnSucceeded(prev, { question, answer: payload.message, citations: [] }));
+        setState((prev) => turnSucceeded(prev, { question: request.question, answer: payload.message, citations: [] }));
       } else {
         setState((prev) => turnFailed(prev, FAILURE_NOTICE[payload.status] ?? FAILURE_NOTICE.tutor_unavailable));
       }
@@ -69,66 +53,87 @@ export default function PilotTutorComposer({
     }
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (state.sending || !draft.trim()) return;
-    const { state: next, questionToSend, contextToSend } = submitQuestion(state, draft, widgetInputs);
+  function submit(question: string): boolean {
+    if (state.sending || !question.trim()) return false;
+    const { state: next, requestToSend } = submitQuestion(state, question, widgetInputs);
     setState(next);
-    // The sent text is visible in the pending turn. The draft may now be used
-    // for the next question and must not be changed by a late response.
-    setDraft("");
-    void send(questionToSend, contextToSend);
+    void send(requestToSend);
+    return true;
   }
 
-  function handleRetry() {
-    const { state: next, questionToSend, contextToSend } = retryPending(state);
-    if (questionToSend === null) return;
+  function retry() {
+    const { state: next, requestToSend } = retryPending(state);
+    if (!requestToSend) return;
     setState(next);
-    void send(questionToSend, contextToSend);
+    void send(requestToSend);
+  }
+
+  return { state, submit, retry };
+}
+
+type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
+
+/** Transcript is part of the existing Tutor body; no extra scroll area or focus stop. */
+export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
+  const pendingRef = useRef<HTMLElement>(null);
+
+  // Reveal only an explicit send or retry, without moving focus. A later reply
+  // replaces the pending turn in place and never scrolls on completion.
+  useEffect(() => {
+    if (state.sending) pendingRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [state.sending]);
+
+  return (
+    <div className={styles.turns} role="log" aria-label="Tutor conversation">
+      {state.confirmed.map((turn, index) => (
+        <article key={index} className={workbench.tutorTurn}>
+          <p className={styles.question}>You · {turn.question}</p>
+          <p className={workbench.speaker}>Tutor</p>
+          <p className={styles.answer}>{turn.answer}</p>
+          {turn.citations.map((citation) => (
+            <p key={citation.passageId} className={styles.citation}>
+              Source:{" "}
+              <a href={citation.filingUrl} target="_blank" rel="noreferrer">
+                {citation.label}
+              </a>
+              <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
+            </p>
+          ))}
+        </article>
+      ))}
+      {state.pending && (
+        <article key={state.confirmed.length} ref={pendingRef} className={workbench.tutorTurn}>
+          <p className={styles.question}>You · {state.pending.question}</p>
+          <p className={workbench.metaLine}>
+            {state.sending ? "Asking the Tutor…" : "Not answered yet — your question is kept for retry."}
+          </p>
+        </article>
+      )}
+    </div>
+  );
+}
+
+/** Only the input, draft and retry controls live in the anchored composer rail. */
+export default function PilotTutorComposer({ state, submit, retry }: TutorConversation) {
+  const [draft, setDraft] = useState("");
+  const questionId = useId();
+  const hintId = `${questionId}-hint`;
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    // The sent text is visible in the pending turn. A newer draft is never
+    // changed by a late response, and retry uses the captured request.
+    if (submit(draft)) setDraft("");
   }
 
   return (
     <div className={styles.composer}>
-      <p className={styles.hint}>Ask follow-ups in your own words. Optional Checkpoints do not count toward completion.</p>
-      <div
-        ref={logRef}
-        className={styles.turns}
-        role="log"
-        aria-label="Tutor conversation"
-        tabIndex={state.confirmed.length > 0 || state.pendingQuestion ? 0 : undefined}
-      >
-        {state.confirmed.map((turn, index) => (
-          <article key={index} className={workbench.tutorTurn}>
-            <p className={styles.question}>You · {turn.question}</p>
-            <p className={workbench.speaker}>Tutor</p>
-            <p className={styles.answer}>{turn.answer}</p>
-            {turn.citations.map((citation) => (
-              <p key={citation.passageId} className={styles.citation}>
-                Source:{" "}
-                <a href={citation.filingUrl} target="_blank" rel="noreferrer">
-                  {citation.label}
-                </a>
-                {citation.period && citation.scope && citation.units && (
-                  <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
-                )}
-              </p>
-            ))}
-          </article>
-        ))}
-        {state.pendingQuestion && (
-          <article ref={pendingRef} className={workbench.tutorTurn}>
-            <p className={styles.question}>You · {state.pendingQuestion}</p>
-            <p className={workbench.metaLine}>
-              {state.sending ? "Asking the Tutor…" : "Not answered yet — your question is kept for retry."}
-            </p>
-          </article>
-        )}
-      </div>
+      <p id={hintId} className={styles.hint}>Ask follow-ups in your own words. Optional Checkpoints do not count toward completion.</p>
       {state.notice && (
         <div className={styles.notice} role="alert">
           <span>{state.notice}</span>
-          {state.pendingQuestion && (
-            <button type="button" className={styles.ask} onClick={handleRetry}>
+          {state.pending && (
+            <button type="button" className={styles.ask} onClick={retry}>
               Retry same question
             </button>
           )}
@@ -141,16 +146,17 @@ export default function PilotTutorComposer({
         <textarea
           id={questionId}
           name="question"
+          aria-describedby={hintId}
           className={styles.input}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={state.pendingQuestion ? "Draft your next question…" : "Ask about Trent’s accounts — e.g. What stock did Trent hold on 31 March?"}
+          placeholder={state.pending ? "Draft your next question…" : "Ask about Trent’s accounts — e.g. What stock did Trent hold on 31 March?"}
           maxLength={MAX_HISTORY_QUESTION_CHARS}
           required
           rows={2}
         />
         <button type="submit" className={styles.ask} disabled={state.sending || !draft.trim()}>
-          {state.notice && state.pendingQuestion ? "Ask new question" : "Ask Tutor"}
+          {state.notice && state.pending ? "Ask new question" : "Ask Tutor"}
         </button>
       </form>
     </div>

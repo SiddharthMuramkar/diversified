@@ -1,5 +1,5 @@
 import type { SentPassage } from './corpus';
-import { parseExplicitFilters } from './retrieval';
+import { parseExplicitFilters, reportingYears, reportingScopes } from './retrieval';
 
 export type { SentPassage };
 
@@ -53,7 +53,7 @@ export function publicCitations(citations: readonly ClaimCitation[]): ResolvedCi
 export type SupportCheck = { ok: true } | { ok: false; reason: string };
 
 const MEASURES = [
-  ['operating', /\b(?:operating cash(?: flow)?|cash (?:flow |generated |from |provided )*from operat\w+|cash from operat\w+)\b/gi],
+  ['operating', /\b(?:operating cash(?: flow)?|operating activities|cash (?:flow |generated |from |provided )*from operat\w+|cash from operat\w+)\b/gi],
   ['investing', /\b(?:investing cash(?: flow)?|cash (?:flow |used |spent |from )*in invest\w+|cash from invest\w+|investing activities)\b/gi],
   ['financing', /\b(?:financing cash(?: flow)?|cash (?:flow |used |spent |from )*in financ\w+|cash from financ\w+|financing activities)\b/gi],
   ['exchange', /\b(?:exchange (?:rate )?(?:effect|impact|difference)|currency (?:effect|impact))\b/gi],
@@ -97,16 +97,6 @@ function measureMentions(text: string) {
   return mentions.filter((mention, index) => !mentions.slice(0, index).some((other) => other.end >= mention.end));
 }
 
-function yearsIn(text: string): string[] {
-  const years: string[] = [];
-  const rest = text.replace(/\b(?:FY\s*)?(20\d{2})\s*[–—/-]\s*(20\d{2}|\d{2})\b/gi, (_, start: string, end: string) => {
-    years.push(end.length === 2 ? start.slice(0, 2) + end : end);
-    return '';
-  });
-  years.push(...(rest.match(/\b20\d{2}\b/g) ?? []));
-  return [...new Set(years)];
-}
-
 const MONTH = '(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
 
 function datesIn(text: string): string[] {
@@ -125,18 +115,22 @@ function companiesIn(text: string): string[] {
   return filters.companies ? [...filters.companies] : filters.company ? [filters.company] : [];
 }
 
-function scopesIn(text: string): ResolvedCitation['scope'][] {
-  return (['consolidated', 'standalone'] as const).filter((scope) =>
-    scope === 'consolidated'
-      ? /\b(?:consolidated|group accounts?)\b/i.test(text)
-      : /\b(?:standalone|stand-alone|parent-only|separate accounts?)\b/i.test(text),
-  );
-}
-
 /** Prefer metadata immediately attached to the figure; otherwise inherit the sentence. */
 function metadataNear<T>(before: string, after: string, sentence: string, read: (text: string) => T[]): T[] {
   const immediate = [...read(before), ...read(after)];
   return immediate.length ? [...new Set(immediate)] : read(sentence);
+}
+
+/** A small labelled example may continue across adjacent sentences. Real
+ * filing metadata, or a switch away from the imagined events, ends it. */
+function hypotheticalContext(sentence: string, preceding: string): boolean {
+  const paragraph = preceding.split(/\n\s*\n/).pop() ?? '';
+  for (const part of [sentence, ...sentences(paragraph).reverse()]) {
+    if (companiesIn(part).length || /\b(?:filing|annual report|consolidated|standalone|stand-alone|audited|actual|reported)\b/i.test(part)) return false;
+    if (/\b(?:hypothetical|imagine|suppose|say you|say a shop)\b/i.test(part)) return true;
+    if (!/^(?:on\s+|then\b|next\b|after\b|before\b|when\b|it\b|they\b|you\b|your\b|the (?:shop|store|bakery|customer|business)\b)/i.test(part.trim())) return false;
+  }
+  return false;
 }
 
 /** One explicit signed amount at a time; crore is converted to integer hundredths. */
@@ -183,11 +177,11 @@ function amounts(text: string): Amount[] {
       measure,
       unit: unit?.toLowerCase(),
       currency: currency?.trim().toLowerCase(),
-      hypothetical: /\b(?:hypothetical|imagine|suppose|say you|say a shop)\b/i.test(sentence) && !companiesIn(sentence).length,
+      hypothetical: hypotheticalContext(sentence, text.slice(0, match.index - fullBefore.length)),
       exact: /^\d+(?:\.\d{1,2})?$/.test(number.replaceAll(',', '')),
-      years: metadataNear(qualifierBefore, qualifierAfter, sentence, yearsIn),
+      years: metadataNear(qualifierBefore, qualifierAfter, sentence, reportingYears),
       companies: metadataNear(qualifierBefore, qualifierAfter, sentence, companiesIn),
-      scopes: metadataNear(qualifierBefore, qualifierAfter, sentence, scopesIn),
+      scopes: metadataNear(qualifierBefore, qualifierAfter, sentence, reportingScopes),
       dates: metadataNear(qualifierBefore, qualifierAfter, sentence, datesIn),
     };
   });
@@ -218,6 +212,27 @@ function concepts(text: string): Set<string> {
 
 const ABSENCE = /\b(?:cannot|can't|can’t|do not|don't|don’t|does not|doesn't|doesn’t|not (?:have|available|covered|provided|known|included|supported|establish|tell|recommend)|no (?:reviewed|available|support|evidence|transaction|access)|outside (?:this|the) Lesson|unable|missing)\b/i;
 
+/** Guard the Lesson's explicit stock-versus-flow distinction, not general prose entailment. */
+function contradictsStockFlow(sentence: string): boolean {
+  if (/^(?:do|does|did|is|are|can|could|would|should|why|what|how|which)\b/i.test(sentence)) return false;
+  const assertion = /\b(?:inventor(?:y|ies)|stock)\b[^,;.!?]{0,90}?\b(?:represents?|is|are|means?|measures?|records?|includes?|counts?|shows?|captures?|equals?)\s+(?:(?:simply|just|the)\s+)*(?:all|every|everything|total|sum of)\b[^,;.!?]{0,40}?\b(?:purchases?|purchased|bought|brought in)\b/i.exec(sentence);
+  if (!assertion || /\b(?:not|never|rather than|instead of)\b/i.test(assertion[0])) return false;
+  // "all goods bought that are still unsold" describes stock, not the flow.
+  const qualifier = sentence.slice(assertion.index + assertion[0].length);
+  return !/^\s*(?:that|which|but|and)\b.{0,40}\b(?:unsold|still held|remaining|not(?: yet)? sold)\b/i.test(qualifier);
+}
+
+/** A stated inflow/outflow is a factual sign claim even without an amount. */
+function flowDirections(sentence: string) {
+  return measureMentions(sentence).flatMap(({ measure, end }) => {
+    if (!['operating', 'investing', 'financing'].includes(measure)) return [];
+    const tail = sentence.slice(end);
+    const negative = /^\s+(?:(?:was|were|is|are)\s+(?:(?:a|an|net)\s+)*(?:negative|outflows?)\b|(?:lost|used|absorbed|consumed|spent)\s+(?:money|cash)\b)/i.test(tail);
+    const positive = /^\s+(?:(?:was|were|is|are)\s+(?:(?:a|an|net)\s+)*(?:positive|inflows?)\b|(?:generated|provided|brought in)\s+(?:money|cash)\b)/i.test(tail);
+    return negative || positive ? [{ measure, sign: negative ? -1 : 1 }] : [];
+  });
+}
+
 function claimFreeBoundary(answer: string): boolean {
   // Fail closed: a boundary can say what cannot be answered and invite the
   // learner back, but it may not tack on a separate affirmative filing claim.
@@ -228,8 +243,9 @@ function claimFreeBoundary(answer: string): boolean {
 }
 
 /**
- * Deterministically reject unsupported numeric claims before showing a reply.
- * This is a signed-figure and metadata guard, not a semantic entailment model.
+ * Reject unsupported figures, metadata, and explicit contradictions of the
+ * stock/flow distinction and signed cash directions. This is not a general
+ * semantic entailment model.
  */
 export function checkClaimSupport(
   answer: string,
@@ -240,6 +256,9 @@ export function checkClaimSupport(
   if (!citations.length) {
     if (options.allowUncitedBoundary && claimFreeBoundary(answer)) return { ok: true };
     return { ok: false, reason: 'answer cites no passage' };
+  }
+  if (sentences(answer).some(contradictsStockFlow)) {
+    return { ok: false, reason: 'closing inventory is not purchases across the period' };
   }
   const matched = new Set<string>();
   const sourceAmounts = citations.map((citation) => ({ citation, amounts: amounts(citation.support.text) }));
@@ -264,21 +283,35 @@ export function checkClaimSupport(
   }
   // A non-numeric explanatory claim can be sourced by its accounting topic.
   // Mere shared company/year words are insufficient for an additional citation.
-  for (const sentence of sentences(answer).filter((part) => !amounts(part).length)) {
+  let sentenceEnd = 0;
+  for (const sentence of sentences(answer)) {
+    const sentenceStart = answer.indexOf(sentence, sentenceEnd);
+    sentenceEnd = sentenceStart + sentence.length;
     const topics = concepts(sentence);
     const companies = companiesIn(sentence);
-    const scopes = scopesIn(sentence);
-    const years = yearsIn(sentence);
+    const scopes = reportingScopes(sentence);
+    const years = reportingYears(sentence);
     const dates = datesIn(sentence);
     const relevant = citations.filter((citation) => {
       const citedTopics = concepts(citation.support.text);
       return [...topics].some((topic) => citedTopics.has(topic)) &&
         companies.every((company) => company === citation.company) &&
         scopes.every((scope) => scope === citation.scope) &&
-        years.every((year) => [citation.support.year, ...yearsIn(citation.support.text)].includes(year)) &&
+        years.every((year) => [citation.support.year, ...reportingYears(citation.support.text)].includes(year)) &&
         dates.every((date) => [...datesIn(citation.period), ...datesIn(citation.support.text)].includes(date));
     });
     const questionOrExample = /^(?:why|how|what|which|would you|could you|can you|try|imagine|suppose|let(?:'|’)s)\b/i.test(sentence);
+    if (!questionOrExample && !hypotheticalContext(sentence, answer.slice(0, sentenceStart))) {
+      for (const { measure, sign } of flowDirections(sentence)) {
+        const supporting = sourceAmounts.filter(({ citation, amounts }) =>
+          relevant.includes(citation) && amounts.some((amount) =>
+            amount.measure === measure && Math.sign(amount.centiCrore) === sign &&
+            years.every((year) => (amount.years.length ? amount.years : [citation.support.year]).includes(year))));
+        if (!supporting.length) return { ok: false, reason: 'unsupported cash flow direction' };
+        for (const { citation } of supporting) matched.add(citation.passageId);
+      }
+    }
+    if (amounts(sentence).length) continue;
     if (!relevant.length && (companies.length || scopes.length || years.length || dates.length) &&
       !ABSENCE.test(sentence) && !questionOrExample) {
       return { ok: false, reason: 'unsupported filing metadata in explanation' };
@@ -295,8 +328,8 @@ export function checkClaimSupport(
   if (/\bconsolidated\b/i.test(claimText) && citations.some((c) => c.scope !== 'consolidated')) {
     return { ok: false, reason: 'answer names consolidated scope against standalone evidence' };
   }
-  const citedYears = new Set(citations.flatMap((c) => [c.support.year, ...yearsIn(c.support.text)]));
-  for (const year of yearsIn(claimText)) {
+  const citedYears = new Set(citations.flatMap((c) => [c.support.year, ...reportingYears(c.support.text)]));
+  for (const year of reportingYears(claimText)) {
     if (!citedYears.has(year)) return { ok: false, reason: `answer period ${year} is not supported by a cited passage` };
   }
   const citedDates = new Set(citations.flatMap((citation) => [...datesIn(citation.period), ...datesIn(citation.support.text)]));

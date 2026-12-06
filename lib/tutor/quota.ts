@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { MAX_HISTORY_QUESTION_CHARS } from './history';
 
 /** Paid-work budgets enforced before any provider call. */
 export const TUTOR_LIMITS = {
@@ -6,7 +7,7 @@ export const TUTOR_LIMITS = {
   globalDaily: 500,
   perAccountConcurrent: 1,
   globalConcurrent: 4,
-  maxQuestionChars: 1000,
+  maxQuestionChars: MAX_HISTORY_QUESTION_CHARS,
   maxOutputTokens: 4000,
 } as const;
 

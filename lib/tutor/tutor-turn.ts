@@ -1,6 +1,6 @@
 import { parseStatementWidgetInputs, type StatementWidgetInputs } from '../pilot/statement-widget';
 import { checkClaimSupport, publicCitations, resolveCitations, type ResolvedCitation } from './citations';
-import { TUTOR_LESSON_ID, TUTOR_MODEL, TUTOR_REASONING_EFFORT, type SentPassage } from './corpus';
+import { TUTOR_CORPUS, TUTOR_CORPUS_REVISION, TUTOR_LESSON_ID, TUTOR_MODEL, TUTOR_REASONING_EFFORT, type SentPassage } from './corpus';
 import { TUTOR_LIMITS } from './quota';
 import { eligiblePassages, parseExplicitFilters, type PassageFilters } from './retrieval';
 import { MAX_HISTORY_ANSWER_CHARS, parseTutorHistory, type TutorHistoryTurn } from './history';
@@ -122,7 +122,17 @@ function conversationalFilters(question: string, lessonId: string, history: read
   let context: PassageFilters = { lessonId };
   for (const turn of history) {
     const previous = parseExplicitFilters(turn.question, lessonId);
-    if (!boundaryFor(previous)) context = mergeContext(previous, context, turn.question);
+    if (boundaryFor(previous)) continue;
+    const candidate = mergeContext(previous, context, turn.question);
+    const possible = eligiblePassages(TUTOR_CORPUS, { ...candidate, revision: TUTOR_CORPUS_REVISION });
+    if (hasRequestedCoverage(possible, candidate)) {
+      context = candidate;
+    } else {
+      // An earlier clarification must not trap later questions in an absent
+      // period. Keep the requested issuer; let the next turn choose its period.
+      const { year: _year, years: _years, ...issuerContext } = candidate;
+      context = issuerContext;
+    }
   }
   return mergeContext(explicit, context, question);
 }

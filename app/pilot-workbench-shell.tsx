@@ -269,6 +269,7 @@ export default function PilotWorkbenchShell({
   heading,
   tutorAccess,
   tutorReading,
+  tutorConversation,
   assessment,
   storageStatus,
   widgetAriaLabel,
@@ -279,6 +280,7 @@ export default function PilotWorkbenchShell({
   heading: ReactNode;
   tutorAccess?: ReactNode;
   tutorReading: ReactNode;
+  tutorConversation?: ReactNode;
   assessment: ReactNode;
   storageStatus: PilotStorageStatus;
   widgetAriaLabel: string;
@@ -418,6 +420,7 @@ export default function PilotWorkbenchShell({
               <p className={styles.metaLine} role={storageStatus === "memory-only" ? "status" : undefined}>
                 {storageMessage[storageStatus]}
               </p>
+              {tutorConversation}
             </div>
           </div>
 

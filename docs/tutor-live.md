@@ -83,10 +83,15 @@ unauthenticated Tutor POST returning 401 with `Cache-Control: no-store`.
 With only the Tutor API intercepted by synthetic replies, the same browser
 verified that a follow-up includes prior confirmed context; a 502 keeps the
 pending question; retry submits the identical JSON body despite subsequent
-Widget changes; a newer draft, edited live Widget, pinned view and started
-assessment remain intact. Reload clears the conversation and retains the
-assessment. This checks browser integration and failure semantics, **not**
-signed-in retrieval, provider completion or independent learning quality.
+Widget changes; a newer draft, edited live Widget and pinned view remain
+intact. The browser earned one Final assessment outcome through the public
+controls with zero Checkpoints, retained that credit through retry and
+reload, and started a fresh conversation after reload. Desktop transcript
+and Lesson reading share the Tutor body scroller, with the composer anchored;
+the stacked layout uses document scrolling. A delayed reply did not move
+focus or scroll away from earlier reading. This checks browser integration
+and failure semantics, **not** signed-in retrieval, provider completion or
+independent learning quality.
 
 ### Local retrieval check (issue #22)
 

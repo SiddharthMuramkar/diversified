@@ -8,19 +8,14 @@ import {
   type TutorHistoryTurn,
 } from './history';
 import type { StatementWidgetInputs } from '../pilot/statement-widget';
+import type { ResolvedCitation } from './citations';
 
 export type ConfirmedTurn = TutorHistoryTurn & {
-  readonly citations: readonly {
-    passageId: string;
-    filingUrl: string;
-    label: string;
-    period?: string;
-    scope?: string;
-    units?: string;
-  }[];
+  readonly citations: readonly Pick<ResolvedCitation, 'passageId' | 'filingUrl' | 'label' | 'period' | 'scope' | 'units'>[];
 };
 
-export type TutorRequestContext = {
+export type TutorRequest = {
+  readonly question: string;
   readonly history: readonly TutorHistoryTurn[];
   readonly widgetInputs?: Readonly<StatementWidgetInputs>;
 };
@@ -40,30 +35,28 @@ export function boundedHistory(confirmed: readonly ConfirmedTurn[]): readonly Tu
 
 export type TutorClientState = {
   readonly confirmed: readonly ConfirmedTurn[];
-  readonly pendingQuestion: string | null;
-  readonly pendingContext: TutorRequestContext | null;
+  readonly pending: TutorRequest | null;
   readonly sending: boolean;
   readonly notice: string | null;
 };
 
 export function initialTutorState(): TutorClientState {
-  return { confirmed: [], pendingQuestion: null, pendingContext: null, sending: false, notice: null };
+  return { confirmed: [], pending: null, sending: false, notice: null };
 }
 
 export function submitQuestion(
   state: TutorClientState,
   question: string,
   widgetInputs?: StatementWidgetInputs,
-): { state: TutorClientState; questionToSend: string; contextToSend: TutorRequestContext } {
-  const trimmed = question.trim();
-  const context: TutorRequestContext = {
+): { state: TutorClientState; requestToSend: TutorRequest } {
+  const request: TutorRequest = {
+    question: question.trim(),
     history: boundedHistory(state.confirmed),
     widgetInputs: widgetInputs && { ...widgetInputs },
   };
   return {
-    state: { ...state, pendingQuestion: trimmed, pendingContext: context, sending: true, notice: null },
-    questionToSend: trimmed,
-    contextToSend: context,
+    state: { ...state, pending: request, sending: true, notice: null },
+    requestToSend: request,
   };
 }
 
@@ -73,18 +66,15 @@ export function turnFailed(state: TutorClientState, notice: string): TutorClient
 }
 
 export function turnSucceeded(state: TutorClientState, turn: ConfirmedTurn): TutorClientState {
-  return { confirmed: [...state.confirmed, turn], pendingQuestion: null, pendingContext: null, sending: false, notice: null };
+  return { confirmed: [...state.confirmed, turn], pending: null, sending: false, notice: null };
 }
 
-export function retryPending(state: TutorClientState):
-  | { state: TutorClientState; questionToSend: string; contextToSend: TutorRequestContext }
-  | { state: TutorClientState; questionToSend: null; contextToSend: null } {
-  if (!state.pendingQuestion || !state.pendingContext || state.sending) {
-    return { state, questionToSend: null, contextToSend: null };
+export function retryPending(state: TutorClientState): { state: TutorClientState; requestToSend: TutorRequest | null } {
+  if (!state.pending || state.sending) {
+    return { state, requestToSend: null };
   }
   return {
     state: { ...state, sending: true, notice: null },
-    questionToSend: state.pendingQuestion,
-    contextToSend: state.pendingContext,
+    requestToSend: state.pending,
   };
 }

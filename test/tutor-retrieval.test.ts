@@ -85,6 +85,11 @@ test('fiscal-year ranges name their ending year and explicit comparisons keep bo
   assert.deepEqual(parseExplicitFilters('Compare Avenue Supermarts and Trent for FY 2024-25 and FY 2025-2026', 'company-accounts'), {
     lessonId: 'company-accounts', companies: ['DMart', 'Trent'], years: ['2025', '2026'],
   });
+  assert.deepEqual(parseExplicitFilters('Compare Trent inventory for 2025–2026', 'company-accounts'), {
+    lessonId: 'company-accounts', company: 'Trent', years: ['2025', '2026'],
+  });
+  assert.equal(parseExplicitFilters('Show Trent parent-only inventory for FY 2025–2026', 'company-accounts').scope, 'standalone');
+  assert.equal(parseExplicitFilters('Show the Trent group accounts in FY 2025–26', 'company-accounts').scope, 'consolidated');
   const filters = parseExplicitFilters('Show Trent 2019 inventory', 'company-accounts');
   assert.deepEqual(eligiblePassages(TUTOR_CORPUS, { ...filters, revision: TUTOR_CORPUS_REVISION }), []);
 });
@@ -122,5 +127,51 @@ test('hypothetical detours are permitted, while explicit alternate filing period
     'What is the profit for Acme in 2026?',
   ]) {
     assert.equal(eligiblePassages(TUTOR_CORPUS, { ...parseExplicitFilters(question, 'company-accounts'), revision: TUTOR_CORPUS_REVISION }).length, 0, question);
+  }
+});
+
+test('title-case accounting concepts are not treated as unsupported company names', () => {
+  for (const question of [
+    'What does Operating Cash Flow mean?',
+    'What does Profit mean?',
+    'What does Net Income mean?',
+    'How does Gross Profit differ from Cash Flow?',
+    'What does Stock Versus Flow mean?',
+    'What is the difference between Assets and Liabilities?',
+    'What does Profit And Loss mean?',
+    'What does Cash Flow Statement show?',
+    'What does Balance Sheet show?',
+    'What does Income Statement show?',
+  ]) {
+    const filters = parseExplicitFilters(question, 'company-accounts');
+    assert.ok(eligiblePassages(TUTOR_CORPUS, { ...filters, revision: TUTOR_CORPUS_REVISION }).length, question);
+  }
+  assert.equal(
+    parseExplicitFilters('What is Operating Cash Flow for Acme?', 'company-accounts').unsupportedCompany,
+    true,
+  );
+});
+
+test('questions about a non-closing date get no annual filing passage, but month words alone do not block teaching', () => {
+  for (const question of [
+    'How much inventory did Trent have on 15 March 2026?',
+    'What was Trent inventory on March 15, 2026?',
+    'What was Trent inventory as at 30 Mar?',
+    'Show Trent inventory at 2026-03-15',
+    'Show Trent inventory at 15/03/2026',
+    'Show Trent stock in May 2026',
+  ]) {
+    const filters = parseExplicitFilters(question, 'company-accounts');
+    assert.equal(eligiblePassages(TUTOR_CORPUS, { ...filters, revision: TUTOR_CORPUS_REVISION }).length, 0, question);
+  }
+  for (const question of [
+    'What did Trent have on 31 Mar 2026?',
+    'What did Trent have on March 31, 2026?',
+    'Show Trent stock at 2026-03-31',
+    'Why may Profit differ from Operating Cash Flow?',
+    'Imagine the shop opens on March 15 and closes on March 31. How does that affect cash?',
+  ]) {
+    const filters = parseExplicitFilters(question, 'company-accounts');
+    assert.ok(eligiblePassages(TUTOR_CORPUS, { ...filters, revision: TUTOR_CORPUS_REVISION }).length, question);
   }
 });

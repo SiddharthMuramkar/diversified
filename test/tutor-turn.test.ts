@@ -356,3 +356,16 @@ test('a supported incorrect premise receives a correction using the requested pe
     assert.deepEqual(result.evidence.passageIdsSent, [old.id]);
   }
 });
+
+test('an earlier unavailable reporting year does not trap a new follow-up in missing evidence', async () => {
+  const history = [
+    { question: 'What was Trent inventory in 2022?', answer: 'I could not find reviewed filing evidence for that year.' },
+  ];
+  let seen: unknown;
+  const { deps } = fakeDeps({
+    retrieve: async (input) => { seen = input.filters; return [INVENTORY_2026]; },
+  });
+  const result = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'Why is inventory on one date?', history });
+  assert.equal(result.status, 'completed');
+  assert.deepEqual(seen, { lessonId: 'company-accounts', company: 'Trent' });
+});

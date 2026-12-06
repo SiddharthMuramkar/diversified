@@ -41,8 +41,10 @@ test('isolated Postgres seed, eligibility and held-out rank comparison with fixt
     const report = await evaluateLesson1Retrieval(retrieve);
     assert.equal(report.keyword.correctAbstentions, report.unsupportedCaseCount);
     assert.equal(report.hybrid.correctAbstentions, report.unsupportedCaseCount);
-    assert.ok(report.hybrid.coveredPassages > 0);
-    assert.ok(report.keyword.coveredPassages > 0);
+    assert.equal(report.hybrid.coveredPassages, report.requiredPassageCount);
+    assert.equal(report.keyword.coveredPassages, report.requiredPassageCount);
+    assert.equal(report.hybrid.fullySupportedCases, report.supportedCaseCount);
+    assert.equal(report.keyword.fullySupportedCases, report.supportedCaseCount);
     const compare = exploratory.cases.find(({ id }) => id === 'two-year-comparison')!;
     assert.ok(compare.expectedPassageIds.every((id) => compare.hybridPassageIds.includes(id)), 'comparison retrieves both reviewed years');
     const walkthrough = [];

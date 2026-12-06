@@ -31,10 +31,22 @@ const COMPANY_PATTERN = /\btrent(?:\s+limited|\s+ltd\.?)?\b|\bd[ -]?mart\b|\bave
 const OUTSIDE_COMPANIES = /\b(?:hdfc(?: bank)?|tata steel|swiggy|ongc|sun pharma(?:ceutical)?|hindustan unilever|hul|reliance(?: industries)?|infosys|wipro|tcs|tata motors|apple|tesla|amazon|walmart|zomato|adani|icici|nestl[eé]|nvidia|microsoft)\b/i;
 const OTHER_ISSUER_SUFFIX = /\b[A-Z][A-Za-z0-9&.-]*(?: [A-Z][A-Za-z0-9&.-]*)* (?:Limited|Ltd|Inc|Corporation|Corp|PLC)\b/;
 const GENERIC_COMPANY = /\b(?:for|of|at|from|did|does|has)\s+([A-Z][a-z]+(?: [A-Z][a-z]+)*)\b/g;
-const NOT_AN_ISSUER = /^(?:March|April|May|June|July|August|September|October|November|December|January|February|Company|Group|Business|Year|Customer|Shareholder|Owner|Balance Sheet|Income Statement|Cash Flow|Kiran Bakes)$/i;
+// A title-cased accounting term following a verb ('What does Profit mean?')
+// is not a new issuer. Explicit issuer names and company suffixes still take
+// precedence over these normal Lesson concepts.
+const MONTH_NAME = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const MONTH_ONLY = new RegExp(`^${MONTH_NAME}$`, 'i');
+const GENERIC_ENTITY = /^(?:Company|Group|Business|Year|Customer|Shareholder|Owner|Kiran Bakes)$/i;
+const LESSON_CONCEPT = /^(?:Balance Sheet|Income Statement|Financial Position|Stock (?:Versus|Vs) Flow|Profit And Loss(?: Statement)?|Statement Of (?:Cash Flows?|Profit And Loss|Financial Position)|Net Change In Cash|Cash And Cash Equivalents|Accounting Equation|Working Capital)$/i;
+const ACCOUNTING_METRIC = /^(?:Net |Gross |Total |Operating |Investing |Financing |Free |Current |Noncurrent |Closing |Opening |Retained )*(?:Profits?|Loss(?:es)?|Income|Revenue|Sales|Cash(?: Flows?)?|Assets?|Liabilities|Inventory|Inventories|Stock|Flows?|Equity|Earnings|Expenses?|Costs?|Receivables?|Payables?|Activities)(?: Statement| From Operating Activities| From Investing Activities| From Financing Activities)?$/i;
+
+function isNonIssuerName(name: string): boolean {
+  return MONTH_ONLY.test(name) || GENERIC_ENTITY.test(name) || LESSON_CONCEPT.test(name) || ACCOUNTING_METRIC.test(name);
+}
+
 const GENERIC_POSSESSIVES = /\b([A-Z][a-z]+(?: [A-Z][a-z]+)*)[’']s\s+(?:accounts?|inventory|inventories|(?:consolidated |standalone )?(?:cash|profit|revenue|sales|balance sheet|assets|liabilities))/g;
 
-function reportingYears(question: string): string[] {
+export function reportingYears(question: string): string[] {
   const years = new Set<string>();
   // A fiscal year is named for its end, not its beginning. Remove ranges
   // first so the starting year does not leak into a comparative filter.
@@ -48,6 +60,35 @@ function reportingYears(question: string): string[] {
   });
   for (const match of rest.matchAll(/\b(?:19|20)\d{2}\b/g)) years.add(match[0]);
   return [...years].sort();
+}
+
+export function reportingScopes(question: string): ('standalone' | 'consolidated')[] {
+  return (['standalone', 'consolidated'] as const).filter((scope) =>
+    scope === 'standalone'
+      ? /\b(?:standalone|stand-alone|parent-only|separate accounts?)\b/i.test(question)
+      : /\b(?:consolidated|group accounts?)\b/i.test(question),
+  );
+}
+
+/** The reviewed annual statements close on 31 March, not an arbitrary date. */
+function hasNonClosingDate(question: string): boolean {
+  const isMarch = (month: string) => /^mar(?:ch)?$/i.test(month);
+  const dayFirst = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_NAME})\\b`, 'gi');
+  const monthFirst = new RegExp(`\\b(${MONTH_NAME})\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'gi');
+  if ([...question.matchAll(dayFirst)].some(([, day, month]) => Number(day) !== 31 || !isMarch(month)) ||
+      [...question.matchAll(monthFirst)].some(([, month, day]) => Number(day) !== 31 || !isMarch(month))) return true;
+
+  // Only recognize a month by itself in a date context (the modal "may"
+  // is ordinary teaching language, not an unsupported reporting period).
+  const monthWithPrefix = new RegExp(`\\b(?:as (?:at|of)|at|on|ended|ending|in)\\s+(${MONTH_NAME})\\b`, 'gi');
+  const monthWithYear = new RegExp(`\\b(${MONTH_NAME})\\s+(?:19|20)\\d{2}\\b`, 'gi');
+  if ([...question.matchAll(monthWithPrefix), ...question.matchAll(monthWithYear)].some(([, month]) => !isMarch(month))) return true;
+
+  // ISO and day-first (Indian filing convention) numeric dates.
+  const iso = /\b(?:19|20)\d{2}-(\d{1,2})-(\d{1,2})\b/g;
+  const dayMonthYear = /\b(\d{1,2})\/(\d{1,2})\/(?:19|20)\d{2}\b/g;
+  return [...question.matchAll(iso)].some(([, month, day]) => Number(month) !== 3 || Number(day) !== 31) ||
+    [...question.matchAll(dayMonthYear)].some(([, day, month]) => Number(day) !== 31 || Number(month) !== 3);
 }
 
 function isHypothetical(question: string): boolean {
@@ -73,20 +114,17 @@ export function parseExplicitFilters(question: string, lessonId: string): Passag
   else if (companies.length > 1) filters.companies = companies;
   const remainingNames = [...rest.matchAll(GENERIC_POSSESSIVES), ...rest.matchAll(GENERIC_COMPANY)].map(([, name]) => name);
   if (OUTSIDE_COMPANIES.test(rest) || OTHER_ISSUER_SUFFIX.test(rest) ||
-      remainingNames.some((name) => !NOT_AN_ISSUER.test(name)) ||
+      remainingNames.some((name) => !isNonIssuerName(name)) ||
       /\bkiran bakes\b/i.test(rest) && /\b(?:audited|filing|annual report)\b/i.test(rest)) {
     filters.unsupportedCompany = true;
   }
   const years = reportingYears(question);
   if (years.length === 1) filters.year = years[0];
   else if (years.length > 1) filters.years = years;
-  const standalone = /\b(?:standalone|stand-alone|parent-only|separate accounts?)\b/i.test(question);
-  const consolidated = /\b(?:consolidated|group accounts?)\b/i.test(question);
-  if (standalone && consolidated) filters.unsupportedScope = true;
-  else if (standalone) filters.scope = 'standalone';
-  else if (consolidated) filters.scope = 'consolidated';
-  const dateOutsideYearEnd = /\b(?:as (?:at|of)|at|on|ended|ending)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan(?:uary)?|feb(?:ruary)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i.test(question);
-  if (!isHypothetical(question) && (/\b(?:q[1-4]|quarterly|quarter end(?:ed|ing)?|(?:first|second|third|fourth) quarter|half.year|monthly)\b/i.test(question) || dateOutsideYearEnd)) filters.unsupportedScope = true;
+  const scopes = reportingScopes(question);
+  if (scopes.length > 1) filters.unsupportedScope = true;
+  else if (scopes.length === 1) filters.scope = scopes[0];
+  if (!isHypothetical(question) && (/\b(?:q[1-4]|quarterly|quarter end(?:ed|ing)?|(?:first|second|third|fourth) quarter|half.year|monthly)\b/i.test(question) || hasNonClosingDate(question))) filters.unsupportedScope = true;
   const unitOutsideCrore = /\b(?:usd|dollars?|eur|euros?|gbp|pounds sterling|(?:million|billion|lakh|lac|thousand)s?)\b|[$€£]/i.test(question) ||
     /\bin (?:indian )?(?:rupees?|inr)\b/i.test(question) && !/\bcrores?\b/i.test(question);
   if (!isHypothetical(question) && unitOutsideCrore) filters.unsupportedUnits = true;
