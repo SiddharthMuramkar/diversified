@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import type { StatementWidgetInputs } from "@/lib/pilot/statement-widget";
 import { TUTOR_LESSON_ID } from "@/lib/tutor/corpus";
+import { MAX_HISTORY_QUESTION_CHARS } from "@/lib/tutor/history";
 import {
   initialTutorState,
   retryPending,
@@ -9,49 +11,40 @@ import {
   turnFailed,
   turnSucceeded,
   type TutorClientState,
+  type TutorRequest,
 } from "@/lib/tutor/client-state";
+import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import workbench from "./pilot-workbench.module.css";
 import styles from "./pilot-tutor.module.css";
 
-type TutorResponse =
-  | { status: "completed"; answer: string; citations: { passageId: string; filingUrl: string; label: string }[] }
-  | { status: "no_evidence"; message: string }
-  | { status: string; message?: string; reason?: string };
-
 const FAILURE_NOTICE: Record<string, string> = {
-  sign_in_required: "Sign in to ask the live Tutor. Your message is kept here — retry after signing in.",
+  sign_in_required: "Sign in to ask the live Tutor. Your message is kept while this Lesson stays open; signing in or reloading starts a fresh conversation.",
   quota_exhausted: "The live Tutor is paused: the question budget is used up. Your message is kept — retry later. Reading, Widgets and the assessment still work.",
   retrieval_unavailable: "The Tutor could not search the filing notes. Your message is kept — please retry.",
   incomplete_response: "The Tutor reply did not complete. Your message is kept — please retry.",
   citation_invalid: "The Tutor reply could not be tied to the filing. Your message is kept — please retry.",
   tutor_unavailable: "The live Tutor is unavailable. Your message is kept — please retry.",
+  invalid_request: "The Tutor could not accept this question. Retry it or ask a shorter question.",
 };
 
-/** Live Tutor composer for Lesson 1. Confirmed turns live in memory only. */
-export default function PilotTutorComposer({
-  widgetInputs,
-}: {
-  widgetInputs?: { statement: string; compareYears: boolean };
-}) {
+/** Lesson-owned conversation state is shared by the transcript and anchored composer. */
+export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
-  const [draft, setDraft] = useState("");
 
-  async function send(question: string) {
+  async function send(request: TutorRequest) {
     try {
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonId: TUTOR_LESSON_ID, question, widgetInputs }),
+        body: JSON.stringify({ lessonId: TUTOR_LESSON_ID, ...request }),
       });
-      const payload = (await response.json()) as TutorResponse;
-      if (payload.status === "completed" && "answer" in payload) {
+      const payload = (await response.json()) as TutorTurnResult;
+      if (response.ok && payload.status === "completed" && payload.answer && Array.isArray(payload.citations)) {
         setState((prev) =>
-          turnSucceeded(prev, { question, answer: payload.answer, citations: payload.citations }),
+          turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations }),
         );
-        setDraft("");
-      } else if (payload.status === "no_evidence" && "message" in payload && payload.message) {
-        setState((prev) => turnSucceeded(prev, { question, answer: payload.message as string, citations: [] }));
-        setDraft("");
+      } else if (response.ok && payload.status === "no_evidence" && payload.message) {
+        setState((prev) => turnSucceeded(prev, { question: request.question, answer: payload.message, citations: [] }));
       } else {
         setState((prev) => turnFailed(prev, FAILURE_NOTICE[payload.status] ?? FAILURE_NOTICE.tutor_unavailable));
       }
@@ -60,72 +53,110 @@ export default function PilotTutorComposer({
     }
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (state.sending || !draft.trim()) return;
-    const { state: next, questionToSend } = submitQuestion(state, draft);
+  function submit(question: string): boolean {
+    if (state.sending || !question.trim()) return false;
+    const { state: next, requestToSend } = submitQuestion(state, question, widgetInputs);
     setState(next);
-    void send(questionToSend);
+    void send(requestToSend);
+    return true;
   }
 
-  function handleRetry() {
-    const { state: next, questionToSend } = retryPending(state);
-    if (!questionToSend) return;
+  function retry() {
+    const { state: next, requestToSend } = retryPending(state);
+    if (!requestToSend) return;
     setState(next);
-    void send(questionToSend);
+    void send(requestToSend);
+  }
+
+  return { state, submit, retry };
+}
+
+type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
+
+/** Transcript is part of the existing Tutor body; no extra scroll area or focus stop. */
+export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
+  const pendingRef = useRef<HTMLElement>(null);
+
+  // Reveal only an explicit send or retry, without moving focus. A later reply
+  // replaces the pending turn in place and never scrolls on completion.
+  useEffect(() => {
+    if (state.sending) pendingRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [state.sending]);
+
+  return (
+    <div className={styles.turns} role="log" aria-label="Tutor conversation">
+      {state.confirmed.map((turn, index) => (
+        <article key={index} className={workbench.tutorTurn}>
+          <p className={styles.question}>You · {turn.question}</p>
+          <p className={workbench.speaker}>Tutor</p>
+          <p className={styles.answer}>{turn.answer}</p>
+          {turn.citations.map((citation) => (
+            <p key={citation.passageId} className={styles.citation}>
+              Source:{" "}
+              <a href={citation.filingUrl} target="_blank" rel="noreferrer">
+                {citation.label}
+              </a>
+              <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
+            </p>
+          ))}
+        </article>
+      ))}
+      {state.pending && (
+        <article key={state.confirmed.length} ref={pendingRef} className={workbench.tutorTurn}>
+          <p className={styles.question}>You · {state.pending.question}</p>
+          <p className={workbench.metaLine}>
+            {state.sending ? "Asking the Tutor…" : "Not answered yet — your question is kept for retry."}
+          </p>
+        </article>
+      )}
+    </div>
+  );
+}
+
+/** Only the input, draft and retry controls live in the anchored composer rail. */
+export default function PilotTutorComposer({ state, submit, retry }: TutorConversation) {
+  const [draft, setDraft] = useState("");
+  const questionId = useId();
+  const hintId = `${questionId}-hint`;
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    // The sent text is visible in the pending turn. A newer draft is never
+    // changed by a late response, and retry uses the captured request.
+    if (submit(draft)) setDraft("");
   }
 
   return (
     <div className={styles.composer}>
-      {state.confirmed.length > 0 && (
-        <div className={styles.turns}>
-          {state.confirmed.map((turn, index) => (
-            <article key={index} className={workbench.tutorTurn}>
-              <p className={styles.question}>You · {turn.question}</p>
-              <p className={workbench.speaker}>Tutor</p>
-              <p>{turn.answer}</p>
-              {turn.citations.map((citation) => (
-                <p key={citation.passageId} className={styles.citation}>
-                  Source:{" "}
-                  <a href={citation.filingUrl} target="_blank" rel="noreferrer">
-                    {citation.label}
-                  </a>
-                </p>
-              ))}
-            </article>
-          ))}
-        </div>
-      )}
-      {state.pendingQuestion && state.sending && (
-        <p className={workbench.metaLine} role="status">
-          Asking the Tutor…
-        </p>
-      )}
+      <p id={hintId} className={styles.hint}>Ask follow-ups in your own words. Optional Checkpoints do not count toward completion.</p>
       {state.notice && (
         <div className={styles.notice} role="alert">
           <span>{state.notice}</span>
-          {state.pendingQuestion && (
-            <button type="button" className={styles.ask} onClick={handleRetry}>
+          {state.pending && (
+            <button type="button" className={styles.ask} onClick={retry}>
               Retry same question
             </button>
           )}
         </div>
       )}
-      <form className={styles.row} onSubmit={handleSubmit}>
-        <label className={workbench.visuallyHidden} htmlFor="tutor-question">
+      <form className={styles.row} method="post" action="/api/tutor" onSubmit={handleSubmit}>
+        <label className={workbench.visuallyHidden} htmlFor={questionId}>
           Ask the Tutor about this Lesson
         </label>
         <textarea
-          id="tutor-question"
+          id={questionId}
+          name="question"
+          aria-describedby={hintId}
           className={styles.input}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Ask about Trent’s accounts — e.g. What stock did Trent hold on 31 March?"
-          maxLength={1000}
+          placeholder={state.pending ? "Draft your next question…" : "Ask about Trent’s accounts — e.g. What stock did Trent hold on 31 March?"}
+          maxLength={MAX_HISTORY_QUESTION_CHARS}
+          required
           rows={2}
         />
         <button type="submit" className={styles.ask} disabled={state.sending || !draft.trim()}>
-          Ask Tutor
+          {state.notice && state.pending ? "Ask new question" : "Ask Tutor"}
         </button>
       </form>
     </div>

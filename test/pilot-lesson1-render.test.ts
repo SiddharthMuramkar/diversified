@@ -142,3 +142,20 @@ test('PilotLesson1Assessment renders DMart filing link and both outcomes without
   assert.match(html, /Outcome 1: Select and read a statement/);
   assert.match(html, /Outcome 2: Interpret the measures and their limits/);
 });
+
+test('the live Tutor invites adaptive follow-ups and marks the conversation as a live log', async () => {
+  const { default: PilotLesson1Workspace } = await import('../app/pilot-lesson1-workspace');
+  const html = renderToStaticMarkup(createElement(PilotLesson1Workspace, {
+    heading: createElement('h1', null, 'Company accounts'),
+    topicLink: { number: 1, title: 'Numbers and stats', href: '/topics/numbers-and-stats' },
+  }));
+  assert.match(html, /role="log"[^>]*aria-label="Tutor conversation"/);
+  const body = html.indexOf('aria-label="Lesson reading and Final assessment"');
+  const transcript = html.indexOf('aria-label="Tutor conversation"');
+  const rail = html.indexOf('class="composerRail"');
+  const form = html.indexOf('action="/api/tutor"');
+  assert.ok(body < transcript && transcript < rail && rail < form,
+    'Transcript belongs to the Tutor scroll body and the composer stays anchored beyond it');
+  assert.match(html, /Optional Checkpoints do not count toward completion/);
+  assert.match(html, /Ask Tutor/);
+});

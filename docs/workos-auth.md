@@ -1,11 +1,12 @@
 # Tutor sign-in with WorkOS AuthKit
 
 The first two Numbers and stats Lessons stay public. Signing in is only for the
-live Tutor, which does not answer questions yet. Sign-in and sign-out return
-to the same Lesson on the same origin, so progress saved in browser storage
-stays available. When storage is blocked, progress only lasts until you leave
-the page. An account does not store or sync that progress. The versioned pilot
-Final assessment comes in a later slice and will use this same return path.
+live Tutor, which is available in Lesson 1 when the
+[database and provider are configured](tutor-live.md). Sign-in and sign-out
+return to the same Lesson on the same origin, so the versioned Final assessment
+progress saved in browser storage stays available. When storage is blocked,
+progress only lasts until you leave the page. An account does not store or sync
+that progress; the live Tutor conversation starts fresh when the Lesson reloads.
 
 ## Configuration
 
