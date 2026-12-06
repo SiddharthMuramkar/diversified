@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TUTOR_CORPUS } from '../lib/tutor/corpus';
-import { checkClaimSupport, resolveCitations } from '../lib/tutor/citations';
+import { checkClaimSupport, publicCitations, resolveCitations } from '../lib/tutor/citations';
 
 const sent = TUTOR_CORPUS.filter((p) => ['trent-inventories-2026', 'trent-cash-2026'].includes(p.id));
 
@@ -48,4 +48,126 @@ test('an unrelated citation cannot support the inventory claim', () => {
     checkClaimSupport('Trent held ₹2,289.01 crore of inventories on 31 March 2026.', cited.citations).ok,
     false,
   );
+});
+
+test('a cash bridge citation supports each signed amount, but not an inverted sign', () => {
+  const [inventory] = sent;
+  const bridge = {
+    ...inventory,
+    id: 'cash-bridge-fixture',
+    period: 'Year ended 31 March 2026',
+    status: 'derived' as const,
+    figureCentiCrore: undefined,
+    filingLocator: 'Cash flow · PDF p. 215',
+    text: 'For the year ended 31 March 2026, Trent reported operating cash flow of +₹2,667.62 crore, investing cash flow of −₹1,578.36 crore, financing cash flow of −₹1,147.61 crore and exchange effect of +₹1.24 crore. Net change in cash was −₹57.11 crore.',
+  };
+  const resolved = resolveCitations([bridge.id], [bridge]);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport(
+    'For 2026, operating cash flow was +₹2,667.62 crore, investing cash flow −₹1,578.36 crore, financing cash flow −₹1,147.61 crore and exchange effect +₹1.24 crore. Net change in cash was −₹57.11 crore.',
+    resolved.citations,
+  ).ok, true);
+  assert.equal(checkClaimSupport('The net cash change was +₹57.11 crore in 2026.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Cash fell by ₹57.11 crore in 2026.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Financing cash flow was −₹1,578.36 crore in 2026.', resolved.citations).ok, false);
+});
+
+test('year and company must belong to the same evidence as the claimed amount', () => {
+  const inventory2025 = TUTOR_CORPUS.find((p) => p.id === 'trent-inventories-2025')!;
+  const inventory2026 = sent[0];
+  const dmart = { ...inventory2026, id: 'dmart-fixture', company: 'DMart', issuer: 'Avenue Supermarts Limited',
+    text: 'Inventories at 31 March 2026 for DMart were ₹5,900.64 crore.', figureCentiCrore: 590064 };
+  const resolved = resolveCitations([inventory2025.id, inventory2026.id, dmart.id], [inventory2025, inventory2026, dmart]);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Trent inventory in FY 2024–25 was ₹2,045.05 crore.', resolved.citations.filter((citation) => citation.passageId === inventory2025.id)).ok, true);
+  assert.equal(checkClaimSupport('Trent inventory in FY 2024–25 was ₹2,289.01 crore.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('DMart held ₹2,289.01 crore of inventory in 2026.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent held ₹2,045.05 crore of inventory in 2025 and ₹2,289.01 crore in 2026.', resolved.citations.filter((citation) => citation.company === 'Trent')).ok, true);
+  assert.equal(checkClaimSupport('Trent inventory in FY 2022–23 was ₹2,289.01 crore.', resolved.citations).ok, false);
+});
+
+test('unsupported unit, imprecise number or day of reporting cannot borrow a known figure', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  for (const answer of [
+    'Trent held ₹2,289.01 lakh of inventory in 2026.',
+    'Trent held ₹2,289.011 crore of inventory in 2026.',
+    'Trent held $2,289.01 crore of inventory in 2026.',
+    'Trent held USD 2,289.01 crore of inventory in 2026.',
+    'Trent held ₹2,289.01 crore of inventory on 31 December 2026.',
+    'Trent held ₹2,289.01 crore of inventory on March 30, 2026.',
+    'Trent held ₹2,289.01 crore of inventory on 30 March 2026.',
+  ]) {
+    assert.equal(checkClaimSupport(answer, resolved.citations).ok, false, answer);
+  }
+});
+
+test('only a claim-free boundary reply may omit filing citations', () => {
+  const options = { allowUncitedBoundary: true };
+  assert.equal(checkClaimSupport('I do not have reviewed standalone figures. Try the consolidated balance sheet instead.', [], options).ok, true);
+  assert.equal(checkClaimSupport('I cannot recommend a stock. Would you like to explore the cash flow statement?', [], options).ok, true);
+  assert.equal(checkClaimSupport('I do not have reviewed standalone figures.', []).ok, false);
+  assert.equal(checkClaimSupport('I cannot recommend a stock. Trent earned ₹1,721.33 crore.', [], options).ok, false);
+  assert.equal(checkClaimSupport('I cannot recommend a stock. Trent is profitable.', [], options).ok, false);
+  assert.equal(checkClaimSupport('Trent earned a profit.', [], options).ok, false);
+});
+
+test('the actual reviewed passages support a beginner explanation of the 2026 bridge and the prior close', () => {
+  const ids = ['trent-profit-2026', 'trent-cash-bridge-2026'];
+  const resolved = resolveCitations(ids, TUTOR_CORPUS);
+  assert.ok('citations' in resolved);
+  const answer = 'In Trent’s consolidated year ended 31 March 2026, total profit was ₹1,721.33 crore. Profit tracks earnings, while cash flow tracks money moving. Closing cash at 31 March 2025 was ₹338.47 crore. Opening cash for 2026 was ₹338.47 crore. Operating cash flow was +₹2,667.62 crore; investing cash flow was −₹1,578.36 crore; financing cash flow was −₹1,147.61 crore; exchange effect was +₹1.24 crore. The four lines give a net change of −₹57.11 crore. Closing cash was ₹281.36 crore. Even though the business earned profit, its investing and financing outflows used cash.';
+  assert.deepEqual(checkClaimSupport(answer, resolved.citations), { ok: true });
+});
+
+test('a citation unrelated to the claim is rejected even alongside a correct one', () => {
+  const resolved = resolveCitations(['trent-inventories-2026', 'trent-cash-2026'], sent);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Trent held ₹2,289.01 crore of inventories at 31 March 2026.', resolved.citations).ok, false);
+});
+
+test('concept-only teaching needs relevant note support, not merely a company match', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Inventory is the unsold merchandise held on a particular date, not everything purchased during the year.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Trent paid out a dividend during the year.', resolved.citations).ok, false);
+});
+
+
+test('a clearly labelled hypothetical rupee example may accompany a supported explanation', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  assert.equal(checkClaimSupport('Inventory is the snapshot of merchandise left at closing time. In a hypothetical shop, imagine you hold goods worth ₹100.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Inventory measures goods held at closing time. Trent held goods worth ₹100.', resolved.citations).ok, false);
+});
+
+test('citations require display permission and only expose public filing metadata', () => {
+  const [inventory] = sent;
+  const denied = { ...inventory, permissions: { ...inventory.permissions, display: false } };
+  assert.ok('error' in resolveCitations([inventory.id], [denied]));
+  const resolved = resolveCitations([inventory.id], [inventory]);
+  assert.ok('citations' in resolved);
+  assert.ok(!JSON.stringify(publicCitations(resolved.citations)).includes(inventory.text));
+  assert.equal(publicCitations(resolved.citations)[0].filingUrl, inventory.filingUrl);
+});
+
+test('a figure cannot be relabelled as an unsupported issuer or another statement measure', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  for (const answer of [
+    'Reliance held ₹2,289.01 crore of inventory at 31 March 2026.',
+    'Trent held ₹2,289.01 crore of cash at 31 March 2026.',
+    'Trent held ₹2,289.01 crore of inventory in its stand-alone accounts.',
+  ]) assert.equal(checkClaimSupport(answer, resolved.citations).ok, false, answer);
+});
+
+test('unsupported integer and metadata-only filing claims do not bypass validation', () => {
+  const resolved = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in resolved);
+  for (const answer of [
+    'Trent inventories were 1000.',
+    'DMart held inventory at 31 March 2026.',
+    'Trent reported positive cash flow. DMart reported inventory.',
+    'Trent held inventory in 2023.',
+  ]) assert.equal(checkClaimSupport(answer, resolved.citations).ok, false, answer);
 });

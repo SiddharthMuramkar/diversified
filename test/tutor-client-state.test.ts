@@ -41,3 +41,40 @@ test('a fresh conversation starts empty: reload restores assessment, not chat', 
   assert.deepEqual(state.confirmed, []);
   assert.equal(state.pendingQuestion, null);
 });
+
+test('a follow-up includes only confirmed questions and answers as context', () => {
+  let state = submitQuestion(initialTutorState(), TURN.question).state;
+  state = turnSucceeded(state, TURN);
+
+  const submission = submitQuestion(state, 'Why is inventory on one date?');
+  assert.deepEqual(submission.contextToSend.history, [{ question: TURN.question, answer: TURN.answer }]);
+});
+
+test('history sends at most the four most recent confirmed turns with bounded text', () => {
+  let state = initialTutorState();
+  for (const question of ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth']) {
+    state = submitQuestion(state, question).state;
+    state = turnSucceeded(state, { question, answer: 'a'.repeat(5000), citations: [] });
+  }
+  const submission = submitQuestion(state, 'Follow-up');
+  assert.deepEqual(submission.contextToSend.history.map(({ question }) => question), ['Third', 'Fourth', 'Fifth', 'Sixth']);
+  assert.ok(submission.contextToSend.history.every(({ answer }) => answer.length <= 4000));
+  assert.equal(submission.state.confirmed.length, 6);
+});
+
+test('retry uses the exact context captured for the pending question despite Widget edits', () => {
+  let state = submitQuestion(initialTutorState(), TURN.question).state;
+  state = turnSucceeded(state, TURN);
+
+  const widgetInputs: { statement: 'balance' | 'cash'; compareYears: boolean } = { statement: 'balance', compareYears: false };
+  const submitted = submitQuestion(state, 'Why is this number on one date?', widgetInputs);
+  widgetInputs.statement = 'cash';
+  widgetInputs.compareYears = true;
+
+  const retry = retryPending(turnFailed(submitted.state, 'Provider failed.'));
+  assert.equal(retry.questionToSend, 'Why is this number on one date?');
+  assert.deepEqual(retry.contextToSend, {
+    history: [{ question: TURN.question, answer: TURN.answer }],
+    widgetInputs: { statement: 'balance', compareYears: false },
+  });
+});

@@ -142,3 +142,11 @@ test('PilotLesson1Assessment renders DMart filing link and both outcomes without
   assert.match(html, /Outcome 1: Select and read a statement/);
   assert.match(html, /Outcome 2: Interpret the measures and their limits/);
 });
+
+test('the live Tutor invites adaptive follow-ups and marks the conversation as a live log', async () => {
+  const { default: PilotTutorComposer } = await import('../app/pilot-tutor-composer');
+  const html = renderToStaticMarkup(createElement(PilotTutorComposer));
+  assert.match(html, /role="log"[^>]*aria-label="Tutor conversation"/);
+  assert.match(html, /Optional Checkpoints do not count toward completion/);
+  assert.match(html, /Ask Tutor/);
+});

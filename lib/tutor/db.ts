@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import type { CorpusPassage, PassagePermissions, SentPassage } from './corpus';
 import { checkQuota, hashUserId } from './quota';
-import { parseExplicitFilters } from './retrieval';
+import { hasUnsupportedFilter, parseExplicitFilters, type PassageFilters, type RetrievalMode } from './retrieval';
 
 /** Hosted Postgres + pgvector adapter. One pool for the app. */
 
@@ -15,6 +15,13 @@ function getPool(): Pool {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not configured.');
   pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
   return pool;
+}
+
+/** Release the CLI/test pool; the web application's pool lives for its process. */
+export async function closeTutorDatabase(): Promise<void> {
+  const current = pool;
+  pool = null;
+  await current?.end();
 }
 
 export async function getActiveRevision(): Promise<string | null> {
@@ -82,25 +89,58 @@ export async function retrievePassages(input: {
   revision: string;
   question: string;
   queryEmbedding: readonly number[];
+  filters?: PassageFilters;
+  mode?: RetrievalMode;
 }): Promise<SentPassage[]> {
-  const filters = parseExplicitFilters(input.question, input.lessonId);
-  const vector = `[${input.queryEmbedding.join(',')}]`;
-  const clauses = ['lesson_id = $1', 'revision = $2', 'can_index', 'can_send_to_provider'];
+  const filters = input.filters ?? parseExplicitFilters(input.question, input.lessonId);
+  if (hasUnsupportedFilter(filters) || filters.lessonId !== input.lessonId) return [];
+  const clauses = ['lesson_id = $1', 'revision = $2', 'can_link', 'can_index', 'can_send_to_provider', 'can_display'];
   const values: unknown[] = [input.lessonId, input.revision];
   if (filters.company) { values.push(filters.company); clauses.push(`company = $${values.length}`); }
+  if (filters.companies) { values.push(filters.companies); clauses.push(`company = ANY($${values.length}::text[])`); }
   if (filters.year) { values.push(filters.year); clauses.push(`year = $${values.length}`); }
+  if (filters.years) { values.push(filters.years); clauses.push(`year = ANY($${values.length}::text[])`); }
   if (filters.scope) { values.push(filters.scope); clauses.push(`scope = $${values.length}`); }
-  values.push(input.question, vector);
+
+  // A learner's full sentence is rarely an exact keyword conjunction.
+  // Native FTS ranks documents matching any of its stemmed terms; the same
+  // keyword score is used in both modes for a fair comparison.
+  values.push(input.question.trim().split(/\s+/).join(' OR '));
+  const keyword = `ts_rank(search_vector, websearch_to_tsquery('english', $${values.length}))`;
+  let vectorScore = '0::double precision';
+  if (input.mode !== 'keyword') {
+    values.push(`[${input.queryEmbedding.join(',')}]`);
+    vectorScore = `GREATEST(0, 1 - (embedding <=> $${values.length}::vector))`;
+  }
+
+  // Scale FTS's small raw ranks to the eligible pool's maximum (0–1),
+  // putting lexical and cosine scores on comparable ranges.
+  const partitions = [
+    ...(filters.companies?.length ? ['company'] : []),
+    ...(filters.years?.length ? ['year'] : []),
+  ];
+  // Both requested companies/years need evidence. Keep a bounded set while
+  // preventing a comparison from being crowded out by one requested group.
+  const partitionBy = partitions.length ? `PARTITION BY ${partitions.join(', ')} ` : '';
+  const limit = partitions.length ? 6 : 3;
   const { rows } = await getPool().query<PassageRow>(
-    `SELECT id, revision, lesson_id, company, issuer, filing_url, filing_locator, period, year,
+    `WITH eligible AS MATERIALIZED (
+       SELECT * FROM corpus_passages WHERE ${clauses.join(' AND ')}
+     ), scored AS (
+       SELECT *, ${keyword} AS keyword_score, ${vectorScore} AS vector_score FROM eligible
+     ), ranked AS (
+       SELECT *, COALESCE(keyword_score / NULLIF(max(keyword_score) OVER (), 0), 0) + vector_score AS score
+       FROM scored
+     ), covered AS (
+       SELECT *, row_number() OVER (${partitionBy}ORDER BY score DESC, year DESC, id ASC) AS group_rank
+       FROM ranked WHERE score > 0
+     )
+     SELECT id, revision, lesson_id, company, issuer, filing_url, filing_locator, period, year,
             scope, units, status, calculation_inputs, figure_centi_crore,
             can_link, can_index, can_send_to_provider, can_display, body
-       FROM corpus_passages
-      WHERE ${clauses.join(' AND ')}
-      ORDER BY (ts_rank(search_vector, plainto_tsquery('english', $${values.length - 1}))
-                + GREATEST(0, 1 - (embedding <=> $${values.length}::vector))) DESC,
-               year DESC, id ASC
-      LIMIT 3`,
+       FROM covered
+      ORDER BY group_rank ASC, score DESC, year DESC, id ASC
+      LIMIT ${limit}`,
     values,
   );
   return rows.map(toPassage);

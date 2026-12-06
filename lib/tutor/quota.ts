@@ -7,7 +7,7 @@ export const TUTOR_LIMITS = {
   perAccountConcurrent: 1,
   globalConcurrent: 4,
   maxQuestionChars: 1000,
-  maxOutputTokens: 1200,
+  maxOutputTokens: 4000,
 } as const;
 
 export type QuotaSnapshot = {

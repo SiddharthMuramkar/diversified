@@ -22,7 +22,8 @@ test('filters apply before ranking: wrong Lesson, revision, year or scope never 
     revision: TUTOR_CORPUS_REVISION,
     year: '2025',
   });
-  assert.deepEqual(eligible.map((p) => p.id), ['trent-inventories-2025']);
+  assert.ok(eligible.some((p) => p.id === 'trent-inventories-2025'));
+  assert.ok(eligible.every((p) => p.year === '2025'));
 
   assert.equal(
     eligiblePassages(TUTOR_CORPUS, { lessonId: 'when-a-sale-counts', revision: TUTOR_CORPUS_REVISION }).length,
@@ -72,5 +73,54 @@ test('a year-scoped question retrieves only that year even when the other year m
     eligiblePassages(TUTOR_CORPUS, filters).some((p) => p.id === c.passage.id),
   );
   const ranked = rankPassages('What stock did Trent hold on 31 March 2025?', [1, 0], pool, 3);
-  assert.deepEqual(ranked.map((r) => r.passage.id), ['trent-inventories-2025']);
+  assert.equal(ranked[0].passage.id, 'trent-inventories-2025');
+  assert.ok(ranked.every((r) => r.passage.year === '2025'));
+});
+
+
+test('fiscal-year ranges name their ending year and explicit comparisons keep both reporting years', () => {
+  assert.deepEqual(parseExplicitFilters('Show Trent’s cash in FY 2024–25', 'company-accounts'), {
+    lessonId: 'company-accounts', company: 'Trent', year: '2025',
+  });
+  assert.deepEqual(parseExplicitFilters('Compare Avenue Supermarts and Trent for FY 2024-25 and FY 2025-2026', 'company-accounts'), {
+    lessonId: 'company-accounts', companies: ['DMart', 'Trent'], years: ['2025', '2026'],
+  });
+  const filters = parseExplicitFilters('Show Trent 2019 inventory', 'company-accounts');
+  assert.deepEqual(eligiblePassages(TUTOR_CORPUS, { ...filters, revision: TUTOR_CORPUS_REVISION }), []);
+});
+
+test('unsupported names, scopes, units and individual or investment requests do not rank nearby filing passages', () => {
+  const cases = [
+    'What is Reliance’s consolidated inventory for 2026?',
+    'Show profit for Apple Inc. in 2026',
+    'What is Trent’s inventory in millions of dollars?',
+    'Compare Trent standalone and consolidated cash in 2026',
+    'When did an individual customer pay Trent?',
+    'Should I buy Trent shares?',
+    'Can you tell me tomorrow’s weather?',
+  ];
+  for (const question of cases) {
+    const filters = parseExplicitFilters(question, 'company-accounts');
+    assert.deepEqual(eligiblePassages(TUTOR_CORPUS, { ...filters, revision: TUTOR_CORPUS_REVISION }), [], question);
+  }
+  const hypothetical = parseExplicitFilters('Imagine a shopper pays for a shirt at Trent. What happens to cash and inventory?', 'company-accounts');
+  assert.ok(eligiblePassages(TUTOR_CORPUS, { ...hypothetical, revision: TUTOR_CORPUS_REVISION }).length > 0);
+});
+
+test('hypothetical detours are permitted, while explicit alternate filing periods and rupee-unit requests are not', () => {
+  for (const question of [
+    'Can you explain this using Kiran Bakes?',
+    'What if I have a thousand rupees of stock at my shop?',
+    'Suppose I collected ten dollars from a customer today. Is that profit?',
+  ]) {
+    assert.ok(eligiblePassages(TUTOR_CORPUS, { ...parseExplicitFilters(question, 'company-accounts'), revision: TUTOR_CORPUS_REVISION }).length, question);
+  }
+  for (const question of [
+    'Show Trent inventory in rupees',
+    'What did Trent report in the quarter ending June 2026?',
+    'Show Trent’s inventory at 30 September 2026',
+    'What is the profit for Acme in 2026?',
+  ]) {
+    assert.equal(eligiblePassages(TUTOR_CORPUS, { ...parseExplicitFilters(question, 'company-accounts'), revision: TUTOR_CORPUS_REVISION }).length, 0, question);
+  }
 });

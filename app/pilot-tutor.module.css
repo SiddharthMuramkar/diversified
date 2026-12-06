@@ -1,4 +1,5 @@
-.composer { display: grid; gap: 0.6rem; inline-size: 100%; }
+.composer { display: grid; gap: 0.6rem; inline-size: 100%; min-inline-size: 0; overflow-wrap: anywhere; }
+.hint { font-size: 0.8125rem; }
 .row { display: flex; gap: 0.5rem; align-items: flex-start; }
 .input {
   flex: 1; min-inline-size: 0; resize: vertical; min-block-size: 2.75rem;
@@ -9,8 +10,19 @@
   flex: none; min-block-size: 2.75rem; padding: 0.5rem 0.9rem; border: 1px solid var(--wb-line);
   border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
-.ask:disabled { opacity: 0.55; cursor: wait; }
+.ask:disabled { opacity: 0.55; cursor: not-allowed; }
+.input:focus-visible { outline: 2px solid var(--wb-accent); outline-offset: 2px; }
 .notice { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; font-size: 0.875rem; }
-.turns { display: grid; gap: 0.9rem; }
+.turns {
+  position: relative; display: grid; gap: 0.9rem; min-inline-size: 0;
+  max-block-size: clamp(6rem, 30dvh, 18rem); overflow-y: auto;
+  overscroll-behavior: contain; color: var(--wb-ink);
+}
+.turns:focus-visible { outline-offset: -2px; }
 .question { font-weight: 650; }
+.answer { white-space: pre-wrap; }
 .citation { font-size: 0.875rem; }
+.sourceMeta { display: block; color: var(--wb-muted); }
+@media (pointer: coarse) {
+  .input, .ask { min-block-size: 3rem; font-size: max(1rem, 1em); }
+}

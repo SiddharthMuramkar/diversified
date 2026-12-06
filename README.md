@@ -32,7 +32,7 @@ Before publishing, check the workspace at desktop and phone widths. Resize and r
 
 ## Local development
 
-Use Node.js 24. Run `npm ci` and `npm run dev`. Public Lessons need no `.env` file or external services. Widgets and Checkpoints run in the browser, and progress stays in the same browser when storage is available; it is not synced between devices. To test Tutor sign-in on the two pilot Lessons, see [WorkOS AuthKit setup and verification](docs/workos-auth.md).
+Use Node.js 24. Run `npm ci` and `npm run dev`. Public Lessons need no `.env` file or external services. Widgets and Checkpoints run in the browser, and progress stays in the same browser when storage is available; it is not synced between devices. To test Tutor sign-in on the two pilot Lessons, see [WorkOS AuthKit setup and verification](docs/workos-auth.md). For the Lesson 1 live Tutor, see [corpus setup, retrieval evaluation and the adaptive walkthrough](docs/tutor-live.md).
 
 ```sh
 npm run check

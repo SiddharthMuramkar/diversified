@@ -1,4 +1,5 @@
 import { signOutOfTutor } from "@/app/_auth/sign-out";
+import { DEFAULT_PILOT_LESSON_PATH } from "@/lib/pilot-lesson-path";
 import { tutorAuthState } from "@/lib/workos-tutor-auth";
 import styles from "./_tutor-access.module.css";
 
@@ -10,12 +11,15 @@ const accessMessage = {
 
 export default async function TutorAccess({ returnTo }: { returnTo: string }) {
   const state = await tutorAuthState();
+  const message = state === "signed-out" && returnTo === DEFAULT_PILOT_LESSON_PATH
+    ? "Sign in to ask the live Tutor follow-up questions about Trent’s accounts. You can read, explore Widgets and take the Final assessment without an account."
+    : accessMessage[state];
 
   return (
     <aside className={styles.panel} aria-labelledby="tutor-access-title">
       <div>
         <h2 id="tutor-access-title" className={styles.title}>Live Tutor</h2>
-        <p id="tutor-access-message">{accessMessage[state]}</p>
+        <p id="tutor-access-message">{message}</p>
       </div>
       {state === "signed-out" && (
         <a className={`button ${styles.action}`} href={`/auth/sign-in?${new URLSearchParams({ returnTo })}`}
