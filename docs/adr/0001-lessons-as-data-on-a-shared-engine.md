@@ -1,0 +1,5 @@
+# Lessons are data on one shared Lesson engine
+
+The first Lesson, present value, was built by hand. It sits in the shared Lesson frame (`SplitWorkspace`), which any Lesson can use, but its Tutor steps, its Widgets, its saved progress (down to a discount-rate column in the table), its progress address and its Tutor address serve that Lesson alone. The accounting half of Topic 1 adds 11 Lessons of three or four Key ideas each. From here a Lesson is data (its Key ideas, each with an explanation, a Widget and a Checkpoint), and one shared engine renders it inside that frame, saves its progress and gives the Tutor its notes. Building 11 workspaces by hand would repeat the same plumbing 11 times.
+
+The present-value Lesson stays on its own code for now, so two ways of building a Lesson exist side by side, in one frame, until a later ticket moves it onto the engine. That is deliberate: the Lesson is live, with saved progress and a published, versioned definition, and moving it is not needed to ship the new Lessons.

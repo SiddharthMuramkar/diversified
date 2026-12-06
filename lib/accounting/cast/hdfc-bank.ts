@@ -1,0 +1,88 @@
+import { nseYearEndPrice } from './sources';
+import type { CastCompany } from './types';
+
+export const hdfcBank = {
+  id: 'hdfc-bank',
+  name: 'HDFC Bank',
+  role: 'bank',
+  kind: 'bank',
+  financialYear: '2025–26',
+  report: {
+    url: 'https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/annual-reports/2025-26/reports/HDFC_Bank_IR26.pdf',
+    fetchedOn: '2026-12-04',
+  },
+  roleEvidence: [
+    { page: 471, detail: 'Customer deposits and advances dominate the consolidated balance sheet.' },
+    { page: 472, detail: 'Interest earned and interest expended are reported separately, with no gross profit line.' },
+  ],
+  income: {
+    interestEarned: { crore: 348_615, page: 472 },
+    interestPaid: { crore: 185_491, page: 472 },
+    netInterestIncome: { crore: 163_124, page: 472, calculation: 'Interest earned 348,615.15 − interest expended 185,491.23.' },
+    otherIncome: { crore: 146_848, page: 472 },
+    operatingExpenses: { crore: 181_174, page: 472 },
+    provisions: { crore: 26_656, page: 532, calculation: 'Provisions and contingencies 49,578.21 − income tax provision 22,921.99.' },
+    tax: { crore: 22_922, page: 473 },
+    netProfit: { crore: 79_219, page: 472 },
+    minorityInterest: { crore: 3_193, page: 472 },
+    profitAttributableToGroup: { crore: 76_026, page: 472 },
+  },
+  balance: {
+    opening: {
+      cash: { crore: 249_948, page: 471, calculation: 'Cash and balances with the RBI 144,390.25 + balances with banks and money at call 105,557.65.' },
+      investments: { crore: 1_186_473, page: 471 },
+      loans: { crore: 2_724_938, page: 471 },
+      fixedAssets: { crore: 15_258, page: 471 },
+      otherAssets: { crore: 215_801, page: 471 },
+      totalAssets: { crore: 4_392_417, page: 471 },
+      deposits: { crore: 2_710_898, page: 471 },
+      borrowings: { crore: 634_606, page: 471 },
+      otherLiabilities: { crore: 188_164, page: 471 },
+      policyholdersFunds: { crore: 320_602, page: 471 },
+      equity: { crore: 538_148, page: 471, calculation: 'Capital 765.22 + stock options and units 3,805.19 + reserves and surplus 517,218.98 + minority interest 16,359.04.' },
+      totalLiabilitiesAndEquity: { crore: 4_392_417, page: 471 },
+    },
+    closing: {
+      cash: { crore: 311_926, page: 471, calculation: 'Cash and balances with the RBI 200,707.11 + balances with banks and money at call 111,218.94.' },
+      investments: { crore: 1_280_216, page: 471 },
+      loans: { crore: 3_050_783, page: 471 },
+      fixedAssets: { crore: 16_492, page: 471 },
+      otherAssets: { crore: 248_624, page: 471 },
+      totalAssets: { crore: 4_908_041, page: 471 },
+      deposits: { crore: 3_099_638, page: 471 },
+      borrowings: { crore: 588_485, page: 471 },
+      otherLiabilities: { crore: 252_978, page: 471 },
+      policyholdersFunds: { crore: 358_496, page: 471 },
+      equity: { crore: 608_444, page: 471, calculation: 'Capital 1,539.34 + stock options and units 4,545.11 + reserves and surplus 579,975.02 + minority interest 22,384.96.' },
+      totalLiabilitiesAndEquity: { crore: 4_908_041, page: 471 },
+    },
+  },
+  cashFlow: {
+    operating: { crore: 113_506, page: 473 },
+    investing: { crore: 6_363, page: 473 },
+    financing: { crore: -59_005, page: 474 },
+    otherMovements: { crore: 1_114, page: 474 },
+    openingCash: { crore: 249_948, page: 474 },
+    closingCash: { crore: 311_926, page: 474 },
+  },
+  extras: {
+    effectiveTax: {
+      profitBeforeTax: {
+        crore: 102_141, exactCrore: 102_141.45, page: 472, additionalPages: [473, 532],
+        calculation: 'Consolidated net profit before minority interest ₹79,219.46 crore plus income tax provision ₹22,921.99 crore.',
+      },
+      taxExpense: { crore: 22_922, exactCrore: 22_921.99, page: 473, additionalPages: [532], calculation: 'Income tax provision for the consolidated group.' },
+      scope: 'Consolidated group before minority interest; reconstructed from net profit and matching tax expense.',
+    },
+    marketValue: {
+      crore: 1_126_102,
+      page: 475,
+      supportingSource: { ...nseYearEndPrice, locator: 'HDFCBANK EQ row, ClsPric' },
+      calculation: '15,393,368,328 fully paid equity shares × ₹731.55 NSE closing price ÷ 10,000,000 to convert to crore.',
+    },
+    depreciation: { crore: 4_195, page: 473 },
+    shareBasedPay: { crore: 2_228, page: 473 },
+    dividendsPaid: { crore: 20_706, page: 474 },
+    capitalExpenditure: { crore: 3_890, page: 473 },
+  },
+} as const satisfies CastCompany;

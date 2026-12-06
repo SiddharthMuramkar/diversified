@@ -1,0 +1,8 @@
+.controls {
+  display: grid;
+  gap: var(--space-12);
+}
+
+@container widget (width >= 470px) {
+  .controls { grid-template-columns: 1fr 1fr; }
+}

@@ -1,0 +1,17 @@
+.comparison, .history {
+  table-layout: fixed;
+  font-size: var(--text-caption);
+  inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.comparison :is(th, td), .history :is(th, td) { padding: 6px 4px; }
+.comparison th:first-child { inline-size: 36%; }
+.comparison th:not(:first-child), .history th:not(:first-child) { text-align: end; }
+.comparison td, .history td { color: var(--widget-reference); white-space: normal; }
+.comparison th[data-active="true"], .comparison td[data-active="true"] { color: var(--widget-primary); }
+.comparison thead th span { font-size: .7rem; color: inherit; }
+.history th:first-child { inline-size: 22%; }
+.history td { font-weight: 500; }
+@container widget (width >= 600px) {
+  .comparison, .history { font-size: var(--text-small); }
+}

@@ -1,0 +1,158 @@
+.formulaPanel {
+  padding: clamp(12px, 3cqi, 20px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+
+.formula, .terms, .answer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-8);
+}
+
+.formula {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.terms {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);
+  align-items: end;
+}
+
+.formula p {
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.terms strong, .operator {
+  font-size: clamp(1.05rem, 4.3cqi, 1.625rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.operator {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.answer {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.answer output {
+  color: var(--widget-primary);
+  display: block;
+}
+
+.answer output[data-tone="risk"] { color: var(--widget-risk); }
+.answer output[data-tone="loss"] { color: var(--widget-loss); }
+
+.reference {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.reference strong {
+  color: var(--widget-reference);
+  margin-inline-start: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison {
+  table-layout: fixed;
+  font-size: var(--text-caption);
+}
+
+.comparison th:first-child { inline-size: 62%; }
+.comparison thead th:last-child { text-align: end; }
+
+.comparison :is(th, td) {
+  vertical-align: top;
+  padding-block: var(--space-8);
+}
+
+.comparison tbody th {
+  color: var(--text);
+  padding-inline-end: var(--space-8);
+  overflow-wrap: anywhere;
+}
+
+.comparison th .detail {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.comparison td { color: var(--widget-reference); }
+.comparison [data-featured="true"] td { color: var(--widget-primary); }
+.comparison td[data-negative="true"] { color: var(--widget-loss); }
+
+.track {
+  position: relative;
+  display: block;
+  margin-block: var(--space-4) 2px;
+  block-size: 5px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  inset-block: -1px;
+  inset-inline-start: min(var(--bar-zero), 100% - 1px);
+  inline-size: 1px;
+  background: var(--muted);
+}
+
+.track > span {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.sources a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+@container widget (width >= 600px) {
+  .comparison th:first-child { inline-size: 58%; }
+  .comparison { font-size: var(--text-small); }
+}
+
+.comparisonHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.resize {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+
+.resize[aria-pressed="true"] { color: var(--widget-primary); }
+
+@container lesson (width < 768px) {
+  .resize { display: none; }
+}
+
+.benchmarkLegend { display: block; margin-block-start: 4px; }
+.track > .benchmarkMarker {
+  inset-block: -5px;
+  inline-size: 0;
+  border-inline-start: 2px dashed var(--text);
+  border-radius: 0;
+  background: transparent;
+}
+.comparison[data-benchmark="true"] td { white-space: normal; }

@@ -1,0 +1,128 @@
+import { nseYearEndPrice } from './sources';
+import type { CastCompany } from "./types";
+
+export const swiggy = {
+  id: "swiggy",
+  name: "Swiggy",
+  role: "young",
+  kind: "company",
+  financialYear: "2025–26",
+  report: {
+    url: "https://www.swiggy.com/corporate/wp-content/uploads/2026/07/annual-report-2025-26.pdf",
+    fetchedOn: "2026-12-04",
+  },
+  roleEvidence: [
+    {
+      page: 118,
+      detail: "Consolidated loss of ₹4,154 crore.",
+    },
+    {
+      page: 119,
+      detail: "Raised ₹10,000 crore from issuing equity shares and recorded ₹966 crore of share-based pay.",
+    },
+    {
+      page: 35,
+      detail: "Disclosed consolidated Adjusted EBITDA of −₹2,871 crore.",
+    },
+    {
+      page: 28,
+      detail: 'The company’s definition of Adjusted EBITDA also removes items other than share-based pay.',
+    },
+  ],
+  income: {
+    sales: { crore: 23053, page: 118 },
+    costOfSales: { crore: 15916, page: 118, calculation: "Materials consumed ₹45 crore + purchases of stock-in-trade ₹10,044 crore − reported inventory increase ₹22 crore + delivery and related charges ₹5,849 crore. Estimated direct costs." },
+    grossProfit: { crore: 7137, page: 118, calculation: "Revenue from operations less the estimated cost of sales." },
+    otherOperatingCosts: { crore: 11585, page: 118, calculation: "Employee benefits ₹2,716 crore + depreciation and amortisation ₹1,217 crore + advertising and sales promotion ₹4,207 crore + other expenses ₹3,445 crore." },
+    operatingProfit: { crore: -4448, page: 118, calculation: "Revenue from operations less the estimated cost of sales and other operating costs." },
+    otherIncome: { crore: 508, page: 118 },
+    interest: { crore: 200, page: 118 },
+    tax: { crore: 0, page: 118 },
+    netProfit: { crore: -4154, page: 118 },
+    otherProfitAdjustments: { crore: -14, page: 118, calculation: "Share of associate loss (−₹4 crore) and exceptional items (−₹10 crore)." },
+  },
+  balance: {
+    opening: {
+      cash: { crore: 1231, page: 117 },
+      receivables: { crore: 2463, page: 117 },
+      inventory: { crore: 55, page: 117 },
+      propertyPlantEquipment: { crore: 1059, page: 117 },
+      goodwill: { crore: 696, page: 117 },
+      otherAssets: { crore: 9701, page: 117, calculation: "Total assets less cash, trade receivables, inventory, property, plant and equipment, and goodwill." },
+      totalAssets: { crore: 15205, page: 117 },
+      payables: { crore: 1818, page: 117, calculation: "Trade payables ₹60 crore + ₹1,758 crore." },
+      otherLiabilities: { crore: 1465, page: 117, calculation: "Total equity and liabilities less total equity, trade payables, borrowings, and lease liabilities." },
+      borrowings: { crore: 28, page: 117 },
+      leaseDebt: { crore: 1674, page: 117, calculation: "Current ₹357 crore + non-current ₹1,317 crore." },
+      equity: { crore: 10220, page: 117 },
+      totalLiabilitiesAndEquity: { crore: 15205, page: 117 },
+      currentAssets: { crore: 9106, page: 117 },
+      otherCurrentLiabilities: { crore: 1_384, page: 117, calculation: 'Total current liabilities less current borrowings, lease liabilities and trade payables, in ₹crore: 3,587 − 28 − 357 − 1,818.' },
+      currentLiabilities: { crore: 3587, page: 117 },
+    },
+    closing: {
+      cash: { crore: 2747, page: 117 },
+      receivables: { crore: 4048, page: 117 },
+      inventory: { crore: 76, page: 117 },
+      propertyPlantEquipment: { crore: 1304, page: 117 },
+      goodwill: { crore: 696, page: 117 },
+      otherAssets: { crore: 16366, page: 117, calculation: "Total assets less cash, trade receivables, inventory, property, plant and equipment, and goodwill." },
+      totalAssets: { crore: 25237, page: 117 },
+      payables: { crore: 2278, page: 117, calculation: "Trade payables ₹178 crore + ₹2,100 crore." },
+      otherLiabilities: { crore: 2094, page: 117, calculation: "Total equity and liabilities less total equity, trade payables, borrowings, and lease liabilities." },
+      borrowings: { crore: 100, page: 117 },
+      leaseDebt: { crore: 2451, page: 117, calculation: "Current ₹510 crore + non-current ₹1,941 crore." },
+      equity: { crore: 18314, page: 117 },
+      totalLiabilitiesAndEquity: { crore: 25237, page: 117 },
+      currentAssets: { crore: 16327, page: 117 },
+      otherCurrentLiabilities: { crore: 1_989, page: 117, calculation: 'Total current liabilities less current borrowings, lease liabilities and trade payables, in ₹crore: 4,877 − 100 − 510 − 2,278.' },
+      currentLiabilities: { crore: 4877, page: 117 },
+    },
+  },
+  cashFlow: {
+    operating: { crore: -2898, page: 119 },
+    investing: { crore: -4983, page: 119 },
+    financing: { crore: 9397, page: 119 },
+    openingCash: { crore: 1231, page: 120 },
+    closingCash: { crore: 2747, page: 120 },
+  },
+  extras: {
+    serviceRevenueTiming: {
+      recognisedOverTime: { crore: 1_788, page: 137, additionalPages: [124], calculation: 'Services recognised over time; policy recognises subscription revenue over the subscription period.' },
+      contractLiabilities: { crore: 40, page: 137, calculation: 'Closing contract liabilities for advances received for services yet to be provided.' },
+    },
+    assetBookValues: {
+      label: 'Property, plant and equipment',
+      grossCost: { crore: 2_447, page: 130 },
+      accumulatedCharge: { crore: 1_143, page: 130 },
+      chargeLabel: 'Accumulated depreciation and impairment',
+      carryingAmount: { crore: 1_304, page: 130, additionalPages: [117] },
+    },
+    effectiveTax: {
+      profitBeforeTax: { crore: -4_154, page: 118, calculation: 'Reported loss before tax.' },
+      taxExpense: { crore: 0, page: 118, additionalPages: [138], calculation: 'No income tax expense was recognised.' },
+      scope: 'Consolidated loss year; rate not comparable.',
+    },
+    marketValue: {
+      crore: 71_782,
+      page: 118,
+      supportingSource: { ...nseYearEndPrice, locator: 'SWIGGY EQ row, ClsPric' },
+      calculation: '2,760,313,555 legally issued equity shares, including shares held by the employee share trust, × ₹260.05 NSE closing price ÷ 10,000,000 to convert to crore.',
+    },
+    depreciation: { crore: 1217, page: 118 },
+    shareBasedPay: { crore: 966, page: 119 },
+    equityRaised: { crore: 10_000, page: 119 },
+    capitalExpenditure: { crore: 919, page: 119 },
+    interestPaid: {
+      figure: { crore: 196, page: 119, calculation: "Interest on borrowings ₹9 crore + interest portion of lease payments ₹187 crore." },
+      activity: "financing",
+    },
+    adjustedProfit: {
+      figure: {
+        crore: -2871, page: 35, additionalPages: [28],
+        calculation: 'Reported consolidated Adjusted EBITDA. Starts from EBITDA (profit or loss before tax, depreciation and amortisation, and finance costs); adjusts other income, exceptional items, associate losses, share-based pay and rental expense on Ind AS 116 leases.',
+      },
+      label: "Consolidated Adjusted EBITDA",
+    },
+  },
+} satisfies CastCompany;

@@ -1,0 +1,70 @@
+.comparisonHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.resize {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+
+.resize[aria-pressed="true"] {
+  color: var(--widget-primary);
+}
+
+@container lesson (width < 768px) {
+  .resize { display: none; }
+}
+
+.comparison {
+  table-layout: fixed;
+  font-size: var(--text-caption);
+}
+
+.comparison th:first-child { inline-size: 34%; }
+
+.comparison :is(th, td) {
+  padding-inline: 3px;
+  vertical-align: top;
+}
+
+.comparison th { overflow-wrap: anywhere; }
+.comparison thead th:not(:first-child) { text-align: end; }
+.comparison td[data-sign="1"] { color: var(--widget-gain); }
+.comparison td[data-sign="-1"] { color: var(--widget-loss); }
+
+.track {
+  display: block;
+  position: relative;
+  block-size: 5px;
+  margin-block-start: var(--space-4);
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  inset-block: -1px;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+  background: var(--muted);
+}
+
+.track > span {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--cash-bar);
+  border-radius: 2px;
+  background: currentColor;
+}
+
+td[data-sign="1"] .track > span { inset-inline-start: 50%; }
+td[data-sign="-1"] .track > span { inset-inline-end: 50%; }
+
+@container widget (width < 420px) {
+  .comparison { font-size: 0.75rem; }
+}
