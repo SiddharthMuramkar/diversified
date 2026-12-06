@@ -94,12 +94,17 @@ test('pinning Cash flow then switching live statement keeps the snapshot and nam
   assert.equal(same.deltaFormatted, '₹0.00 crore');
   assert.match(same.summary, /same .* as the pinned view/i);
 
-  // Live moves to Income statement: no single signed delta across statements.
+  // Live moves to Income statement: no single signed delta across statements,
+  // but both signed headline figures and their directions stay visible.
   const different = describeStatementComparison({ statement: 'income', compareYears: false }, pinned);
   assert.equal(different.direction, 'different-statement');
   assert.equal(different.deltaFormatted, null);
+  assert.equal(different.pinnedFigure.formatted, '−₹57.11 crore');
+  assert.equal(different.liveFigure.formatted, '+₹1,721.33 crore');
   assert.match(different.pinnedLabel, /Cash flow statement/);
   assert.match(different.liveLabel, /Income statement/);
   assert.match(different.summary, /pinned view is fixed/i);
   assert.match(different.summary, /different statements/i);
+  assert.match(different.summary, /−₹57\.11 crore/);
+  assert.match(different.summary, /\+₹1,721\.33 crore/);
 });

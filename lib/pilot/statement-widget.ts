@@ -201,9 +201,9 @@ export function statementHeadlineFigure(inputs: StatementWidgetInputs): Statemen
   }
   const yearLabel = statementDescriptors[inputs.statement].yearLabels['2026'];
   return {
-    label: `${row.label} · ${inputs.statement === 'balance' ? yearLabel : 'FY 2025–26'}`,
+    label: `${row.label} · ${yearLabel}`,
     valueCentiCrore: value,
-    formatted: formatCrore(value, { signed: row.signed }),
+    formatted: formatCrore(value, { signed: true }),
   };
 }
 

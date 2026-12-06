@@ -2,8 +2,6 @@
  * Pure split and pin logic so Lesson 1 and Lesson 2 reuse the same invariants.
  * Transient live/pin state lives in memory only; it is never assessment progress. */
 
-export const WORKBENCH_WIDE_MIN_WIDTH_REM = 56 as const;
-export const WORKBENCH_WIDE_MIN_HEIGHT_REM = 44 as const;
 export const SPLIT_TRACK_REM = 0.8 as const;
 export const SPLIT_KEY_STEP_PX = 36 as const;
 
@@ -86,6 +84,11 @@ export function applySplitKey(
 /** Capture an immutable confirmed view. Later live edits cannot mutate it. */
 export function capturePinSnapshot<T extends Record<string, unknown>>(inputs: T): Readonly<T> {
   return Object.freeze({ ...inputs });
+}
+
+/** Label for the live Pin action: replacing an existing pin must be explicit. */
+export function pinActionLabel(hasPin: boolean, pinIsCurrent: boolean): 'Pin this view' | 'Replace pinned view' {
+  return hasPin && !pinIsCurrent ? 'Replace pinned view' : 'Pin this view';
 }
 
 export function pinSnapshotsEqual(

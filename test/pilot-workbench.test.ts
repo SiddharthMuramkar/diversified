@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   applySplitKey,
   capturePinSnapshot,
+  pinActionLabel,
   clampSplitPx,
   pinSnapshotsEqual,
   resetSplitPx,
@@ -77,4 +78,7 @@ test('pin snapshot is an immutable copy that live changes cannot mutate', () => 
   assert.equal(pinSnapshotsEqual(pin, live), false);
   assert.equal(pinSnapshotsEqual(null, pin), false);
   assert.equal(pinSnapshotsEqual(pin, null), false);
+  assert.equal(pinActionLabel(false, false), 'Pin this view');
+  assert.equal(pinActionLabel(true, true), 'Pin this view');
+  assert.equal(pinActionLabel(true, false), 'Replace pinned view');
 });

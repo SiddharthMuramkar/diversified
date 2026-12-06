@@ -218,6 +218,52 @@ function WorkbenchDivider({
   );
 }
 
+/** Shared empty/pinned comparison frame: fixed snapshot, signed comparison, explicit removal. */
+export function PilotPinnedComparison({
+  emptyTitle,
+  emptyHint,
+  hasPin,
+  comparison,
+  onRemove,
+  children,
+}: {
+  emptyTitle: string;
+  emptyHint: string;
+  hasPin: boolean;
+  comparison?: { direction: string; summary: string; deltaLabel?: string } | null;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  if (!hasPin) {
+    return (
+      <div className={styles.emptyPin}>
+        <div className={styles.widgetIntro}>
+          <h3>{emptyTitle}</h3>
+          <span className={styles.stateTag} data-state="pinned">Empty frame</span>
+        </div>
+        <p className={styles.metaLine}>{emptyHint}</p>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.pinnedStack}>
+      {children}
+      {comparison && (
+        <div className={styles.comparisonBox} data-direction={comparison.direction}>
+          <strong>Live versus pinned</strong>
+          <p>{comparison.summary}</p>
+          {comparison.deltaLabel && <p>{comparison.deltaLabel}</p>}
+        </div>
+      )}
+      <div className={styles.widgetActions}>
+        <button type="button" className={styles.toggleButton} onClick={onRemove}>
+          Remove pinned view
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Shared Always-visible three-pane shell for pilot Lessons. */
 export default function PilotWorkbenchShell({
   heading,
@@ -315,7 +361,7 @@ export default function PilotWorkbenchShell({
         widthMeasure.minSecondPx,
       )
     : 0;
-  const widgetPx = heightMeasure.availablePx
+  const widgetTopPx = heightMeasure.availablePx
     ? clampSplitPx(
         heightFraction * heightMeasure.availablePx,
         heightMeasure.availablePx,
@@ -324,19 +370,11 @@ export default function PilotWorkbenchShell({
       )
     : 0;
 
-  function moveWidth(px: number) {
-    if (!widthMeasure.availablePx) return;
-    setWidthFraction(
-      clampSplitPx(px, widthMeasure.availablePx, widthMeasure.minFirstPx, widthMeasure.minSecondPx) /
-        widthMeasure.availablePx,
-    );
-  }
-
-  function moveHeight(px: number) {
-    if (!heightMeasure.availablePx) return;
-    setHeightFraction(
-      clampSplitPx(px, heightMeasure.availablePx, heightMeasure.minFirstPx, heightMeasure.minSecondPx) /
-        heightMeasure.availablePx,
+  function moveSplit(measure: SplitMeasure, setFraction: (fraction: number) => void, px: number) {
+    if (!measure.availablePx) return;
+    setFraction(
+      clampSplitPx(px, measure.availablePx, measure.minFirstPx, measure.minSecondPx) /
+        measure.availablePx,
     );
   }
 
@@ -391,10 +429,10 @@ export default function PilotWorkbenchShell({
           orientation="vertical"
           measure={widthMeasure}
           positionPx={tutorPx}
-          onPositionPx={moveWidth}
+          onPositionPx={(px) => moveSplit(widthMeasure, setWidthFraction, px)}
           onReset={() => setWidthFraction(0.5)}
           labelledBy="tutor-pane-title"
-          controls="tutor-pane"
+          controls="tutor-pane widget-workspace"
           firstLabel="Tutor"
           secondLabel="Widget workspace"
           helpId="width-resize-help"
@@ -403,9 +441,10 @@ export default function PilotWorkbenchShell({
         <div
           className={widgetClosed ? `${styles.rightColumn} ${styles.rightColumnClosed}` : styles.rightColumn}
           ref={rightColumnRef}
+          id="widget-workspace"
           style={
             !widgetClosed && heightMeasure.availablePx
-              ? ({ "--widget-top": `${widgetPx}px` } as CSSProperties)
+              ? ({ "--widget-top": `${widgetTopPx}px` } as CSSProperties)
               : undefined
           }
         >
@@ -423,7 +462,11 @@ export default function PilotWorkbenchShell({
                 className={styles.toggleButton}
                 ref={reopenRef}
                 onClick={() => {
-                  focusTarget.current = "widget";
+                  const active = document.activeElement;
+                  focusTarget.current =
+                    active instanceof Element && active.closest('[aria-label="Widget closed"]')
+                      ? "widget"
+                      : null;
                   setWidgetClosed(false);
                 }}
               >
@@ -445,12 +488,20 @@ export default function PilotWorkbenchShell({
                       aria-label="Close Widget"
                       title="Close Widget"
                       onClick={() => {
-                        focusTarget.current = "reopen";
+                        // Move focus only when it would otherwise be lost with the closing pane.
+                        const active = document.activeElement;
+                        focusTarget.current =
+                          active instanceof Element && active.closest("#widget-pane")
+                            ? "reopen"
+                            : null;
                         setWidgetClosed(true);
                       }}
                     >
                       <span aria-hidden="true">×</span>
                     </button>
+                    <a className={styles.jumpLink} href="#pinned-pane-title">
+                      Jump to Pinned comparison ↓
+                    </a>
                     <a className={styles.jumpLink} href="#tutor-pane">
                       Back to Tutor ↑
                     </a>
@@ -464,11 +515,11 @@ export default function PilotWorkbenchShell({
               <WorkbenchDivider
                 orientation="horizontal"
                 measure={heightMeasure}
-                positionPx={widgetPx}
-                onPositionPx={moveHeight}
+                positionPx={widgetTopPx}
+                onPositionPx={(px) => moveSplit(heightMeasure, setHeightFraction, px)}
                 onReset={() => setHeightFraction(0.5)}
                 labelledBy="widget-pane-title"
-                controls="widget-pane"
+                controls="widget-pane pinned-pane"
                 firstLabel="Widget"
                 secondLabel="Pinned comparison"
                 helpId="height-resize-help"

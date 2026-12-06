@@ -18,11 +18,14 @@ import {
   describeSaleTimingComparison,
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
-import { capturePinSnapshot, pinSnapshotsEqual } from "@/lib/pilot/workbench";
+import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import PilotLesson2Assessment from "./pilot-lesson2-assessment";
 import PilotSaleTimingWidget from "./pilot-sale-timing-widget";
-import PilotWorkbenchShell, { usePilotAssessmentProgress } from "./pilot-workbench-shell";
+import PilotWorkbenchShell, {
+  PilotPinnedComparison,
+  usePilotAssessmentProgress,
+} from "./pilot-workbench-shell";
 import styles from "./pilot-workbench.module.css";
 
 export default function PilotLesson2Workspace({
@@ -220,47 +223,30 @@ export default function PilotLesson2Workspace({
         <PilotSaleTimingWidget
           inputs={widgetInputs}
           onPatch={(patch) => setWidgetInputs((prev) => ({ ...prev, ...patch }))}
-          pinActionLabel={
-            pinnedInputs === null ? "Pin this view" : pinIsCurrent ? "Pin this view" : "Replace pinned view"
-          }
+          pinActionLabel={pinActionLabel(pinnedInputs !== null, pinIsCurrent)}
           onPin={() => setPinnedInputs(capturePinSnapshot(widgetInputs))}
           onReset={() => setWidgetInputs(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
         />
       )}
-      pinned={
-        pinnedInputs === null ? (
-          <div className={styles.emptyPin}>
-            <div className={styles.widgetIntro}>
-              <h3>No pinned scenario</h3>
-              <span className={styles.stateTag} data-state="pinned">Empty frame</span>
-            </div>
-            <p className={styles.metaLine}>
-              Use Pin this view on the live Widget to fix a scenario here. Change the live
-              delivery and payment combination afterwards — this snapshot will stay fixed for comparison.
-            </p>
-          </div>
-        ) : (
-          <div className={styles.pinnedStack}>
-            <PilotSaleTimingWidget inputs={pinnedInputs} variant="pinned" />
-            {comparison && (
-              <div className={styles.comparisonBox} data-direction={comparison.direction}>
-                <strong>Live versus pinned</strong>
-                <p>{comparison.summary}</p>
-                <p>Change in March revenue: {comparison.deltaFormatted}</p>
-              </div>
-            )}
-            <div className={styles.widgetActions}>
-              <button
-                type="button"
-                className={styles.toggleButton}
-                onClick={() => setPinnedInputs(null)}
-              >
-                Remove pinned view
-              </button>
-            </div>
-          </div>
-        )
-      }
+      pinned={(
+        <PilotPinnedComparison
+          emptyTitle="No pinned scenario"
+          emptyHint="Use Pin this view on the live Widget to fix a scenario here. Change the live delivery and payment combination afterwards — this snapshot will stay fixed for comparison."
+          hasPin={pinnedInputs !== null}
+          comparison={
+            comparison
+              ? {
+                  direction: comparison.direction,
+                  summary: comparison.summary,
+                  deltaLabel: `Change in March revenue: ${comparison.deltaFormatted}`,
+                }
+              : null
+          }
+          onRemove={() => setPinnedInputs(null)}
+        >
+          {pinnedInputs && <PilotSaleTimingWidget inputs={pinnedInputs} variant="pinned" />}
+        </PilotPinnedComparison>
+      )}
     />
   );
 }
