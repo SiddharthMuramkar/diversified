@@ -28,13 +28,17 @@ async function main() {
     for (const [index, passage] of TUTOR_CORPUS.entries()) {
       await client.query(
         `INSERT INTO corpus_passages (id, revision, lesson_id, company, issuer, filing_url, filing_locator,
-           period, year, scope, units, status, calculation_inputs, figure_centi_crore, body, embedding)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::vector)`,
+           period, year, scope, units, status, calculation_inputs, figure_centi_crore,
+           can_link, can_index, can_send_to_provider, can_display, body, embedding)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::vector)`,
         [
           passage.id, passage.revision, passage.lessonId, passage.company, passage.issuer,
           passage.filingUrl, passage.filingLocator, passage.period, passage.year, passage.scope,
           passage.units, passage.status, JSON.stringify(passage.calculationInputs ?? []),
-          passage.figureCentiCrore ?? null, passage.text, `[${embeddings[index].join(',')}]`,
+          passage.figureCentiCrore ?? null,
+          passage.permissions.link, passage.permissions.index,
+          passage.permissions.sendToProvider, passage.permissions.display,
+          passage.text, `[${embeddings[index].join(',')}]`,
         ],
       );
     }

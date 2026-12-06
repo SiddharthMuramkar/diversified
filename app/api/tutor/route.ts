@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return Response.json({ status: "invalid_request", message: "Send a JSON question." }, { status: 400, headers: responseHeaders });
   }
-  const input = body as { lessonId?: unknown; question?: unknown };
+  const input = body as { lessonId?: unknown; question?: unknown; widgetInputs?: unknown };
   if (typeof input.lessonId !== "string" || typeof input.question !== "string") {
     return Response.json({ status: "invalid_request", message: "Send a JSON question." }, { status: 400, headers: responseHeaders });
   }
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
       // Redacted evidence only: ids, revision, provider id/status, model, effort.
       logEvidence: (evidence) => console.info(JSON.stringify({ event: "tutor_turn", ...evidence })),
     },
-    { lessonId: input.lessonId, question: input.question },
+    { lessonId: input.lessonId, question: input.question, widgetInputs: input.widgetInputs },
   );
 
   return Response.json(result, { status: HTTP_STATUS[result.status], headers: responseHeaders });

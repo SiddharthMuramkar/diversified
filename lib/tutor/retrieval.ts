@@ -1,4 +1,6 @@
-import type { CorpusPassage, PassagePermissions } from './corpus';
+import type { SentPassage } from './corpus';
+
+export type { SentPassage };
 
 export type PassageFilters = {
   readonly lessonId: string;
@@ -8,7 +10,7 @@ export type PassageFilters = {
 };
 
 export type RankedCandidate = {
-  readonly passage: CorpusPassage & { permissions: PassagePermissions };
+  readonly passage: SentPassage;
   readonly embedding: readonly number[];
 };
 

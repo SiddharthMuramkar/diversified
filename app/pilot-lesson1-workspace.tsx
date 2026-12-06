@@ -67,7 +67,7 @@ export default function PilotLesson1Workspace({
       heading={heading}
       tutorAccess={tutorAccess}
       storageStatus={storageStatus}
-      composer={<PilotTutorComposer />}
+      composer={<PilotTutorComposer widgetInputs={widgetInputs} />}
       widgetAriaLabel="Prepared financial statement Widget"
       tutorReading={(
         <>

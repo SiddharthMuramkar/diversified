@@ -1,8 +1,7 @@
 import { Pool } from 'pg';
-import type { CorpusPassage, PassagePermissions } from './corpus';
+import type { CorpusPassage, PassagePermissions, SentPassage } from './corpus';
 import { checkQuota, hashUserId } from './quota';
 import { parseExplicitFilters } from './retrieval';
-import type { SentPassage } from './tutor-turn';
 
 /** Hosted Postgres + pgvector adapter. One pool for the app. */
 
@@ -40,11 +39,20 @@ type PassageRow = {
   status: 'reported' | 'derived';
   calculation_inputs: string[];
   figure_centi_crore: number | null;
+  can_link: boolean;
+  can_index: boolean;
+  can_send_to_provider: boolean;
+  can_display: boolean;
   body: string;
 };
 
 function toPassage(row: PassageRow): SentPassage {
-  const permissions: PassagePermissions = { link: true, index: true, sendToProvider: true, display: true };
+  const permissions: PassagePermissions = {
+    link: row.can_link,
+    index: row.can_index,
+    sendToProvider: row.can_send_to_provider,
+    display: row.can_display,
+  };
   const passage: CorpusPassage = {
     id: row.id,
     revision: row.revision,
@@ -77,7 +85,7 @@ export async function retrievePassages(input: {
 }): Promise<SentPassage[]> {
   const filters = parseExplicitFilters(input.question, input.lessonId);
   const vector = `[${input.queryEmbedding.join(',')}]`;
-  const clauses = ['lesson_id = $1', 'revision = $2'];
+  const clauses = ['lesson_id = $1', 'revision = $2', 'can_index', 'can_send_to_provider'];
   const values: unknown[] = [input.lessonId, input.revision];
   if (filters.company) { values.push(filters.company); clauses.push(`company = $${values.length}`); }
   if (filters.year) { values.push(filters.year); clauses.push(`year = $${values.length}`); }
@@ -85,7 +93,8 @@ export async function retrievePassages(input: {
   values.push(input.question, vector);
   const { rows } = await getPool().query<PassageRow>(
     `SELECT id, revision, lesson_id, company, issuer, filing_url, filing_locator, period, year,
-            scope, units, status, calculation_inputs, figure_centi_crore, body
+            scope, units, status, calculation_inputs, figure_centi_crore,
+            can_link, can_index, can_send_to_provider, can_display, body
        FROM corpus_passages
       WHERE ${clauses.join(' AND ')}
       ORDER BY (ts_rank(search_vector, plainto_tsquery('english', $${values.length - 1}))
@@ -108,6 +117,8 @@ export async function reserveQuota(userId: string): Promise<QuotaReservation> {
   const leaseId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   try {
     await client.query('BEGIN');
+    // Serialize reservations so parallel turns cannot both pass the caps.
+    await client.query('SELECT pg_advisory_xact_lock(727271)');
     await client.query(`DELETE FROM tutor_quota_leases WHERE expires_at < now()`);
     const today = new Date().toISOString().slice(0, 10);
     const counters = await client.query<{ scope: string; turns: number }>(
@@ -139,7 +150,7 @@ export async function reserveQuota(userId: string): Promise<QuotaReservation> {
     );
     await client.query(
       `INSERT INTO tutor_quota_leases (scope, key_hash, lease_id, expires_at)
-       VALUES ('account', $1, $2, now() + interval '2 minutes'), ('global', 'global', $2, now() + interval '2 minutes')`,
+       VALUES ('account', $1, $2, now() + interval '10 minutes'), ('global', 'global', $2, now() + interval '10 minutes')`,
       [keyHash, leaseId],
     );
     await client.query('COMMIT');

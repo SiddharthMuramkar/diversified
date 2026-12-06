@@ -32,6 +32,15 @@ test('an answer figure must be supported by a cited passage in the same units an
   );
 });
 
+test('a stated date must match the cited passage date', () => {
+  const cited = resolveCitations(['trent-inventories-2026'], sent);
+  assert.ok('citations' in cited);
+  assert.equal(
+    checkClaimSupport('Trent held ₹2,289.01 crore of inventories on 31 March 2025.', cited.citations).ok,
+    false,
+  );
+});
+
 test('an unrelated citation cannot support the inventory claim', () => {
   const cited = resolveCitations(['trent-cash-2026'], sent);
   assert.ok('citations' in cited);

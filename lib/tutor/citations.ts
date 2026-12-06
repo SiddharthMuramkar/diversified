@@ -1,7 +1,7 @@
 import { formatCrore } from '../pilot/trent-accounts';
-import type { CorpusPassage, PassagePermissions } from './corpus';
+import type { SentPassage } from './corpus';
 
-export type SentPassage = CorpusPassage & { permissions: PassagePermissions };
+export type { SentPassage };
 
 export type ResolvedCitation = {
   readonly passageId: string;
@@ -56,6 +56,14 @@ export function checkClaimSupport(answer: string, citations: readonly ResolvedCi
   }
   if (/\bconsolidated\b/i.test(answer) && citations.some((c) => c.scope !== 'consolidated')) {
     return { ok: false, reason: 'answer names consolidated scope against standalone evidence' };
+  }
+  // A stated reporting date or year must match a cited passage for that date.
+  const citedYears = new Set(citations.map((c) => c.period.match(/\b(20\d{2})\b/)?.[1]).filter(Boolean));
+  for (const date of answer.match(/(?:31 March|year ended 31 March) (20\d{2})/g) ?? []) {
+    const year = date.match(/(20\d{2})/)?.[1];
+    if (year && citedYears.size && !citedYears.has(year)) {
+      return { ok: false, reason: `answer date ${date} is not supported by a cited passage` };
+    }
   }
   return { ok: true };
 }

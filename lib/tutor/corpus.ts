@@ -1,9 +1,20 @@
+import { listTopics } from '../catalogue';
+
 /**
  * Approved Tutor corpus for the first live slice: Lesson 1, Trent Limited.
  * Short original Diversify notes only. Private study material, copied filing
  * excerpts, external textbooks/standards, SEC excerpts and assessment keys
  * never enter this list, the index or model requests.
  */
+
+/** The one Lesson this slice serves, resolved from the catalogue. */
+export const TUTOR_LESSON_ID = (() => {
+  const lesson = listTopics()
+    .flatMap((topic) => topic.lessons)
+    .find(({ slug }) => slug === 'company-accounts');
+  if (!lesson) throw new Error('Tutor Lesson is not in the Topic catalogue.');
+  return lesson.id;
+})();
 
 export const EMBEDDING_MODEL = 'text-embedding-3-large' as const;
 export const EMBEDDING_DIMENSIONS = 3072 as const;
@@ -17,6 +28,9 @@ export type PassagePermissions = {
   readonly sendToProvider: boolean;
   readonly display: boolean;
 };
+
+/** A passage cleared to be sent to the provider for one turn. */
+export type SentPassage = CorpusPassage & { permissions: PassagePermissions };
 
 export type CorpusPassage = {
   readonly id: string;
@@ -43,7 +57,7 @@ const TRENT_AR = 'https://docs.trent-tata.com/Annual_Report_FY_2025-26.pdf';
 
 const BASE = {
   revision: TUTOR_CORPUS_REVISION,
-  lessonId: 'company-accounts',
+  lessonId: TUTOR_LESSON_ID,
   company: 'Trent',
   issuer: 'Trent Limited',
   scope: 'consolidated' as const,
@@ -81,7 +95,8 @@ export const TUTOR_CORPUS: readonly (CorpusPassage & { permissions: PassagePermi
     filingLocator: 'Trent Annual Report FY 2025–26 · Balance sheet · PDF p. 213 (printed pp. 330–331)',
     period: 'As at 31 March 2026',
     year: '2026',
-    status: 'reported',
+    status: 'derived',
+    calculationInputs: ['Total liabilities ₹4,620.62 crore', 'Total equity ₹7,107.96 crore'],
     text: 'A balance sheet is a snapshot on one date: what a company owned and owed at close. At 31 March 2026 Trent reported total assets of ₹11,728.58 crore, equal to total liabilities of ₹4,620.62 crore plus total equity of ₹7,107.96 crore (consolidated, ₹ crore).',
   },
   {
@@ -128,6 +143,9 @@ export function validateCorpus(
     const p = passage.permissions;
     if (!p.link || !p.index || !p.sendToProvider || !p.display) {
       errors.push(`${passage.id}: permissions not fully cleared for seeding`);
+    }
+    if (passage.status === 'derived' && !(passage.calculationInputs?.length)) {
+      errors.push(`${passage.id}: derived passage needs calculation inputs`);
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true };

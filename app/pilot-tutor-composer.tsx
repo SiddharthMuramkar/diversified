@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { TUTOR_LESSON_ID } from "@/lib/tutor/corpus";
 import {
   initialTutorState,
   retryPending,
@@ -27,7 +28,11 @@ const FAILURE_NOTICE: Record<string, string> = {
 };
 
 /** Live Tutor composer for Lesson 1. Confirmed turns live in memory only. */
-export default function PilotTutorComposer() {
+export default function PilotTutorComposer({
+  widgetInputs,
+}: {
+  widgetInputs?: { statement: string; compareYears: boolean };
+}) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
   const [draft, setDraft] = useState("");
 
@@ -36,7 +41,7 @@ export default function PilotTutorComposer() {
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonId: "company-accounts", question }),
+        body: JSON.stringify({ lessonId: TUTOR_LESSON_ID, question, widgetInputs }),
       });
       const payload = (await response.json()) as TutorResponse;
       if (payload.status === "completed" && "answer" in payload) {

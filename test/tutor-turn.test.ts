@@ -116,6 +116,38 @@ test('no eligible passage explains the limit without calling the provider', asyn
   assert.ok(!calls.includes('generate'));
 });
 
+test('validated Widget inputs reach the model; invalid inputs stop before paid work', async () => {
+  let seenWidget: unknown;
+  const ok = fakeDeps({
+    generate: async (request) => {
+      seenWidget = request.widgetInputs;
+      return {
+        status: 'completed',
+        id: 'resp_w',
+        model: 'gpt-6.2-sol',
+        answer: 'Trent held ₹2,289.01 crore of inventories at 31 March 2026.',
+        citedPassageIds: ['trent-inventories-2026'],
+      };
+    },
+  });
+  const completed = await runTutorTurn(ok.deps, {
+    lessonId: 'company-accounts',
+    question: 'What stock did Trent hold on 31 March?',
+    widgetInputs: { statement: 'balance', compareYears: false },
+  });
+  assert.equal(completed.status, 'completed');
+  assert.deepEqual(seenWidget, { statement: 'balance', compareYears: false });
+
+  const bad = fakeDeps();
+  const invalid = await runTutorTurn(bad.deps, {
+    lessonId: 'company-accounts',
+    question: 'What stock did Trent hold on 31 March?',
+    widgetInputs: { statement: 'balance', compareYears: 'yes' },
+  });
+  assert.equal(invalid.status, 'invalid_request');
+  assert.deepEqual(bad.calls.filter((c) => c === 'embed' || c === 'generate'), []);
+});
+
 test('oversized or off-Lesson requests are rejected before paid work', async () => {
   const { deps, calls } = fakeDeps();
   const big = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'x'.repeat(5000) });

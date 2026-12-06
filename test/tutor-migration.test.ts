@@ -15,6 +15,10 @@ test('migration enables pgvector, corpus with full-text search and shared quota 
   assert.match(migration, /corpus_passages/);
   assert.match(migration, /tutor_quota_counters/);
   assert.match(migration, /is_active/);
+  // Permissions are reviewed and stored separately per use.
+  for (const column of ['can_link', 'can_index', 'can_send_to_provider', 'can_display']) {
+    assert.match(migration, new RegExp(column));
+  }
 });
 
 test('quota storage holds no emails, transcripts or chat text', () => {

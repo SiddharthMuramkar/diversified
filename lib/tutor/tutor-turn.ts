@@ -1,14 +1,16 @@
+import { parseStatementWidgetInputs, type StatementWidgetInputs } from '../pilot/statement-widget';
 import { checkClaimSupport, resolveCitations, type ResolvedCitation } from './citations';
-import { TUTOR_MODEL, TUTOR_REASONING_EFFORT, type CorpusPassage, type PassagePermissions } from './corpus';
+import { TUTOR_LESSON_ID, TUTOR_MODEL, TUTOR_REASONING_EFFORT, type SentPassage } from './corpus';
 import { TUTOR_LIMITS } from './quota';
-import { parseExplicitFilters } from './retrieval';
 
-export type SentPassage = CorpusPassage & { permissions: PassagePermissions };
+export type { SentPassage };
 
 export type GenerateRequest = {
   readonly lessonId: string;
   readonly question: string;
   readonly passages: readonly SentPassage[];
+  /** Validated current Widget inputs, relevant to this turn only. */
+  readonly widgetInputs?: StatementWidgetInputs;
   readonly model: string;
   readonly reasoningEffort: typeof TUTOR_REASONING_EFFORT;
   readonly maxOutputTokens: number;
@@ -51,6 +53,7 @@ export type TutorTurnDeps = {
 export type TutorTurnInput = {
   readonly lessonId: string;
   readonly question: string;
+  readonly widgetInputs?: unknown;
 };
 
 export type TutorTurnResult =
@@ -70,7 +73,7 @@ export type TutorTurnResult =
       evidence: TutorEvidence;
     };
 
-const SUPPORTED_LESSON = 'company-accounts';
+const SUPPORTED_LESSON = TUTOR_LESSON_ID;
 
 /**
  * One guarded Tutor turn. Verified identity gates every later step; quota is
@@ -98,6 +101,14 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
   }
   if (input.lessonId !== SUPPORTED_LESSON) return finish({ status: 'unsupported_lesson' });
 
+  // Only validated, relevant current Widget inputs may reach the model.
+  let widgetInputs: StatementWidgetInputs | undefined;
+  if (input.widgetInputs !== undefined) {
+    const parsed = parseStatementWidgetInputs(input.widgetInputs);
+    if (!parsed) return finish({ status: 'invalid_request', message: 'Widget inputs were not valid.' });
+    widgetInputs = parsed;
+  }
+
   // Verified WorkOS user id before any search or paid work.
   const userId = await deps.getUserId();
   if (!userId) return finish({ status: 'sign_in_required' });
@@ -108,9 +119,6 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
   try {
     const revision = await deps.getActiveRevision();
     if (!revision) return finish({ status: 'tutor_unavailable' });
-
-    // Explicit filters are computed for observability; the store applies them before ranking.
-    void parseExplicitFilters(input.question, input.lessonId);
 
     let queryEmbedding: number[];
     try {
@@ -132,7 +140,7 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
         {
           status: 'no_evidence',
           message:
-            'I could not find reviewed filing evidence for that in this Lesson yet. Try asking about Trent’s closing inventory, cash or profit for FY 2025–26, or check the statement Widget.',
+            'I could not find reviewed filing evidence for that in this Lesson yet. Try asking about Trent’s closing inventory — for example, “What stock did Trent hold on 31 March?” — or check the statement Widget.',
         },
         evidence,
       );
@@ -144,6 +152,7 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
         lessonId: input.lessonId,
         question: input.question,
         passages,
+        widgetInputs,
         model: TUTOR_MODEL,
         reasoningEffort: TUTOR_REASONING_EFFORT,
         maxOutputTokens: TUTOR_LIMITS.maxOutputTokens,

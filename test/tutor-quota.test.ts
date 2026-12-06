@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TUTOR_LIMITS, checkQuota, hashUserId, quotaCounterKey } from '../lib/tutor/quota';
+import { TUTOR_LIMITS, checkQuota, hashUserId } from '../lib/tutor/quota';
 
 test('quota allows a fresh learner and blocks each exhausted budget', () => {
   const fresh = { accountToday: 0, globalToday: 0, accountActive: 0, globalActive: 0 };
@@ -25,15 +25,12 @@ test('quota allows a fresh learner and blocks each exhausted budget', () => {
 
 test('request and output budgets are bounded constants', () => {
   assert.ok(TUTOR_LIMITS.maxQuestionChars > 0 && TUTOR_LIMITS.maxQuestionChars <= 4000);
-  assert.ok(TUTOR_LIMITS.maxHistoryTurns > 0 && TUTOR_LIMITS.maxHistoryTurns <= 12);
   assert.ok(TUTOR_LIMITS.maxOutputTokens > 0 && TUTOR_LIMITS.maxOutputTokens <= 4000);
 });
 
 test('quota storage keys carry a hashed user id and no email or transcript', () => {
-  const key = quotaCounterKey(hashUserId('user_123'), '2026-12-06');
-  assert.equal(key.scope, 'account');
-  assert.match(key.keyHash, /^[a-f0-9]{64}$/);
-  assert.ok(!JSON.stringify(key).includes('user_123'));
-  assert.ok(!('email' in key) && !('transcript' in key) && !('question' in key));
+  const keyHash = hashUserId('user_123');
+  assert.match(keyHash, /^[a-f0-9]{64}$/);
+  assert.ok(!keyHash.includes('user_123'));
   assert.notEqual(hashUserId('user_123'), hashUserId('user_456'));
 });

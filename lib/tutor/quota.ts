@@ -7,7 +7,6 @@ export const TUTOR_LIMITS = {
   perAccountConcurrent: 1,
   globalConcurrent: 4,
   maxQuestionChars: 1000,
-  maxHistoryTurns: 6,
   maxOutputTokens: 1200,
 } as const;
 
@@ -33,8 +32,4 @@ export function checkQuota(snapshot: QuotaSnapshot, limits: typeof TUTOR_LIMITS 
 /** Quota storage keys on this hash only — never the raw id, email or any chat text. */
 export function hashUserId(userId: string): string {
   return createHash('sha256').update(userId).digest('hex');
-}
-
-export function quotaCounterKey(keyHash: string, windowStart: string) {
-  return { scope: 'account' as const, keyHash, windowStart };
 }
