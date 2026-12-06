@@ -36,9 +36,9 @@ type CashFlowInputs = {
   readonly openingCash: CentiCrore;
 };
 
-const TRENT_ISSUER = 'Trent Limited' as const;
-const TRENT_SCOPE = 'Consolidated · Audited' as const;
-const TRENT_UNIT = '₹ crore' as const;
+export const TRENT_ISSUER = 'Trent Limited' as const;
+export const TRENT_SCOPE = 'Consolidated · Audited' as const;
+export const TRENT_UNIT = '₹ crore' as const;
 const TRENT_BS_PL_URL = 'https://docs.trent-tata.com/Annual_Report_FY_2025-26.pdf#page=213';
 const TRENT_CF_URL = 'https://docs.trent-tata.com/Annual_Report_FY_2025-26.pdf#page=215';
 

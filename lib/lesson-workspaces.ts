@@ -6,7 +6,7 @@ import type { TopicLink } from './site-nav';
 
 // Registered workspaces may be reviewed locally or on Vercel Preview
 // before their Lesson becomes Available.
-export const pilotWorkspaceIds: readonly string[] = ['company-accounts'];
+export const pilotWorkspaceIds: readonly string[] = ['company-accounts', 'when-a-sale-counts'];
 export const lessonWorkspaceIds: readonly string[] = [
   LESSON_ID,
   ...pilotWorkspaceIds,

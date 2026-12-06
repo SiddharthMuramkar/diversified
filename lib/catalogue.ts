@@ -119,15 +119,15 @@ const content: readonly TopicContent[] = [
         status: 'Available',
         minutes: 30,
         goals: [
-          'Tell when a sale counts, even if the customer pays on another day',
-          'Match the cost of filling an order to the sale',
-          'Explain how contracts and equipment can affect more than one period',
+          'Tell when an ordinary goods sale counts using control and delivery around a cutoff',
+          'Distinguish trade receivables from customer advances using Trent’s consolidated disclosures',
+          'Match merchandise cost to the related sale and separate supplier payment from cost',
         ],
         keyIdeas: [
-          'A sale normally counts when the goods or service are delivered. If Kiran Bakes delivers a ₹600 order on Monday and the café pays on Friday, Monday is the sale date.',
-          'The cost of making what you deliver counts alongside the sale. If ingredients bought last week cost ₹250 and go into today’s ₹600 order, today’s profit includes that ₹250 cost.',
-          'When a customer receives the service over time, the company can count revenue as the work is done. A ₹12,000 contract for twelve equal deliveries earns ₹1,000 per delivery.',
-          'The cost of equipment that lasts for years is spread over the time it helps the business. An oven bought for ₹24,000 and used for four years could count as ₹6,000 of depreciation each year.',
+          'Under Trent’s consolidated policy, an ordinary goods sale counts when control passes on delivery — in a hypothetical ₹100 order around a 31 March cutoff, shifting payment alone does not move revenue when delivery stays fixed.',
+          'Delivery before payment creates a trade receivable, whereas payment before delivery creates an advance liability while unsold goods remain in inventory; at 31 March 2026, Trent reported ₹51.14 crore in net trade receivables and ₹6.69 crore in income received in advance.',
+          'Merchandise cost is recognized alongside the related sale, not when a supplier is paid: for FY 2025–26, Trent’s ₹11,496.89 crore purchases of stock-in-trade less ₹232.18 crore inventory adjustment give a derived merchandise-cost subtotal of ₹11,264.71 crore.',
+          'While ordinary retail goods recognize revenue at a point in time, some service or long-term contracts recognize revenue over time — and in a ₹100 order delivered on 2 April after a 30 March receipt, revenue and cost both wait until April.',
         ],
       },
       {
