@@ -19,3 +19,18 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 ## Git worktrees
 
 Create new worktrees inside the primary repository at `.worktrees/<branch>`, using the branch name as the directory name. Keep `.worktrees/` ignored by Git. For example, run `git worktree add -b <branch> .worktrees/<branch>` from the primary checkout.
+
+## Show a browser preview
+
+When the user asks to see a prototype or UI running on the VPS, serve it over the private SSH preview tunnel:
+
+1. **On the VPS:** Serve the preview on `127.0.0.1:3108` and keep the server running for review. If the dedicated preview server is already running, add a distinct preview path without replacing other previews. For standalone HTML, serve a directory containing only preview files: `python3 -m http.server 3108 --bind 127.0.0.1 --directory "$preview_dir"`. Keep the listener loopback-only; do not publish a public preview.
+2. **Verify on the VPS:** Fetch the exact route with `curl -fsS http://127.0.0.1:3108/<preview-path>/` and confirm it serves the intended preview, not just a successful response. Check that the listener is bound to `127.0.0.1:3108`.
+3. **On the user's Mac:** If the tunnel is not already open, give the user this command with their VPS SSH target filled in. They run it on the Mac and keep it open while reviewing:
+
+   ```sh
+   ssh -N -o ExitOnForwardFailure=yes \
+     -L 127.0.0.1:3108:127.0.0.1:3108 user@vps-host
+   ```
+
+   Give the exact browser URL, `http://127.0.0.1:3108/<preview-path>/`, including the verified path. The first address in `-L` is the Mac listener; the second is the VPS listener. Closing SSH stops the forward. A VPS check verifies the server, not the Mac tunnel or browser.
