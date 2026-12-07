@@ -38,6 +38,21 @@
   font-weight: 650;
 }
 
+.panel .who {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The first session check: the panel keeps its height, so nothing jumps. */
+.panel[aria-busy="true"] {
+  min-block-size: calc(max(var(--target), 3rem) + 2 * var(--space-12) + 2px);
+}
+
+.placeholder {
+  color: var(--muted);
+}
+
 .panel :is(a, button).action {
   min-block-size: max(var(--target), 3rem);
   margin-block-start: 0;

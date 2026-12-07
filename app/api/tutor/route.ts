@@ -4,18 +4,16 @@ import { getActiveRevision, reserveQuota, retrievePassages, tutorDatabaseConfigu
 import { handleTutorPost } from "@/lib/tutor/http";
 import { embedText, generateAnswer, tutorProviderConfigured } from "@/lib/tutor/provider";
 import { runTutorTurn } from "@/lib/tutor/tutor-turn";
-import { workosCallback } from "@/lib/workos-tutor-config";
+import { authForHost } from "@/lib/auth/config";
 
 export async function POST(request: NextRequest) {
   return handleTutorPost(request, {
     authenticate: async () => {
-      const callback = workosCallback(request.headers.get("host"));
-      if (!callback) return { userId: null };
-      // Verify the AuthKit cookie directly. Browser content cannot supply an identity.
-      const { authkit, partitionAuthkitHeaders } = await import("@workos-inc/authkit-nextjs");
-      const { session, headers } = await authkit(request, { redirectUri: callback.href });
-      const { responseHeaders } = partitionAuthkitHeaders(request, headers);
-      return { userId: session.user?.id ?? null, headers: responseHeaders };
+      if (!authForHost(request.headers.get("host"))) return { userId: null };
+      // Verify the AuthKit cookie directly. Browser content cannot supply an
+      // identity. Loaded on demand: the SDK is server-only.
+      const { requestUserId } = await import("@/lib/auth/workos");
+      return requestUserId(request);
     },
     configured: () => tutorDatabaseConfigured() && tutorProviderConfigured(),
     run: (userId, input) => runTutorTurn(

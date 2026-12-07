@@ -1,15 +1,20 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useAuth } from "@/app/_auth/auth-provider";
 import type { QuestionContext } from "@/lib/pilot/workbench-state";
 import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { MAX_HISTORY_QUESTION_CHARS } from "@/lib/tutor/history";
 import {
+  awaitSignIn,
   initialTutorState,
+  restoreTutorHandoff,
   retryPending,
   submitQuestion,
   turnFailed,
   turnSucceeded,
+  tutorHandoff,
+  tutorHandoffKey,
   tutorRequestBody,
   type ConfirmedTurn,
   type TutorClientState,
@@ -20,7 +25,7 @@ import workbench from "./pilot-workbench.module.css";
 import styles from "./pilot-tutor.module.css";
 
 const FAILURE_NOTICE: Record<string, string> = {
-  sign_in_required: "Sign in to ask the live Tutor. Your message is kept while this Lesson stays open; signing in or reloading starts a fresh conversation.",
+  sign_in_required: "The live Tutor needs an account, and sign-in isn’t available on this address. Reading, Widgets and the assessment still work.",
   quota_exhausted: "The live Tutor is paused: the question budget is used up. Your message is kept — retry later. Reading, Widgets and the assessment still work.",
   retrieval_unavailable: "The Tutor could not search the filing notes. Your message is kept — please retry.",
   incomplete_response: "The Tutor reply did not complete. Your message is kept — please retry.",
@@ -29,23 +34,97 @@ const FAILURE_NOTICE: Record<string, string> = {
   invalid_request: "The Tutor could not accept this question. Retry it or ask a shorter question.",
 };
 
-/** Lesson-owned conversation state is shared by the transcript and anchored composer.
- * Each question carries what the Widget panes show at the moment it is sent. */
+type ActiveTutorTurn = {
+  controller: AbortController;
+  retryIfExpired?: TutorRequest;
+};
+
+function takeHandoff(key: string): string | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function keepHandoff(key: string, value: string | null) {
+  try {
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Private mode or full storage: only the question across the redirect is lost.
+  }
+}
+
+/**
+ * Lesson-owned conversation state is shared by the transcript and anchored
+ * composer. Each question carries what the Widget panes show at the moment it
+ * is sent. A signed-out question waits for sign-in and then sends as is;
+ * across a provider redirect it is handed over once through sessionStorage,
+ * and there it takes the panes on screen when it is sent. Signing out clears
+ * the conversation.
+ */
 export function usePilotTutorConversation(workspace?: QuestionContext, lessonId: string = TUTOR_LESSON_ID, onCompleted?: (payload: Extract<TutorTurnResult,{status:"completed"}>, request: TutorRequest) => void) {
+  const { auth, whenSettled, refresh, onSignedOut, onRedirect } = useAuth();
   const [state, setState] = useState<TutorClientState>(initialTutorState);
+  const [draft, setDraft] = useState("");
 
   const coaching = useRef<(() => void) | undefined>(undefined);
-  const inFlight = useRef(false);
+  const inFlight = useRef<ActiveTutorTurn | null>(null);
+  // The committed state, for callbacks that run later (after sign-in, before a redirect).
+  const latest = useRef({ state, draft, workspace });
+  useEffect(() => {
+    latest.current = { state, draft, workspace };
+  });
+
+  // Back from a provider: restore the conversation once. Nothing sends itself.
+  useEffect(() => {
+    const restored = restoreTutorHandoff(takeHandoff(tutorHandoffKey(lessonId)), Date.now());
+    if (!restored) return;
+    setState(restored.state);
+    setDraft(restored.draft);
+  }, [lessonId]);
+
+  useEffect(() => onRedirect(() => {
+    const { state: current, draft: currentDraft } = latest.current;
+    keepHandoff(tutorHandoffKey(lessonId), tutorHandoff(current, currentDraft, Date.now()));
+  }), [onRedirect, lessonId]);
+
+  // A shared device: the next person does not see this conversation.
+  useEffect(() => onSignedOut((reason) => {
+    const pending = inFlight.current;
+    inFlight.current = null;
+    pending?.controller.abort();
+    coaching.current = undefined;
+    // Preserve only the current unsent question on expiry, not private history.
+    const retry = reason === "expired" && pending?.retryIfExpired;
+    setState(retry ? awaitSignIn(initialTutorState(), { ...retry, history: [] }) : initialTutorState());
+    setDraft("");
+    keepHandoff(tutorHandoffKey(lessonId), null);
+  }), [onSignedOut, lessonId]);
 
   async function send(request: TutorRequest) {
-    inFlight.current = true;
+    const active: ActiveTutorTurn = { controller: new AbortController() };
+    const { signal } = active.controller;
+    inFlight.current = active;
     try {
+      // A session check (and token refresh) in flight finishes first.
+      const auth = await whenSettled();
+      if (signal.aborted) return;
+      if (auth.status === "signed-out") {
+        setState((prev) => awaitSignIn(prev));
+        return;
+      }
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(tutorRequestBody(lessonId, request)),
+        signal,
       });
       const payload = (await response.json()) as TutorTurnResult;
+      if (signal.aborted) return;
       if (response.ok && payload.status === "completed" && typeof payload.answer === "string" && payload.answer.trim() && Array.isArray(payload.citations)) {
         onCompleted?.(payload, request);
         coaching.current?.();
@@ -59,34 +138,48 @@ export function usePilotTutorConversation(workspace?: QuestionContext, lessonId:
         } else {
           setState((prev) => turnSucceeded(prev, { question: request.question, answer: payload.message, citations: [] }));
         }
+      } else if (payload.status === "sign_in_required") {
+        // The session ended since the page loaded: keep the question and let
+        // the header catch up.
+        active.retryIfExpired = request;
+        const current = await refresh({ force: true });
+        if (signal.aborted) return;
+        setState((prev) => current.status === "unavailable"
+          ? turnFailed(prev, FAILURE_NOTICE.sign_in_required)
+          : awaitSignIn(prev));
       } else {
         setState((prev) => turnFailed(prev, FAILURE_NOTICE[payload.status] ?? FAILURE_NOTICE.tutor_unavailable));
       }
     } catch {
-      setState((prev) => turnFailed(prev, FAILURE_NOTICE.tutor_unavailable));
+      if (!signal.aborted) setState((prev) => turnFailed(prev, FAILURE_NOTICE.tutor_unavailable));
     } finally {
-      inFlight.current = false;
+      if (inFlight.current === active) inFlight.current = null;
     }
   }
 
   function submit(question: string, onCompletedCoaching?: () => void): boolean {
     if (inFlight.current || !question.trim()) return false;
     coaching.current = onCompletedCoaching;
-    const { state: next, requestToSend } = submitQuestion(state, question, workspace);
+    const { state: next, requestToSend } = submitQuestion(latest.current.state, question, latest.current.workspace);
+    if (auth.status === "signed-out") {
+      setState(awaitSignIn(next, requestToSend));
+      return true;
+    }
     setState(next);
     void send(requestToSend);
     return true;
   }
 
+  /** Sends the kept question again; also what runs once the learner signs in. */
   function retry() {
     if (inFlight.current) return;
-    const { state: next, requestToSend } = retryPending(state);
+    const { state: next, requestToSend } = retryPending(latest.current.state, latest.current.workspace);
     if (!requestToSend) return;
     setState(next);
     void send(requestToSend);
   }
 
-  return { state, submit, retry, lessonId };
+  return { state, submit, retry, lessonId, draft, setDraft };
 }
 
 type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
@@ -167,7 +260,11 @@ export function PilotTutorTranscript({ state, marker, belowAnswer }: {
         <article key={state.confirmed.length} ref={pendingRef} className={workbench.tutorTurn}>
           <p className={styles.question}>You · {state.pending.question}</p>
           <p className={workbench.metaLine}>
-            {state.sending ? "Asking the Tutor…" : "Not answered yet — your question is kept for retry."}
+            {state.sending
+              ? "Asking the Tutor…"
+              : state.awaitingSignIn
+                ? "Not sent yet — it sends once you’re signed in."
+                : "Not answered yet — your question is kept for retry."}
           </p>
         </article>
       )}
@@ -176,10 +273,13 @@ export function PilotTutorTranscript({ state, marker, belowAnswer }: {
 }
 
 /** Only the input, draft and retry controls live in the anchored composer rail. */
-export default function PilotTutorComposer({ state, submit, retry, lessonId }: TutorConversation) {
-  const [draft, setDraft] = useState("");
+export default function PilotTutorComposer({ state, submit, retry, lessonId, draft, setDraft }: TutorConversation) {
+  const { auth, openSignIn } = useAuth();
+  const input = useRef<HTMLTextAreaElement>(null);
   const questionId = useId();
   const hintId = `${questionId}-hint`;
+  const waiting = state.awaitingSignIn && state.pending !== null;
+  const unavailable = state.sending || waiting || !draft.trim();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -188,10 +288,32 @@ export default function PilotTutorComposer({ state, submit, retry, lessonId }: T
     if (submit(draft)) setDraft("");
   }
 
+  function signInToSend() {
+    // An email-code sign-in happens over this page: the question then sends
+    // by itself and focus comes back here for the next one.
+    openSignIn({ onSignedIn: retry, focusAfter: () => input.current });
+  }
+
   return (
     <div className={styles.composer}>
       <p id={hintId} className={styles.hint}>Ask follow-ups in your own words. Optional Checkpoints do not count toward completion.</p>
-      {state.notice && (
+      {waiting ? (
+        <div className={styles.notice} role="status">
+          {auth.status === "signed-in" ? (
+            <>
+              <span>You’re signed in. Your question is ready to send.</span>
+              <button type="button" className={styles.ask} onClick={retry}>Send your question</button>
+            </>
+          ) : (
+            <>
+              <span>Sign in to send this question. It’s kept here and sends as soon as you’re in.</span>
+              <button type="button" className={styles.ask} onClick={signInToSend} disabled={auth.status !== "signed-out"}>
+                Sign in to send
+              </button>
+            </>
+          )}
+        </div>
+      ) : state.notice && (
         <div className={styles.notice} role="alert">
           <span>{state.notice}</span>
           {state.pending && (
@@ -206,6 +328,7 @@ export default function PilotTutorComposer({ state, submit, retry, lessonId }: T
           Ask the Tutor about this Lesson
         </label>
         <textarea
+          ref={input}
           id={questionId}
           name="question"
           aria-describedby={hintId}
@@ -217,14 +340,15 @@ export default function PilotTutorComposer({ state, submit, retry, lessonId }: T
           required
           rows={2}
         />
-        {/* Unavailable while the Tutor answers or the draft is empty, but never `disabled`:
-            a disabled button drops the keyboard focus it holds to the page. */}
+        {/* Unavailable while the Tutor answers, while a question waits for sign-in, or while
+            the draft is empty, but never `disabled`: a disabled button drops the keyboard
+            focus it holds to the page. */}
         <button
           type="submit"
           className={styles.ask}
-          aria-disabled={state.sending || !draft.trim()}
+          aria-disabled={unavailable}
           onClick={(event) => {
-            if (state.sending || !draft.trim()) event.preventDefault();
+            if (unavailable) event.preventDefault();
           }}
         >
           {state.notice && state.pending ? "Ask new question" : "Ask Tutor"}

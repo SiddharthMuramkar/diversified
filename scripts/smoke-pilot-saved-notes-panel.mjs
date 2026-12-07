@@ -144,6 +144,8 @@ try {
       await panel.getByRole('listitem').nth(1).getByRole('button',{name:'Delete'}).click();
       await page.waitForFunction(() => /· 1$/.test(document.querySelector('.lesson-bar [aria-controls="saved-notes"]').textContent));
       assert.equal(await panel.getByRole('listitem').count(), 1);
+      // The list updates at once; the pane leaves in the View Transition that follows.
+      await t.bottom.waitFor({state:'detached'});
       assert.equal(await t.bottom.count(), 0, 'no pane is left showing the deleted note');
       assert.equal(await t.announced(), 'Note deleted. The bottom Widget pane that showed it closed.');
       assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-note-caption')), true, 'focus moves to the remaining note');

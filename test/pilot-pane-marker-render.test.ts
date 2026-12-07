@@ -75,7 +75,7 @@ test('the transcript shows a message\'s marker beside its "Tutor" label, before 
       { question: 'What is inventory?', answer: 'Synthetic answer one.', citations: [], turnId: 'turn-1' },
       { question: 'Thanks', answer: 'Synthetic answer two.', citations: [], turnId: 'turn-2' },
     ],
-    pending: null, sending: false, notice: null,
+    pending: null, sending: false, notice: null, awaitingSignIn: false,
   };
   const html = renderToStaticMarkup(createElement(PilotTutorTranscript, {
     state,

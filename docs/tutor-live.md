@@ -18,8 +18,8 @@ Production PostgreSQL is self-hosted on the VPS. See [VPS database operations](t
    psql "$DATABASE_URL" -f db/migrations/0001_tutor_corpus.sql
    ```
 
-2. Set `DATABASE_URL`, `OPENAI_API_KEY` and the WorkOS variables from
-   [`.env.example`](../.env.example) and [WorkOS setup](workos-auth.md).
+2. Set `DATABASE_URL`, `OPENAI_API_KEY` and the sign-in variables from
+   [`.env.example`](../.env.example) and [sign-in setup](workos-auth.md).
    Provider project spending limits remain the backstop for the app quotas.
 3. Seed the approved corpus (full 3,072-dimensional embeddings; activation is
    atomic, so a failed seed leaves the previous revision live):
@@ -41,7 +41,7 @@ Production PostgreSQL is self-hosted on the VPS. See [VPS database operations](t
 
 ## Walk through the actual Lesson
 
-Open `/topics/numbers-and-stats/company-accounts` on the configured WorkOS
+Open `/topics/numbers-and-stats/company-accounts` on the configured sign-in
 origin, sign in, and confirm the revised corpus is active. Use the following
 public walkthrough prompts from issue #16; these are test cases, not a script
 the Tutor must recite.
@@ -195,13 +195,13 @@ live run can add one natural failure (step 6).
    Production deployments are manual (`vercel.json` turns off Git
    deployments): deploy that exact commit to production on the canonical
    origin ([WorkOS](workos-auth.md)), and record the commit and the deployment
-   ID. Do not reuse production auth on preview URLs. Confirm sign-in renders
-   with `node scripts/smoke-tutor-sign-in.mjs <canonical origin>`.
+   ID. Do not reuse production auth on preview URLs. Confirm sign-in works
+   with `node scripts/smoke-auth.mjs <canonical origin>` (it sends no email).
 2. **Confirm the Tutor is live.** The corpus must be seeded and active
    ([VPS database operations](tutor-postgres-vps.md), walkthrough step 1).
-   Sign in through hosted WorkOS as a learner account you control. Quota is 20
-   turns per account per day: the sequence below needs about 12, so leave
-   room for a rephrase or two. Your first turn's `tutor_turn` line must show a
+   Sign in on the Lesson page (email code or a provider) as a learner account
+   you control. Quota is 20 turns per account per day: the sequence below
+   needs about 12, so leave room for a rephrase or two. Your first turn's `tutor_turn` line must show a
    non-null `revision`, a `providerResponseId`, `providerStatus: "completed"`
    and `status: "completed"`; otherwise stop and fix the setup.
 3. **Prepare the browser.** Desktop Safari on the MacBook (then repeat any

@@ -21,20 +21,20 @@ registerHooks({
   },
 });
 
-const idle: TutorClientState = { confirmed: [], pending: null, sending: false, notice: null };
-const sending: TutorClientState = { confirmed: [], pending: { question: 'Why did cash fall?' } as TutorClientState['pending'], sending: true, notice: null };
+const idle: TutorClientState = { confirmed: [], pending: null, sending: false, notice: null, awaitingSignIn: false };
+const sending: TutorClientState = { ...idle, pending: { question: 'Why did cash fall?' } as TutorClientState['pending'], sending: true };
 
-async function askButton(state: TutorClientState) {
+async function askButton(state: TutorClientState, draft = '') {
   const { default: PilotTutorComposer } = await import('../app/pilot-tutor-composer');
-  const html = renderToStaticMarkup(createElement(PilotTutorComposer, { state, submit: () => true, retry: () => {}, lessonId: TUTOR_LESSON_ID }));
+  const html = renderToStaticMarkup(createElement(PilotTutorComposer, { state, submit: () => true, retry: () => {}, lessonId: TUTOR_LESSON_ID, draft, setDraft: () => {} }));
   const button = /<button type="submit"[^>]*>Ask Tutor<\/button>/.exec(html)?.[0];
   assert.ok(button, 'the Ask Tutor button renders');
   return button;
 }
 
 test('"Ask Tutor" is marked unavailable, not disabled, while the Tutor answers and while the draft is empty', async () => {
-  for (const [why, state] of [['while sending', sending], ['with an empty draft', idle]] as const) {
-    const button = await askButton(state);
+  for (const [why, state, draft] of [['while sending a question, with a new draft typed', sending, 'Next question'], ['with an empty draft', idle, '']] as const) {
+    const button = await askButton(state, draft);
     assert.match(button, /aria-disabled="true"/, `${why}: it says it cannot send`);
     assert.doesNotMatch(button, /\sdisabled=""/, `${why}: it stays focusable, so focus never falls to the page`);
   }

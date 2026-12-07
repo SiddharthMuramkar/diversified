@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  TUTOR_HANDOFF_TTL_MS,
+  awaitSignIn,
   initialTutorState,
+  restoreTutorHandoff,
   retryPending,
   submitQuestion,
   tutorRequestBody,
   turnFailed,
   turnSucceeded,
+  tutorHandoff,
+  tutorHandoffKey,
 } from '../lib/tutor/client-state';
 import { applyWorkbenchEvent, initialWorkbenchState, selectPanes, selectQuestionContext } from '../lib/pilot/workbench-state';
 import { PILOT_LESSON1, PILOT_LESSON2 } from '../lib/pilot/lesson-data';
@@ -98,4 +103,102 @@ test('the posted body carries the pane summary but never the browser-only mark',
   });
   const plain = submitQuestion(initialTutorState(), 'Why?').requestToSend;
   assert.deepEqual(tutorRequestBody('company-accounts', plain), { lessonId: 'company-accounts', question: 'Why?', history: [] });
+});
+
+test('a signed-out question waits for sign-in and then sends unchanged', () => {
+  let state = submitQuestion(initialTutorState(), TURN.question).state;
+  state = turnSucceeded(state, TURN);
+  const { requestToSend } = submitQuestion(state, 'And in 2025?');
+  const waiting = awaitSignIn(state, requestToSend);
+  assert.equal(waiting.awaitingSignIn, true);
+  assert.equal(waiting.sending, false);
+  assert.equal(waiting.pending, requestToSend);
+
+  const retry = retryPending(waiting);
+  assert.equal(retry.requestToSend, requestToSend);
+  assert.equal(retry.state.awaitingSignIn, false);
+  assert.equal(retry.state.sending, true);
+});
+
+test('a refused send (401) keeps the pending question and waits for sign-in', () => {
+  const sent = submitQuestion(initialTutorState(), TURN.question).state;
+  const waiting = awaitSignIn(sent);
+  assert.equal(waiting.pending?.question, TURN.question);
+  assert.equal(waiting.awaitingSignIn, true);
+  assert.equal(turnFailed(waiting, 'Provider failed.').awaitingSignIn, false);
+});
+
+test('a signed-out question keeps the panes it was asked about when it sends on the same page', () => {
+  const opening = initialWorkbenchState(PILOT_LESSON1);
+  const asked = selectQuestionContext(opening);
+  const { state, requestToSend } = submitQuestion(initialTutorState(), 'Why is cash different?', asked);
+  const waiting = awaitSignIn(state, requestToSend);
+  const key = selectPanes(opening)[0].key;
+  const now = selectQuestionContext(applyWorkbenchEvent(opening, { type: 'edit', pane: key, inputs: { statement: 'cash', compareYears: true } }));
+
+  const retry = retryPending(waiting, now);
+  assert.equal(retry.requestToSend, requestToSend);
+  assert.equal(retry.requestToSend?.paneSummary, asked.paneSummary);
+  assert.equal(retry.requestToSend?.askedAt, asked.askedAt);
+});
+
+test('a sign-in redirect hands over the conversation, pending question and draft once', () => {
+  const now = Date.parse('2026-12-07T10:00:00Z');
+  let state = submitQuestion(initialTutorState(), TURN.question).state;
+  state = turnSucceeded(state, TURN);
+  const asked = selectQuestionContext(initialWorkbenchState(PILOT_LESSON1));
+  const { requestToSend } = submitQuestion(state, 'Why is cash different?', asked);
+  state = awaitSignIn(state, requestToSend);
+
+  const raw = tutorHandoff(state, 'Draft follow-up', now);
+  assert.ok(raw);
+  const restored = restoreTutorHandoff(raw, now + 60_000);
+  // The panes start afresh with the page: their summary and mark stay behind.
+  assert.deepEqual(restored?.state, { ...state, pending: { question: requestToSend.question, history: requestToSend.history } });
+  assert.equal(restored?.draft, 'Draft follow-up');
+  assert.equal(restored?.state.sending, false, 'nothing sends itself after a page load');
+  assert.equal(tutorHandoffKey('company-accounts'), 'dv-tutor-handoff:company-accounts');
+});
+
+test('a question handed across a redirect sends with the panes on screen and retries with them', () => {
+  const now = Date.parse('2026-12-07T10:00:00Z');
+  const asked = selectQuestionContext(initialWorkbenchState(PILOT_LESSON1));
+  const { state, requestToSend } = submitQuestion(initialTutorState(), 'Why is cash different?', asked);
+  const restored = restoreTutorHandoff(tutorHandoff(awaitSignIn(state, requestToSend), '', now), now)!;
+  assert.equal(restored.state.awaitingSignIn, true);
+
+  const reloaded = initialWorkbenchState(PILOT_LESSON1);
+  const shown = selectQuestionContext(reloaded);
+  const sent = retryPending(restored.state, shown);
+  assert.deepEqual(sent.requestToSend, {
+    question: 'Why is cash different?',
+    history: [],
+    paneSummary: shown.paneSummary,
+    askedAt: shown.askedAt,
+  });
+  assert.equal(sent.state.pending, sent.requestToSend);
+
+  const key = selectPanes(reloaded)[0].key;
+  const later = selectQuestionContext(applyWorkbenchEvent(reloaded, { type: 'edit', pane: key, inputs: { statement: 'cash', compareYears: true } }));
+  assert.equal(retryPending(turnFailed(sent.state, 'Provider failed.'), later).requestToSend, sent.requestToSend);
+});
+
+test('an empty conversation is not handed over', () => {
+  assert.equal(tutorHandoff(initialTutorState(), '   ', 0), null);
+});
+
+test('a stale, future, malformed or tampered handoff is ignored', () => {
+  const now = Date.parse('2026-12-07T10:00:00Z');
+  const raw = tutorHandoff(turnSucceeded(submitQuestion(initialTutorState(), TURN.question).state, TURN), '', now)!;
+  assert.ok(restoreTutorHandoff(raw, now));
+  assert.equal(restoreTutorHandoff(raw, now + TUTOR_HANDOFF_TTL_MS + 1), null);
+  assert.equal(restoreTutorHandoff(raw, now - 1), null);
+  assert.equal(restoreTutorHandoff('{', now), null);
+  assert.equal(restoreTutorHandoff(null, now), null);
+  const tampered = JSON.parse(raw);
+  tampered.confirmed[0].citations[0].filingUrl = 'javascript:alert(1)';
+  assert.equal(restoreTutorHandoff(JSON.stringify(tampered), now), null);
+  const oversized = JSON.parse(raw);
+  oversized.draft = 'x'.repeat(5000);
+  assert.equal(restoreTutorHandoff(JSON.stringify(oversized), now), null);
 });
