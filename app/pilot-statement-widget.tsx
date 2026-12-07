@@ -31,9 +31,7 @@ type StatementWidgetContext = {
   inputs: StatementWidgetInputs;
   updateInputs: (patch: Partial<StatementWidgetInputs>) => void;
   variant: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 };
 
 const WidgetContext = createContext<StatementWidgetContext | null>(null);
@@ -67,7 +65,7 @@ function TrentAccountsStatementView({
   statement: TrentStatementKey;
   compareYears: boolean;
 }) {
-  const { annotation, inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useStatementContext();
+  const { annotation, inputs, updateInputs, variant, onReset } = useStatementContext();
   const pinned = variant === "pinned";
   const selectId = useId();
   const view = resolveTrentStatementView({ statement, compareYears });
@@ -130,18 +128,11 @@ function TrentAccountsStatementView({
         </div>
       </div>
 
-      {!pinned && (onPin || onReset) && (
+      {!pinned && onReset && (
         <div className={styles.widgetActions}>
-          {onPin && (
-            <button type="button" className={styles.toggleButton} onClick={onPin}>
-              {pinActionLabel ?? "Pin this view"}
-            </button>
-          )}
-          {onReset && (
-            <button type="button" className={styles.toggleButton} onClick={onReset}>
-              Reset live view
-            </button>
-          )}
+          <button type="button" className={styles.toggleButton} onClick={onReset}>
+            Reset live view
+          </button>
         </div>
       )}
 
@@ -232,23 +223,19 @@ export default function PilotStatementWidget({
   inputs,
   onPatch,
   variant = "live",
-  onPin,
   onReset,
-  pinActionLabel,
 }: {
   annotation?: Annotation | null;
   inputs: StatementWidgetInputs;
   onPatch?: (patch: Partial<StatementWidgetInputs>) => void;
   variant?: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 }) {
   const spec = buildTrentStatementSpec(inputs);
 
   return (
     <WidgetContext.Provider
-      value={{ annotation, inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
+      value={{ annotation, inputs, updateInputs: onPatch ?? (() => {}), variant, onReset }}
     >
       <JSONUIProvider registry={registry}>
         <Renderer spec={spec} registry={registry} />
@@ -263,17 +250,13 @@ export function PilotComposedStatementWidget({
   inputs,
   onYearChange,
   variant = "live",
-  onPin,
   onReset,
-  pinActionLabel,
 }: {
   selection: StatementComposedSelection;
   inputs: ComposedStatementInputs;
   onYearChange?: (year: TrentYear) => void;
   variant?: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 }) {
   const spec = buildComposedStatementSpec(selection, inputs);
   return (
@@ -282,9 +265,7 @@ export function PilotComposedStatementWidget({
       year={inputs.year}
       onYearChange={onYearChange}
       variant={variant}
-      onPin={onPin}
       onReset={onReset}
-      pinActionLabel={pinActionLabel}
     >
       <JSONUIProvider registry={registry}>
         <Renderer spec={spec} registry={registry} />

@@ -23,6 +23,7 @@ import {
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
 import { PILOT_LESSON2 } from "@/lib/pilot/lesson-data";
+import { widgetTitle } from "@/lib/pilot/pane-titles";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
@@ -88,9 +89,11 @@ export default function PilotLesson2Workspace({
       key: pane.key,
       position: pane.position,
       view: pane.view,
+      widgetTitle: widgetTitle(selection),
       regionLabel: pane.view === "pinned" ? "Pinned ₹100 order timing view" : "Hypothetical ₹100 order timing Widget",
       feedback: workbench.feedback(pane.position, conversation.submit, sending),
       renderKey: pane.renderKey,
+      ...(pane.view === "live" && { onPin: () => workbench.pin(pane.key), pinLabel: pane.pinActionLabel }),
       onClose: () => workbench.close(pane.key),
       onRendered: () => workbench.rendered(pane.key),
       onRenderFailure: () => workbench.renderFailed(pane.key),
@@ -99,8 +102,6 @@ export default function PilotLesson2Workspace({
           inputs={pane.inputs}
           composition={composition}
           onPatch={(patch) => workbench.edit(pane.key, { ...pane.inputs, ...patch })}
-          pinActionLabel={pane.pinActionLabel}
-          onPin={() => workbench.pin(pane.key)}
           onReset={() => workbench.edit(pane.key, pane.resetInputs)}
         />
       ) : (

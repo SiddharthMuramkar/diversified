@@ -56,9 +56,12 @@ test('PilotLesson2Workspace opens with one Widget pane on the default scenario a
   assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
   assert.doesNotMatch(html, /aria-orientation="horizontal"/);
   assert.match(html, /id="widget-pane-announcements"/);
-  assert.match(html, /aria-label="Close Widget"/);
-  assert.match(html, /Pin this view/);
+  assert.match(html, /<h2 id="widget-pane-title"[^>]*>Sale timing<\/h2>/);
+  assert.match(html, /aria-label="Close Sale timing"/);
+  assert.equal(html.match(/aria-label="Pin this view"/g)?.length, 1, 'one pin, in the title bar');
+  assert.ok(html.indexOf('aria-label="Pin this view"') < html.indexOf('aria-label="Hypothetical ₹100 order timing Widget"'), 'pin sits above the Widget');
   assert.match(html, /Reset live view/);
+  assert.match(html, /href="#widget-pane-title">Jump to Sale timing ↓/);
   assert.match(html, /Start Final assessment/);
   assert.match(html, /Ask the Tutor about this Lesson/);
   assert.match(html, /Optional Checkpoints do not count toward completion/);
@@ -101,18 +104,17 @@ test('PilotSaleTimingWidget renders all three hypothetical ₹100 scenarios thro
   assert.match(s3Html, /2 April delivery releases the ₹100 advance liability/);
 });
 
-test('PilotSaleTimingWidget live view offers Pin and Reset, pinned view is a disabled fixed snapshot', async () => {
+test('PilotSaleTimingWidget live view offers Reset, pinned view is a disabled fixed snapshot', async () => {
   const { default: PilotSaleTimingWidget } = await import('../app/pilot-sale-timing-widget');
 
   const liveHtml = renderToStaticMarkup(
     createElement(PilotSaleTimingWidget, {
       inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' },
       onPatch: () => {},
-      onPin: () => {},
       onReset: () => {},
     }),
   );
-  assert.match(liveHtml, /Pin this view/);
+  assert.doesNotMatch(liveHtml, /Pin this view/, 'the pin is in the pane title bar');
   assert.match(liveHtml, /Reset live view/);
 
   const pinnedHtml = renderToStaticMarkup(

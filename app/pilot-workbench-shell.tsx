@@ -4,6 +4,7 @@ import {
   Component,
   Fragment,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -23,6 +24,7 @@ import {
   splitPercent,
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
+import { paneTitles } from "@/lib/pilot/pane-titles";
 import styles from "./pilot-workbench.module.css";
 
 class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>void;onRendered:()=>void},{failed:boolean}> {
@@ -112,25 +114,59 @@ export function usePilotAssessmentProgress<Progress>({
   };
 }
 
-function PaneIcon({ kind }: { kind: "tutor" | "widget" | "pin" }) {
+/** Stroke icons drawn on a 16-unit grid; CSS sets their size (--wb-icon). */
+const iconPaths = {
+  tutor: "M2.5 3.5h11v7H7l-3 2v-2H2.5zM5.5 7h5",
+  widget: "M2.5 3h11v10h-11zM2.5 6h11M6 6v7",
+  pinned: "M4 2.5h8v11l-4-2.6-4 2.6z",
+  pin: "M9.6 1.9 14.1 6.4M10.7 3 6.6 6.1 3.9 6.4l5.7 5.7.3-2.7 3.1-4.1M6.7 9.3 2.3 13.7",
+  close: "m3.6 3.6 8.8 8.8m0-8.8-8.8 8.8",
+} as const;
+
+function PaneIcon({ kind }: { kind: keyof typeof iconPaths }) {
   return (
-    <svg className={styles.paneIcon} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-      {kind === "tutor" && (
-        <>
-          <path d="M2.5 3.5h11v7H7l-3 2v-2H2.5z" stroke="currentColor" strokeLinejoin="round" />
-          <path d="M5.5 7h5" stroke="currentColor" strokeLinecap="round" />
-        </>
-      )}
-      {kind === "widget" && (
-        <>
-          <rect x="2.25" y="2.5" width="11.5" height="11" rx="1.5" stroke="currentColor" />
-          <path d="M2.5 6h11M6 6v7" stroke="currentColor" />
-        </>
-      )}
-      {kind === "pin" && (
-        <path d="M3 4.5h10v7H3zM5.5 7.25h5m-5 2h3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-      )}
+    <svg className={styles.paneIcon} aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none"
+      stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d={iconPaths[kind]} />
     </svg>
+  );
+}
+
+/** A quiet icon button in a pane's title bar: muted until hover or focus, a full
+ * 2.75rem target, and a tooltip on hover or keyboard focus that Escape dismisses.
+ * The tooltip repeats the name, so it is hidden from assistive technology unless
+ * it says more, in which case it describes the button. */
+function IconButton({
+  icon,
+  label,
+  tooltip = label,
+  onClick,
+}: {
+  icon: "pin" | "close";
+  label: string;
+  tooltip?: string;
+  onClick: () => void;
+}) {
+  const tooltipId = useId();
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <span className={styles.iconTip} data-dismissed={dismissed || undefined} onPointerLeave={() => setDismissed(false)}>
+      <button
+        type="button"
+        className={styles.iconButton}
+        data-icon={icon}
+        aria-label={label}
+        aria-describedby={tooltip === label ? undefined : tooltipId}
+        onClick={onClick}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setDismissed(true);
+        }}
+        onBlur={() => setDismissed(false)}
+      >
+        <PaneIcon kind={icon} />
+      </button>
+      <span className={styles.tooltip} id={tooltipId} aria-hidden="true">{tooltip}</span>
+    </span>
   );
 }
 
@@ -255,11 +291,17 @@ export type ShellWidgetPane = {
   key: string;
   position: "top" | "bottom";
   view: "live" | "pinned";
+  /** The name of the Widget the pane holds; the title bar and close button use it. */
+  widgetTitle: string;
   /** Names the pane's scroll region. */
   regionLabel: string;
   feedback: ReactNode;
   /** A new value mounts the pane's Widget afresh. */
   renderKey: string;
+  /** Pins the pane's live view; a Pinned view has no pin. */
+  onPin?: () => void;
+  /** What pinning does here, shown in the pin's tooltip ("Replace pinned view" when it replaces one). */
+  pinLabel?: string;
   onClose: () => void;
   onRendered: () => void;
   onRenderFailure: () => void;
@@ -275,8 +317,6 @@ function splitTracks(first: string, second: string, firstPx: number | null, open
 }
 
 const paneId = (position: ShellWidgetPane["position"]) => (position === "top" ? "widget-pane" : "widget-pane-bottom");
-const paneTitle = ({ position, view }: Pick<ShellWidgetPane, "position" | "view">) =>
-  view === "pinned" ? "Pinned view" : position === "top" ? "Widget" : "Widget below";
 
 /** Shared pilot Lesson workspace: the Tutor beside one or two Widget panes, top then bottom. */
 export default function PilotWorkbenchShell({
@@ -314,6 +354,7 @@ export default function PilotWorkbenchShell({
   /** The element that last had focus in the Widget column, and the pane it was in. */
   const focused = useRef<{ element: Element; pane: string | null } | null>(null);
   const [top, bottom] = panes;
+  const titles = paneTitles(panes);
   const [widthFraction, setWidthFraction] = useState<number>(OPENING_SPLIT.tutorWidth);
   const [heightFraction, setHeightFraction] = useState<number>(OPENING_SPLIT.topPaneHeight);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
@@ -425,9 +466,11 @@ export default function PilotWorkbenchShell({
               <PaneIcon kind="tutor" />
               <h2 id="tutor-pane-title">Tutor</h2>
             </div>
-            <a className={styles.jumpLink} href={top ? "#widget-pane-title" : "#widget-closed"}>
-              Jump to Widget ↓
-            </a>
+            <div className={styles.paneJumps}>
+              <a className={styles.jumpLink} href={top ? "#widget-pane-title" : "#widget-closed"}>
+                Jump to {top ? titles[0] : "Widget closed"} ↓
+              </a>
+            </div>
           </header>
 
           <div
@@ -502,7 +545,7 @@ export default function PilotWorkbenchShell({
 
           {panes.map((pane, index) => {
             const id = paneId(pane.position);
-            const title = paneTitle(pane);
+            const title = titles[index];
             const below = index === 0 ? bottom : undefined;
             return (
               <Fragment key={pane.key}>
@@ -515,7 +558,7 @@ export default function PilotWorkbenchShell({
                     onReset={() => setHeightFraction(OPENING_SPLIT.topPaneHeight)}
                     labelledBy="widget-pane-title"
                     controls="widget-pane widget-pane-bottom"
-                    firstLabel={paneTitle(top)}
+                    firstLabel={titles[0]}
                     secondLabel={title}
                     helpId="height-resize-help"
                   />
@@ -523,22 +566,19 @@ export default function PilotWorkbenchShell({
                 <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key}>
                   <header className={styles.paneHead}>
                     <div className={styles.paneName}>
-                      <PaneIcon kind={pane.view === "pinned" ? "pin" : "widget"} />
+                      <PaneIcon kind={pane.view === "pinned" ? "pinned" : "widget"} />
                       <h2 id={`${id}-title`} tabIndex={-1}>{title}</h2>
                     </div>
-                    <div className={styles.paneHeadActions}>
-                      <button
-                        type="button"
-                        className={styles.closeButton}
-                        aria-label={`Close ${title}`}
-                        title={`Close ${title}`}
-                        onClick={pane.onClose}
-                      >
-                        <span aria-hidden="true">×</span>
-                      </button>
+                    <div className={styles.paneActions}>
+                      {pane.onPin && (
+                        <IconButton icon="pin" label="Pin this view" tooltip={pane.pinLabel} onClick={pane.onPin} />
+                      )}
+                      <IconButton icon="close" label={`Close ${title}`} onClick={pane.onClose} />
+                    </div>
+                    <div className={styles.paneJumps}>
                       {below && (
                         <a className={styles.jumpLink} href={`#${paneId(below.position)}-title`}>
-                          Jump to {paneTitle(below)} ↓
+                          Jump to {titles[1]} ↓
                         </a>
                       )}
                       <a className={styles.jumpLink} href="#tutor-pane">

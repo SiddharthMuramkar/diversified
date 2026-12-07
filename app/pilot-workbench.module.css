@@ -20,6 +20,12 @@
     --wb-gutter: 0.55rem;
     --wb-radius: 0.65rem;
     --wb-control-radius: 0.35rem;
+    /* Pane chrome: starting values from the pane prototype (#42). */
+    --wb-title-bar: 2.75rem;
+    --wb-hit: 2.75rem;
+    --wb-icon: 1rem;
+    /* The Tutor's reading measure; spec #41 keeps it at about 68ch or less. */
+    --wb-tutor-measure: 64ch;
   }
 
   :global([data-theme="light"] body:has(main .pilot-workspace-page)),
@@ -125,34 +131,90 @@
   white-space: nowrap;
 }
 
-.paneHeadActions {
+/* Pin and close: quiet icons, muted until hover or focus, each a full --wb-hit target. */
+.paneActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 0.55rem;
-  min-inline-size: 0;
-  max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
-.closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 2.75rem;
-  min-block-size: 2.75rem;
+.iconTip {
+  position: relative;
+  display: inline-grid;
+}
+
+.iconButton {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--wb-hit);
+  block-size: var(--wb-hit);
+  /* The title bar's 1px rule shares the target's edges, so the bar stays --wb-title-bar tall. */
+  margin-block: calc((var(--wb-title-bar) - var(--wb-hit)) / 2 - 0.5px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-control-radius);
+  background: none;
+  color: var(--wb-muted);
+  cursor: pointer;
+}
+
+/* The plate behind the icon on hover and focus; the target stays the full square. */
+.iconButton::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: calc(var(--wb-icon) + 0.9rem);
+  block-size: calc(var(--wb-icon) + 0.9rem);
+  translate: -50% -50%;
+  border-radius: var(--wb-control-radius);
+}
+
+.iconButton .paneIcon {
+  position: relative;
+}
+
+.iconButton:is(:hover, :focus-visible) {
+  color: var(--wb-ink);
+}
+
+.iconButton:is(:hover, :focus-visible)::before {
+  background: var(--wb-hover);
+}
+
+.workbench .iconButton:focus-visible {
+  outline-offset: -0.45rem;
+}
+
+/* Shown on hover and keyboard focus, after a short pause on hover; it overlaps the
+   button so the pointer can move onto it, and Escape hides it until focus or the
+   pointer leaves. */
+.tooltip {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% - 0.3rem);
+  inset-inline-end: 0.2rem;
+  padding: 0.15rem 0.5rem;
   border: 1px solid var(--wb-edge);
   border-radius: var(--wb-control-radius);
-  background: var(--wb-well);
+  background: var(--wb-hover);
   color: var(--wb-ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 1rem;
-  line-height: 1;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: var(--shadow-popover);
+  visibility: hidden;
+  opacity: 0;
 }
 
-.closeButton:hover {
-  background: var(--wb-hover);
+.iconTip:is(:hover, :has(> :focus-visible)):not([data-dismissed]) > .tooltip {
+  visibility: visible;
+  opacity: 1;
+  transition: visibility 0s linear 350ms, opacity 120ms linear 350ms;
+}
+
+.iconTip:has(> :focus-visible):not([data-dismissed]) > .tooltip {
+  transition-delay: 0s;
 }
 
 .widgetActions {
@@ -219,15 +281,16 @@
   outline-offset: 2px;
 }
 
+/* Title bar: --wb-title-bar tall, the pane's title, then its icon buttons. In the
+   stacked layout the jump links wrap onto a second row. */
 .paneHead {
   flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 0.7rem;
-  min-block-size: 2.6rem;
-  padding: 0.35rem 0.75rem 0.35rem 0.85rem;
+  column-gap: 0.5rem;
+  min-block-size: var(--wb-title-bar);
+  padding-inline: 0.85rem 0.1rem;
   border-block-end: 1px solid var(--wb-line);
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
@@ -236,32 +299,51 @@
 
 .paneName {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   min-inline-size: 0;
+  min-block-size: calc(var(--wb-title-bar) - 1px);
 }
 
 .paneIcon {
   flex: none;
+  inline-size: var(--wb-icon);
+  block-size: var(--wb-icon);
   color: var(--wb-muted);
 }
 
 .paneHead h2 {
+  overflow: hidden;
   font-size: 0.875rem;
   font-weight: 650;
   color: var(--wb-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paneJumps {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  min-inline-size: 0;
+  margin-inline: -0.85rem -0.1rem;
+  padding-inline: 0.85rem;
+  border-block-start: 1px solid var(--wb-line);
 }
 
 .jumpLink {
   display: inline-flex;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--wb-hit);
   font-size: 0.8125rem;
-  white-space: nowrap;
-  flex-shrink: 1;
 }
 
+/* Each pane's body is a size container, so a Widget arranges itself by the width of
+   its own pane, whatever the split. */
 .paneScroll {
+  container: pane / inline-size;
   min-inline-size: 0;
   min-block-size: 0;
   padding: clamp(0.85rem, 1.8vw, 1.35rem);
@@ -275,7 +357,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
-  max-inline-size: 64ch;
+  max-inline-size: var(--wb-tutor-measure);
   min-inline-size: 0;
 }
 
@@ -338,11 +420,13 @@
   font-weight: 700;
 }
 
-/* Prepared Trent Statement Widget */
+/* The card of every pilot Widget. It fills its pane: no reading-width cap here, and
+   the container queries at the end of this file arrange it when the pane is wide. */
 .widgetCard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  max-inline-size: 72ch;
+  min-inline-size: 0;
 }
 
 .widgetIntro {
@@ -1016,7 +1100,8 @@
     scrollbar-width: thin;
   }
 
-  .jumpLink {
+  /* Side by side every pane is on screen, so the jump links go. */
+  .paneJumps {
     display: none;
   }
 }
@@ -1024,6 +1109,15 @@
 @media (forced-colors: active) {
   .splitter > span[aria-hidden="true"] {
     border: 1px solid ButtonText;
+  }
+
+  /* System colours drop the hover plate, so it is redrawn as an outline. */
+  .iconButton:is(:hover, :focus-visible)::before {
+    outline: 1px solid Highlight;
+  }
+
+  .tooltip {
+    border-color: CanvasText;
   }
 
   .pane,
@@ -1083,4 +1177,58 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-inline-size: 0;
+}
+
+/* Wider panes: Widgets fill the pane and use the room. Each query reads the width of
+   the pane the Widget is in (container "pane"), not the window. */
+@container pane (inline-size >= 46rem) {
+  /* Statement Widget: the controls beside the readout, the table below at full width. */
+  .widgetCard:has(> .readoutBox + .tableWrap) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    column-gap: 1.25rem;
+  }
+
+  .widgetCard:has(> .readoutBox + .tableWrap) > * {
+    grid-column: 1 / -1;
+  }
+
+  .widgetCard:has(> .readoutBox + .tableWrap) > :is(.controlsBar, .widgetActions) {
+    grid-column: 1;
+  }
+
+  .widgetCard:has(> .readoutBox + .tableWrap) > .readoutBox {
+    grid-column: 2;
+    grid-row: span 2;
+    align-self: start;
+  }
+}
+
+@container pane (inline-size >= 44rem) {
+  /* Sale timing: the event sequence beside the cutoff table. */
+  .widgetCard:has(> .locatorGroup + .tableWrap) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 1.25rem;
+  }
+
+  .widgetCard:has(> .locatorGroup + .tableWrap) > * {
+    grid-column: 1 / -1;
+  }
+
+  .widgetCard:has(> .locatorGroup + .tableWrap) > .locatorGroup {
+    grid-column: 1;
+  }
+
+  .widgetCard:has(> .locatorGroup + .tableWrap) > .locatorGroup + .tableWrap {
+    grid-column: 2;
+  }
+}
+
+@container pane (inline-size >= 40rem) {
+  /* A group of composed blocks sits side by side. */
+  .composedGroup {
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    align-items: start;
+  }
 }
