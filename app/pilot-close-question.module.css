@@ -1,0 +1,49 @@
+/* The Tutor's close question under its message, and the quiet line that replaces it. */
+
+.closeQuestion {
+  display: grid;
+  gap: 0.35rem;
+  min-inline-size: 0;
+}
+
+.closeQuestion[data-status="pending"] {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--wb-warn) 45%, var(--wb-line));
+  border-radius: var(--wb-control-radius);
+  background: color-mix(in oklab, var(--wb-warn) 7%, var(--wb-bar));
+}
+
+.closeQuestion .prompt {
+  margin: 0;
+  font-weight: 650;
+  color: var(--wb-ink);
+}
+
+.closeQuestion .detail,
+.closeQuestion .answered {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--wb-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: 0.15rem;
+}
+
+.answered:focus-visible {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .closeQuestion[data-status="pending"] {
+    border-color: CanvasText;
+  }
+
+  .answered:focus-visible {
+    outline-color: Highlight;
+  }
+}

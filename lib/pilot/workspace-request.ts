@@ -29,7 +29,9 @@ export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs | Comp
 export type WorkspaceRequest =
   | { readonly action: 'open'; readonly pane: PanePosition; readonly selection: PreparedSelection }
   | { readonly action: 'replace'; readonly pane: PanePosition; readonly selection: PreparedSelection }
-  | { readonly action: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget };
+  | { readonly action: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget }
+  | { readonly action: 'fold-away'; readonly pane: PanePosition }
+  | { readonly action: 'suggest-pin'; readonly pane: PanePosition };
 export type WorkspaceAction = WorkspaceRequest['action'];
 
 type ActionRule = {
@@ -58,6 +60,16 @@ const workspaceActions: readonly ActionRule[] = [
     schema: (lessonId) => lessonId === TUTOR_LESSON_ID
       ? z.strictObject({ action: z.literal('annotate'), pane, target: annotationTarget.refine(annotationTargetExists) })
       : null,
+  },
+  {
+    action: 'fold-away',
+    namesOpenPane: true,
+    schema: () => z.strictObject({ action: z.literal('fold-away'), pane }),
+  },
+  {
+    action: 'suggest-pin',
+    namesOpenPane: true,
+    schema: () => z.strictObject({ action: z.literal('suggest-pin'), pane }),
   },
 ];
 
@@ -95,14 +107,15 @@ export function parseWorkspaceRequest(lessonId: string, raw: unknown, summary: P
 /** A Lesson 1 Composed Widget's committed input: the year its balance check and cash walk show. */
 const composedStatementInputsSchema = z.strictObject({ year: z.enum(statementYears).nullable() });
 
-function inputsSchema(lessonId: string): z.ZodType<WidgetInputs> {
+/** The committed inputs a Widget pane may hold in this Lesson. */
+export function inputsSchema(lessonId: string): z.ZodType<WidgetInputs> {
   return lessonId === TUTOR_LESSON_ID ? z.union([statementWidgetInputsSchema, composedStatementInputsSchema])
     : lessonId === TUTOR_LESSON2_ID ? saleTimingWidgetInputsSchema
     : z.never();
 }
 
 /** The inputs belong to the selection's Widget: a year exactly where a Lesson 1 composition shows one. */
-function inputsFit(selection: PreparedSelection, inputs: WidgetInputs): boolean {
+export function inputsFit(selection: PreparedSelection, inputs: WidgetInputs): boolean {
   if (!isStatementComposition(selection)) return !('year' in inputs);
   return 'year' in inputs && (inputs.year !== null) === compositionShowsYear(selection);
 }

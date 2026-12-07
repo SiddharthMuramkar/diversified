@@ -1,4 +1,5 @@
 import type { AnnotationTarget, PreparedSelection } from '../pilot/prepared-request';
+import { describePinnedView } from '../pilot/saved-notes';
 import { getHypotheticalSaleScenario, type HypotheticalSaleScenario } from '../pilot/trent-revenue';
 import {
   EMPTY_PANE_SUMMARY,
@@ -27,6 +28,8 @@ export type TutorPaneContext = {
   readonly annotation: AnnotationTarget | null;
   /** Lesson 2 only, computed by the server from the pane's scenario. */
   readonly appComputedScenario?: HypotheticalSaleScenario;
+  /** A Pinned view only: its statement or scenario and its year or years, worded by the server. */
+  readonly pinnedView?: { readonly shows: string; readonly years: readonly string[] };
 };
 export type TutorWorkspaceContext = {
   readonly panes: readonly TutorPaneContext[];
@@ -114,12 +117,20 @@ export type TutorTurnResult =
       workspaceRequest?: WorkspaceRequest | null;
     };
 
-/** The model sees only what the server validated and computed itself, never the browser's own objects. */
+/** What a Pinned view shows, from its validated selection and inputs. */
+function pinnedViewShows(selection: PreparedSelection, inputs: WidgetInputs): TutorPaneContext['pinnedView'] {
+  const { shows, years } = describePinnedView(selection, inputs);
+  return { shows, years };
+}
+
+/** The model sees only what the server validated and computed itself, never the browser's own objects.
+ * Saved notes are not part of the summary, so they never reach it. */
 function workspaceContext(summary: PaneSummary, withSaleScenario: boolean): TutorWorkspaceContext {
   return {
     panes: summary.panes.map(({ pane, view, selection, inputs, changed, annotation }) => ({
       pane, view, selection, inputs, changed, annotation,
       ...(withSaleScenario && 'scenarioId' in inputs ? { appComputedScenario: getHypotheticalSaleScenario(inputs.scenarioId) } : {}),
+      ...(view === 'pinned' ? { pinnedView: pinnedViewShows(selection, inputs) } : {}),
     })),
     closed: summary.closed,
   };

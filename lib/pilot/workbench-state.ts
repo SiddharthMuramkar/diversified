@@ -12,9 +12,14 @@
  * never silently discard a Widget the learner changed or a Pinned view: such a
  * change arrives as an offer the learner accepts or declines.
  *
+ * Pinning saves the view to Saved notes (`selectSavedNotes`), at most
+ * `MAX_SAVED_NOTES` per Lesson, one note per view. The Tutor may suggest pinning;
+ * only the learner pins, and nothing here sends the notes to the Tutor.
+ *
  * React keeps the side effects: it commits the returned state, writes each
  * `selectEvidence` record to the console, mounts each pane's Widget and reports
- * `rendered` or `renderFailed` for that pane. Resizing is not part of this state.
+ * `rendered` or `renderFailed` for that pane, and reads and writes Saved notes in
+ * browser storage (`savedNotesLoaded` brings them in). Resizing is not part of this state.
  *
  * A new rule is one event in the union, one handler and one `case`. */
 
@@ -34,7 +39,8 @@ import {
   describeStatementComposition,
   isStatementComposition,
 } from './statement-composition';
-import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from './workbench';
+import { MAX_SAVED_NOTES, noteId, savedNote, type SavedNote } from './saved-notes';
+import { pinActionLabel, pinSnapshotsEqual } from './workbench';
 import {
   EMPTY_PANE_SUMMARY,
   MAX_CLOSED_IN_SUMMARY,
@@ -47,14 +53,15 @@ import {
   type WorkspaceRequest,
 } from './workspace-request';
 
-export type { PanePosition, PaneSummary, WidgetInputs, WorkspaceRequest };
+export type { PanePosition, PaneSummary, SavedNote, WidgetInputs, WorkspaceRequest };
 
-/** A frozen copy of a Widget's view. Pinned views are kept in a list for the session. */
+/** A frozen copy of a Widget's view, as a pane shows it. Saved notes keep every one the learner pinned. */
 export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: PreparedSelection }>;
 
 /** What became of a Tutor request or a learner action, as written to the console. */
 export type WorkbenchOutcome =
   | 'displayed' | 'offered' | 'invalid' | 'ignored' | 'render_failed'
+  | 'asked' | 'folded'
   | 'accepted' | 'declined'
   | 'interaction' | 'closed' | 'reopened';
 /** One console record. Tutor requests carry their action and the pane they reached. */
@@ -82,7 +89,9 @@ export type TutorEvent = TutorTurn & (
   | ({ readonly type: 'open' } & Placement)
   | ({ readonly type: 'replace' } & Placement)
   | { readonly type: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget; readonly request: WorkspaceRequest; readonly seenWhenAsked: boolean }
+  | { readonly type: 'foldAway'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
   | { readonly type: 'invalid' }
+  | { readonly type: 'suggestPin'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
 );
 
 /** A pane as events name it: `selectPanes(state)[n].key`. A key stays with its pane when it moves up. */
@@ -95,12 +104,19 @@ export type LearnerEvent<T extends WidgetInputs = WidgetInputs> =
   | { readonly type: 'reopen' }
   | { readonly type: 'pin'; readonly pane: PaneKey }
   | { readonly type: 'acceptOffer' }
-  | { readonly type: 'declineOffer' };
+  | { readonly type: 'declineOffer' }
+  | { readonly type: 'closeIt'; readonly turnId: string }
+  | { readonly type: 'keepIt'; readonly turnId: string }
+  /** "Not now" on the Tutor's suggestion to pin. */
+  | { readonly type: 'dismissPinPrompt' };
 
 /** From rendering, for one pane. */
 export type RenderEvent = { readonly type: 'rendered'; readonly pane: PaneKey } | { readonly type: 'renderFailed'; readonly pane: PaneKey };
 
-export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent;
+/** From browser storage: the Lesson's Saved notes, read after the page opened or written by another tab. */
+export type SavedNotesEvent = { readonly type: 'savedNotesLoaded'; readonly notes: readonly SavedNote[] };
+
+export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent | SavedNotesEvent;
 type EventOf<Type extends WorkbenchEvent['type']> = Extract<WorkbenchEvent, { readonly type: Type }>;
 
 type Live = {
@@ -135,6 +151,18 @@ type Offer = {
   readonly request: WorkspaceRequest | null;
 };
 
+/** A Tutor fold-away of the learner's work, waiting for "Close it" or "Keep it" under the Tutor message that asked. */
+type CloseQuestion = {
+  readonly turnId: string;
+  readonly paneId: number;
+  readonly request: WorkspaceRequest;
+  /** What the pane showed when the Tutor asked. */
+  readonly view: Content['view'];
+  readonly content: string;
+  /** The learner's answer, and where the pane was when they gave it. */
+  readonly answer: { readonly kind: 'closed' | 'kept'; readonly at: PanePosition } | null;
+};
+
 /** A change shown but not yet confirmed by the pane's renderer, and what to go back to if it fails. */
 type Pending = {
   readonly paneId: number;
@@ -150,11 +178,17 @@ type Data = {
   readonly nextId: number;
   /** Counts learner actions, so a late Tutor reply can tell what happened after its question. */
   readonly clock: number;
-  /** Every Pinned view of the session, oldest first. Closing a pane never removes one. */
-  readonly pinnedViews: readonly PinnedView[];
+  /** Saved notes, newest first, one per view. Closing a pane never removes one. */
+  readonly notes: readonly SavedNote[];
+  /** The Tutor's suggestion to pin a pane's view, until the learner pins there or says not now. */
+  readonly pinPrompt: { readonly paneId: number; readonly turnId: string } | null;
+  /** The pane whose pin was refused because Saved notes is full, until the learner's next action. */
+  readonly notesFull: number | null;
   /** Live panes the learner closed, most recent last, one per selection. */
   readonly closed: readonly Pane[];
   readonly offer: Offer | null;
+  /** One per Tutor turn that asked before closing a pane, oldest first. */
+  readonly closeQuestions: readonly CloseQuestion[];
   readonly pending: readonly Pending[];
   /** What became of the most recent Tutor request. */
   readonly outcome: RequestOutcome;
@@ -168,7 +202,7 @@ type Data = {
   /** What the event that produced this state recorded. */
   readonly evidence: readonly WorkbenchEvidence[];
 };
-export type RequestOutcome = 'idle' | 'displayed' | 'offered' | 'invalid' | 'ignored';
+export type RequestOutcome = 'idle' | 'displayed' | 'offered' | 'invalid' | 'ignored' | 'asked' | 'folded';
 
 declare const inputsOf: unique symbol;
 /** Opaque on purpose: React code and tests read it only through the selectors. */
@@ -179,8 +213,9 @@ const seal = <T extends WidgetInputs>(data: Data) => data as unknown as Workbenc
 
 const live = (selection: PreparedSelection): Live => ({ view: 'live', selection, inputs: selectionInputs(selection), changed: false, annotation: null });
 
-/** The Lesson names its opening Widget panes; each starts open and untouched. */
-export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(lesson: PilotLessonData): WorkbenchState<T> {
+/** The Lesson names its opening Widget panes; each starts open and untouched. Its
+ * Saved notes, newest first, are kept; they open no pane. */
+export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(lesson: PilotLessonData, notes: readonly SavedNote[] = []): WorkbenchState<T> {
   const panes = lesson.openingPanes.map((selection, index): Pane => ({
     id: index + 1, content: live(selection), actedAt: 0, sourceTurnId: null, renderRevision: 0,
   }));
@@ -188,9 +223,12 @@ export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(les
     panes,
     nextId: panes.length + 1,
     clock: 0,
-    pinnedViews: [],
+    notes,
+    pinPrompt: null,
+    notesFull: null,
     closed: [],
     offer: null,
+    closeQuestions: [],
     pending: [],
     outcome: 'idle',
     retryQuestion: null,
@@ -230,6 +268,8 @@ export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: Tu
     const seenWhenAsked = !!entry && entry.view === 'live' && entry.selection.kind === 'prepared' && annotationVisible(entry.inputs, request.target);
     return { type: 'annotate', ...turn, pane: request.pane, target: request.target, request, seenWhenAsked };
   }
+  if (request.action === 'fold-away') return { type: 'foldAway', ...turn, pane: request.pane, request };
+  if (request.action === 'suggest-pin') return { type: 'suggestPin', ...turn, pane: request.pane, request };
   if (!compiles(request.selection)) return { type: 'invalid', ...turn };
   const placement = { ...turn, pane: request.pane, selection: request.selection, request };
   return request.action === 'open' ? { type: 'open', ...placement } : { type: 'replace', ...placement };
@@ -258,6 +298,15 @@ function byKey(state: Data, key: PaneKey): { pane: Pane; index: number } | null 
 function withPane(panes: readonly Pane[], pane: Pane): readonly Pane[] {
   return panes.map((candidate) => (candidate.id === pane.id ? pane : candidate));
 }
+/** A pane leaves the screen and the bottom pane moves up. An offer, staged render or pin prompt aimed at it goes too. */
+function withoutPane(state: Data, pane: Pane): Pick<Data, 'panes' | 'offer' | 'pending' | 'pinPrompt'> {
+  return {
+    panes: state.panes.filter((candidate) => candidate.id !== pane.id),
+    offer: state.offer?.target === pane.id ? null : state.offer,
+    pending: state.pending.filter((pending) => pending.paneId !== pane.id),
+    pinPrompt: state.pinPrompt?.paneId === pane.id ? null : state.pinPrompt,
+  };
+}
 
 /** The same Widget view: a live Widget by its selection, a Pinned view by its selection and inputs. */
 function sameContent(a: Content, b: Content): boolean {
@@ -277,6 +326,13 @@ function closedByLearner(state: Data, selection: PreparedSelection): boolean {
 }
 const withoutClosed = (state: Data, selection: PreparedSelection) =>
   state.closed.filter((pane) => !selectionsEqual(selectionOf(pane.content), selection));
+/** The learner closes a pane: a live Widget is remembered as they left it, and counts as changed. */
+function learnerClose(state: Data, pane: Pane): Pick<Data, 'panes' | 'offer' | 'pending' | 'pinPrompt' | 'closed'> {
+  const closed = pane.content.view === 'live'
+    ? [...withoutClosed(state, pane.content.selection), { ...pane, content: { ...pane.content, changed: true, annotation: null }, actedAt: state.clock + 1 }]
+    : state.closed;
+  return { ...withoutPane(state, pane), closed };
+}
 
 /** The pane a Tutor request names: the one that held that position when the question was sent. */
 function namedPane(state: Data, position: PanePosition, askedAt: Mark | null): Pane | undefined {
@@ -304,10 +360,12 @@ function stage(state: Data, index: number, content: Content, staging: Staging, c
     : { ...opened, content };
   const earlier = state.pending.find((pending) => pending.paneId === pane.id);
   const pending: Pending = { paneId: pane.id, prior: earlier ? earlier.prior : prior, turnId: staging.turnId, request: staging.request };
+  const sameWidget = prior?.content.view === 'live' && content.view === 'live' && selectionsEqual(prior.content.selection, content.selection);
   return advance(state, {
     panes: prior ? withPane(state.panes, pane) : [...state.panes, pane],
     nextId: prior || staging.reopening ? state.nextId : state.nextId + 1,
     pending: [...state.pending.filter((candidate) => candidate.paneId !== pane.id), pending],
+    pinPrompt: state.pinPrompt?.paneId === pane.id && !sameWidget ? null : state.pinPrompt,
     ...change,
   }, ...evidence);
 }
@@ -395,6 +453,50 @@ function annotate(state: Data, event: EventOf<'annotate'>): Data {
   return stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
 }
 
+/** An untouched live Widget folds away and the other pane takes the column. A changed
+ * Widget, a Pinned view or a pane the learner acted on after the question is never
+ * closed silently: the learner is asked under the Tutor's message. A pane that has
+ * gone, or the only pane left, is not folded away. */
+function foldAway(state: Data, event: EventOf<'foldAway'>): Data {
+  const { turnId, request } = event;
+  const pane = namedPane(state, event.pane, event.askedAt);
+  const index = pane ? indexOf(state, pane.id) : -1;
+  if (!pane || state.panes.length < 2) {
+    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'fold-away', pane: event.pane, request, outcome: 'ignored' });
+  }
+  const { content } = pane;
+  if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt)) {
+    const at = positionAt(index);
+    return advance(asked(state, event), {
+      outcome: 'asked',
+      closeQuestions: [...state.closeQuestions, { turnId, paneId: pane.id, request, view: content.view, content: contentKey(content), answer: null }],
+      announcement: announce(state, `The Tutor asks whether to close the ${at} Widget pane. Answer under its reply.`),
+    }, { turnId, action: 'fold-away', pane: at, request, outcome: 'asked' });
+  }
+  const text = index === 0 ? 'The Tutor folded away the top Widget pane. The bottom pane moved up.' : 'The Tutor folded away the bottom Widget pane.';
+  return advance(asked(state, event), {
+    ...withoutPane(state, pane),
+    outcome: 'folded',
+    announcement: announce(state, text),
+  }, { turnId, action: 'fold-away', pane: positionAt(index), request, outcome: 'folded' });
+}
+
+/** The Tutor may suggest pinning a pane's live Widget; only the learner pins. A
+ * pane that has gone, a Pinned view, a view already saved or a full Saved notes is ignored. */
+function suggestPin(state: Data, event: EventOf<'suggestPin'>): Data {
+  const { turnId, request } = event;
+  const pane = namedPane(state, event.pane, event.askedAt);
+  if (!pane || pane.content.view !== 'live' || isSaved(state, pane.content) || state.notes.length >= MAX_SAVED_NOTES) {
+    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'suggest-pin', pane: event.pane, request, outcome: 'ignored' });
+  }
+  const position = positionAt(indexOf(state, pane.id));
+  return advance(asked(state, event), {
+    outcome: 'displayed',
+    pinPrompt: { paneId: pane.id, turnId },
+    announcement: announce(state, `The Tutor suggests pinning the ${position} Widget pane.`),
+  }, { turnId, action: 'suggest-pin', pane: position, request, outcome: 'displayed' });
+}
+
 // ---- From the learner ----
 
 /** A learner action on a pane, recorded only once a Tutor turn has put that pane's Widget on screen. */
@@ -414,25 +516,60 @@ function edit(state: Data, event: EventOf<'edit'>): Data {
 }
 
 /** Closing a pane moves the bottom pane up. A closed live Widget counts as changed and
- * is remembered; a closed Pinned view stays in the list. */
+ * is remembered; a closed Pinned view stays in Saved notes. */
 function close(state: Data, event: EventOf<'close'>): Data {
   const found = byKey(state, event.pane);
   if (!found) return state;
   const { pane, index } = found;
-  const panes = state.panes.filter((candidate) => candidate.id !== pane.id);
-  const closed = pane.content.view === 'live'
-    ? [...withoutClosed(state, pane.content.selection), { ...pane, content: { ...pane.content, changed: true, annotation: null }, actedAt: state.clock + 1 }]
-    : state.closed;
-  const text = panes.length === 0 ? 'Widget pane closed.'
+  return learnerAction(state, pane, index, 'closed', { ...learnerClose(state, pane), announcement: announce(state, closedText(state, index)) });
+}
+
+/** What the live region says when the learner closes the pane at `index`. */
+function closedText(state: Data, index: number): string {
+  return state.panes.length === 1 ? 'Widget pane closed.'
     : index === 0 ? 'Top Widget pane closed. The bottom pane moved up.'
     : 'Bottom Widget pane closed.';
-  return learnerAction(state, pane, index, 'closed', {
-    panes,
-    closed,
-    offer: state.offer?.target === pane.id ? null : state.offer,
-    pending: state.pending.filter((pending) => pending.paneId !== pane.id),
-    announcement: announce(state, text),
-  });
+}
+
+/** The unanswered question under the Tutor message of `turnId`, while its pane still shows
+ * what the Tutor saw and the Tutor has not asked about that pane again since. */
+function openQuestion(state: Data, turnId: string | undefined): { question: CloseQuestion; pane: Pane; index: number } | null {
+  const question = state.closeQuestions.findLast((candidate) => candidate.turnId === turnId);
+  if (!question || question.answer) return null;
+  if (state.closeQuestions.findLast((candidate) => candidate.paneId === question.paneId) !== question) return null;
+  const index = indexOf(state, question.paneId);
+  const pane = state.panes[index];
+  return pane && contentKey(pane.content) === question.content ? { question, pane, index } : null;
+}
+const answering = (state: Data, question: CloseQuestion, answer: CloseQuestion['answer']) =>
+  state.closeQuestions.map((candidate) => (candidate === question ? { ...candidate, answer } : candidate));
+
+/** "Close it": the learner closes the pane the Tutor asked about, as with their own close. */
+function closeIt(state: Data, event: EventOf<'closeIt'>): Data {
+  const asked = openQuestion(state, event.turnId);
+  if (!asked) return state;
+  const { question: { turnId, request }, pane, index } = asked;
+  const at = positionAt(index);
+  return advance(state, {
+    clock: state.clock + 1,
+    ...learnerClose(state, pane),
+    closeQuestions: answering(state, asked.question, { kind: 'closed', at }),
+    announcement: announce(state, closedText(state, index)),
+  }, { turnId, pane: at, outcome: 'accepted' }, { turnId, action: 'fold-away', pane: at, request, outcome: 'folded' });
+}
+
+/** "Keep it": nothing changes on screen. It is a learner action on that pane, so a late fold-away of it asks again. */
+function keepIt(state: Data, event: EventOf<'keepIt'>): Data {
+  const asked = openQuestion(state, event.turnId);
+  if (!asked) return state;
+  const { question: { turnId }, pane, index } = asked;
+  const at = positionAt(index);
+  return advance(state, {
+    clock: state.clock + 1,
+    panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }),
+    closeQuestions: answering(state, asked.question, { kind: 'kept', at }),
+    announcement: announce(state, `You kept the ${at} Widget pane.`),
+  }, { turnId, pane: at, outcome: 'declined' });
 }
 
 /** With every pane closed, the learner can bring back the last Widget they closed, as they left it. */
@@ -447,32 +584,49 @@ function reopen(state: Data): Data {
   });
 }
 
-/** Pinning keeps a Pinned view for the session and is not a change to the Widget.
- * From the top pane the Pinned view shows in the bottom pane: it replaces an untouched
- * live Widget or a Pinned view there, and is offered over a changed Widget. Pinning the
- * bottom pane's Widget only keeps it. */
+const isSaved = (state: Data, content: Live) => {
+  const id = noteId(content.selection, content.inputs);
+  return state.notes.some((note) => note.id === id);
+};
+
+/** Pinning saves the view to Saved notes and is not a change to the Widget. From
+ * the top pane the Pinned view shows in the bottom pane: it replaces an untouched
+ * live Widget or a Pinned view there, and is offered over a changed Widget. Pinning
+ * the bottom pane's Widget only saves it. A view already saved keeps its one note.
+ * With Saved notes full, a new view saves nothing and shows nothing; the learner
+ * is asked to delete a note first. Pinning where the Tutor suggested it answers the suggestion. */
 function pin(state: Data, event: EventOf<'pin'>): Data {
   const found = byKey(state, event.pane);
   if (!found || found.pane.content.view !== 'live') return state;
   const { pane, index } = found;
   const { inputs, selection } = found.pane.content;
-  const pinned: PinnedView = capturePinSnapshot({ inputs, selection });
-  const content: Pinned = { view: 'pinned', pinned };
+  const id = noteId(selection, inputs);
+  const known = state.notes.find((note) => note.id === id);
+  const acted: Data = { ...state, clock: state.clock + 1, panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }) };
+  if (!known && state.notes.length >= MAX_SAVED_NOTES) {
+    return advance(acted, { notesFull: pane.id, announcement: announce(state, 'Saved notes is full. Nothing was pinned.') });
+  }
+  const note = known ?? savedNote(selection, inputs);
+  const content: Pinned = { view: 'pinned', pinned: { inputs: note.inputs, selection: note.selection } };
+  const prompt = state.pinPrompt?.paneId === pane.id ? state.pinPrompt : null;
+  const answered = prompt ? [{ turnId: prompt.turnId, pane: positionAt(index), outcome: 'accepted' as const }] : [];
   const bottom = state.panes[1];
-  if (index === 0 && bottom && sameContent(bottom.content, content)) return state;
-  const known = state.pinnedViews.some((view) => sameContent({ view: 'pinned', pinned: view }, content));
-  const kept: Data = {
-    ...state,
-    clock: state.clock + 1,
-    pinnedViews: known ? state.pinnedViews : [...state.pinnedViews, pinned],
-    panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }),
-  };
-  if (index !== 0) return advance(kept, {});
+  if (index === 0 && bottom && sameContent(bottom.content, content)) return prompt ? advance(state, { pinPrompt: null }, ...answered) : state;
+  const kept: Data = { ...acted, notes: known ? state.notes : [note, ...state.notes], pinPrompt: prompt ? null : state.pinPrompt };
+  if (index !== 0) return advance(kept, {}, ...answered);
   if (bottom?.content.view === 'live' && bottom.content.changed) {
-    return advance(kept, { offer: { turnId: null, target: bottom.id, content, request: null } });
+    return advance(kept, { offer: { turnId: null, target: bottom.id, content, request: null } }, ...answered);
   }
   const shownBelow = bottom ? { ...kept, panes: withPane(kept.panes, { ...bottom, actedAt: kept.clock }) } : kept;
-  return stage(shownBelow, 1, content, { turnId: null, request: null }, { announcement: announce(state, 'Pinned view shown in the bottom Widget pane.') });
+  return stage(shownBelow, 1, content, { turnId: null, request: null }, { announcement: announce(state, 'Pinned view shown in the bottom Widget pane.') }, ...answered);
+}
+
+/** "Not now": the suggestion goes and nothing is pinned. */
+function dismissPinPrompt(state: Data): Data {
+  const { pinPrompt: prompt } = state;
+  if (!prompt) return state;
+  const position = positionAt(Math.max(0, indexOf(state, prompt.paneId)));
+  return advance(state, { clock: state.clock + 1, pinPrompt: null }, { turnId: prompt.turnId, pane: position, outcome: 'declined' });
 }
 
 /** Accepting shows the offer in the pane it names, or opens a pane below the open ones
@@ -566,22 +720,46 @@ function renderFailed(state: Data, event: EventOf<'renderFailed'>): Data {
     : []));
 }
 
+// ---- From browser storage ----
+
+/** The stored notes, newest first; a note pinned here that storage does not hold yet is kept ahead of them. */
+function savedNotesLoaded(state: Data, event: EventOf<'savedNotesLoaded'>): Data {
+  const onlyHere = state.notes.filter((note) => !event.notes.some((stored) => stored.id === note.id));
+  return advance(state, { notes: onlyHere.length > 0 ? [...onlyHere, ...event.notes] : event.notes });
+}
+
 // ---- Interface ----
 
+const learnerEvents: ReadonlySet<WorkbenchEvent['type']> = new Set<LearnerEvent['type']>(['edit', 'close', 'reopen', 'pin', 'acceptOffer', 'declineOffer', 'closeIt', 'keepIt', 'dismissPinPrompt']);
+
+/** The learner's next action clears the "Saved notes is full" message; an event that changes nothing keeps it. */
 function transition(state: Data, event: WorkbenchEvent): Data {
+  if (state.notesFull === null || !learnerEvents.has(event.type)) return handle(state, event);
+  const cleared: Data = { ...state, notesFull: null };
+  const next = handle(cleared, event);
+  return next === cleared ? state : next;
+}
+
+function handle(state: Data, event: WorkbenchEvent): Data {
   switch (event.type) {
     case 'open': return open(state, event);
     case 'replace': return replace(state, event);
     case 'annotate': return annotate(state, event);
+    case 'foldAway': return foldAway(state, event);
     case 'invalid': return invalid(state, event);
+    case 'suggestPin': return suggestPin(state, event);
     case 'edit': return edit(state, event);
     case 'close': return close(state, event);
     case 'reopen': return reopen(state);
     case 'pin': return pin(state, event);
     case 'acceptOffer': return acceptOffer(state);
     case 'declineOffer': return declineOffer(state);
+    case 'closeIt': return closeIt(state, event);
+    case 'keepIt': return keepIt(state, event);
+    case 'dismissPinPrompt': return dismissPinPrompt(state);
     case 'rendered': return rendered(state, event);
     case 'renderFailed': return renderFailed(state, event);
+    case 'savedNotesLoaded': return savedNotesLoaded(state, event);
   }
 }
 
@@ -629,9 +807,28 @@ export function selectPanes<T extends WidgetInputs>(state: WorkbenchState<T>): r
   });
 }
 
-/** Every Pinned view of the session, oldest first, whether or not a pane shows it. */
+/** Every Pinned view in Saved notes, oldest first, whether or not a pane shows it. */
 export function selectPinnedViews<T extends WidgetInputs>(state: WorkbenchState<T>): readonly PinnedView<T>[] {
-  return read(state).pinnedViews as readonly PinnedView<T>[];
+  return read(state).notes.toReversed().map(({ inputs, selection }) => ({ inputs: inputs as T, selection }));
+}
+
+/** The Lesson's Saved notes, newest first. The same array until the notes change, so React can tell when to write them. */
+export function selectSavedNotes<T extends WidgetInputs>(state: WorkbenchState<T>): readonly SavedNote<T>[] {
+  return read(state).notes as readonly SavedNote<T>[];
+}
+
+/** The quiet messages about pinning that a pane shows: the Tutor's suggestion to pin
+ * its live Widget, and why a pin there saved nothing. */
+export type PinFeedback = { readonly suggestion: string | null; readonly full: string | null };
+export function selectPinFeedback(state: WorkbenchState, position: PanePosition): PinFeedback {
+  const { panes, pinPrompt, notesFull, notes } = read(state);
+  const pane = panes[panePositions.indexOf(position)];
+  return {
+    suggestion: pane && pane.content.view === 'live' && pinPrompt?.paneId === pane.id ? 'The Tutor suggests pinning this view to Saved notes.' : null,
+    full: pane && notesFull === pane.id && notes.length >= MAX_SAVED_NOTES
+      ? `Saved notes already holds ${MAX_SAVED_NOTES} notes for this Lesson. Delete one to pin this view.`
+      : null,
+  };
 }
 
 /** The offer waiting for the learner: the pane it would change, or `new` when accepting opens a pane. */
@@ -642,6 +839,40 @@ export function selectOffer(state: WorkbenchState): WorkbenchOffer | null {
   if (!pending) return null;
   const index = indexOf(data, pending.target);
   return { at: index < 0 ? 'new' : positionAt(index), view: pending.content.view, selection: selectionOf(pending.content) };
+}
+
+/** A close question under one Tutor message. */
+export type CloseQuestionView = {
+  /** `withdrawn` once the pane it asked about has closed or shows something else, or the Tutor asked again. */
+  readonly status: 'pending' | 'closed' | 'kept' | 'withdrawn';
+  /** Where the pane it asks about is now, or was when the learner answered. */
+  readonly at: PanePosition | null;
+  readonly view: 'live' | 'pinned';
+  readonly text: string;
+  /** For a pending question: why it asks, and what closing keeps. */
+  readonly detail: string | null;
+};
+
+/** The close question under the Tutor message of `turnId`, or null when that message asked none. */
+export function selectCloseQuestion(state: WorkbenchState, turnId: string | undefined): CloseQuestionView | null {
+  const data = read(state);
+  const question = data.closeQuestions.findLast((candidate) => candidate.turnId === turnId);
+  if (!question) return null;
+  const { view, answer } = question;
+  if (answer?.kind === 'closed') {
+    return { status: 'closed', at: answer.at, view, text: `You closed the ${answer.at} Widget pane.${view === 'pinned' ? ' Your Pinned view is kept.' : ''}`, detail: null };
+  }
+  if (answer?.kind === 'kept') return { status: 'kept', at: answer.at, view, text: `You kept the ${answer.at} Widget pane.`, detail: null };
+  const open = openQuestion(data, turnId);
+  if (!open) return { status: 'withdrawn', at: null, view, text: 'This question no longer applies.', detail: null };
+  const at = positionAt(open.index);
+  return {
+    status: 'pending',
+    at,
+    view,
+    text: `Close the ${at} Widget pane?`,
+    detail: view === 'pinned' ? 'It shows your Pinned view, which is kept either way.' : 'You have worked in this Widget, so the Tutor asks first.',
+  };
 }
 
 /** What became of the most recent Tutor request; `idle` when none is outstanding. */

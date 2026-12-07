@@ -50,6 +50,9 @@ const storageMessage: Record<PilotStorageStatus, string> = {
   "memory-only": "Assessment progress is temporary while browser storage is unavailable.",
 };
 
+/** Shown only when Saved notes cannot be stored: they still work for this visit. */
+const notesMemoryOnlyMessage = "Saved notes are temporary while browser storage is unavailable.";
+
 /** Manage versioned browser-local assessment progress with safe memory fallback. */
 export function usePilotAssessmentProgress<Progress>({
   storageKey,
@@ -346,6 +349,7 @@ export default function PilotWorkbenchShell({
   tutorConversation,
   assessment,
   storageStatus,
+  notesStorageStatus,
   panes,
   closedFeedback,
   onReopen,
@@ -358,6 +362,8 @@ export default function PilotWorkbenchShell({
   tutorConversation?: ReactNode;
   assessment: ReactNode;
   storageStatus: PilotStorageStatus;
+  /** Where Saved notes are kept; `memory-only` shows a quiet notice that they won't persist. */
+  notesStorageStatus?: PilotStorageStatus;
   /** Zero, one or two panes, top first. */
   panes: readonly ShellWidgetPane[];
   /** Messages shown in the "Widget closed" card when no pane is open. */
@@ -507,6 +513,9 @@ export default function PilotWorkbenchShell({
               <p className={styles.metaLine} role={storageStatus === "memory-only" ? "status" : undefined}>
                 {storageMessage[storageStatus]}
               </p>
+              {notesStorageStatus === "memory-only" && (
+                <p className={styles.metaLine} role="status">{notesMemoryOnlyMessage}</p>
+              )}
               {tutorConversation}
             </div>
           </div>
