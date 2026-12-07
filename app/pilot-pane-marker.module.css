@@ -1,0 +1,64 @@
+/* The marker beside a Tutor message's label: the small chip a Widget pane grows out
+   of and folds back into. As a link it is a 1.5rem target. Rules start at .slot so
+   they win over the workbench's link colours. */
+.slot {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.slot > .marker {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  margin: 0;
+  padding: 0 0.55rem;
+  border: 1px solid color-mix(in oklab, var(--wb-accent) 45%, var(--wb-line));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--wb-accent) 10%, var(--wb-pane));
+  color: var(--wb-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* The Tutor asked, offered or suggested: the learner decides. */
+.slot > .marker:is([data-kind="asked"], [data-kind="offered"], [data-kind="suggested"]) {
+  border-color: color-mix(in oklab, var(--wb-warn) 45%, var(--wb-line));
+  background: color-mix(in oklab, var(--wb-warn) 10%, var(--wb-pane));
+  color: var(--wb-warn);
+}
+
+/* Folded away, or its pane has gone: quiet. */
+.slot > .marker:is([data-kind="folded"], [aria-disabled="true"]) {
+  border-color: var(--wb-line);
+  background: var(--wb-bar);
+  color: var(--wb-muted);
+}
+
+.slot > a.marker[href]:hover {
+  border-color: currentColor;
+  color: var(--wb-ink);
+}
+
+@media (forced-colors: active) {
+  .slot > .marker {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .slot > a.marker[href] {
+    border-color: LinkText;
+    color: LinkText;
+  }
+
+  .slot > a.marker[href]:hover {
+    border-color: Highlight;
+  }
+
+  /* A marker that leads nowhere keeps its words; only its edge says so. */
+  .slot > .marker:is([data-kind="folded"], [aria-disabled="true"]) {
+    border-style: dashed;
+  }
+}

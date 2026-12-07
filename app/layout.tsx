@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '@fontsource-variable/geist-mono';
 import '@fontsource-variable/geist-mono/wght-italic.css';
 import './globals.css';
+import './widget-pane-motion.css';
 import AuthProvider from './_auth/auth-provider';
 import SiteHeader from './_frame/site-header';
 import SkipLink from './_frame/skip-link';

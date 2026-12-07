@@ -1,9 +1,12 @@
-# Adaptive pilot acceptance — #27 / #16
+# Adaptive pilot acceptance — #27 / #16, and the dynamic workspace of spec #41
 
 Status: **local verification only; production and maintainer acceptance open**.
 The intended learner boundary is the two existing Lesson routes, not a
 prototype. Baseline tested 2026-12-07: `5fe55db` (includes #25 and #26).
 Do not use these fixture results as evidence of learning or live AI.
+**The live Tutor proof for spec #41 (#52) has not been run**: no
+model-originated fold-in, replacement, fold-away or close question has been
+observed. The checklist is in [Live Tutor](tutor-live.md#dynamic-widget-panes-and-saved-notes-spec-41).
 
 ## Reproduce local evidence
 
@@ -55,6 +58,88 @@ Do not use these fixture results as evidence of learning or live AI.
   These are synthetic dependency/interaction checks; complete same-build
   browser fault and Widget walkthrough remains necessary.
 
+## Dynamic pilot workspace (spec #41): local evidence
+
+The Lesson workspace of both pilot Lessons is the Tutor beside one or two
+Widget panes that the Tutor opens, replaces and folds away, with Saved notes
+and a compact Lesson bar. Everything here ran against synthetic (fixture)
+Tutor replies, intercepted in the browser: no account, quota or provider call,
+and no live evidence.
+
+Run the browser matrix with one command against a local production build:
+
+```sh
+npm ci && npm run check && npm test && npm run build
+npm install --no-save playwright@1.65.2   # not in package.json; npm ci removes it again
+npx playwright install chromium           # once per machine, if Playwright's Chromium is missing
+npm run start -- --hostname 127.0.0.1 --port 3452
+node scripts/smoke-pilot-matrix.mjs http://127.0.0.1:3452 --out pilot-matrix.md
+```
+
+- It runs the nine `scripts/smoke-pilot-*.mjs` scripts in 20 cells: 1512 × 860,
+  1728 × 1000 and 1280 × 650 side by side, 1280 × 600 and 390 × 844 stacked,
+  each in both themes, with and without reduced motion. That is 180 runs, four
+  at a time (`--jobs`); it exits 1 if any run fails and prints a table, and
+  `--out` also writes the table and each failure's excerpt as Markdown.
+- Narrow it with `--scripts`, `--viewports`, `--themes` and `--motions`
+  (comma-separated); `--list` prints the plan. One script in one cell:
+  `node scripts/smoke-pilot-motion.mjs http://127.0.0.1:3452 --viewport 1512x860 --theme light --motion reduce`.
+  Without flags each script keeps its own defaults.
+- Safari's engine and Firefox: `npx playwright install webkit firefox`, then
+  add `--browsers webkit,firefox`. Chromium is the default.
+
+What the matrix asserts in every cell:
+
+| Spec #41 check | Script |
+| --- | --- |
+| Header of about 90px or less: on laptop sizes the panes start at 90px and the Lesson bar is one `2.75rem` row; narrower, the bar wraps without overflow | `lesson-bar`, `workbench` |
+| A fold-in grows out of its marker, a replacement out of its own, and a fold-away folds back into "Folded away" (side by side). Stacked, a pane below the window neither grows nor folds: it scales and fades where it is and the page does not scroll. Reduced motion: a crossfade of 150ms or less with no movement. Without View Transitions, the CSS fallback | `motion`, `workbench` |
+| No focus movement and the unsent draft kept, plus the polite announcement | `widget-requests`, `fold-away`, `motion` |
+| Offers (accept, decline, late reply) and close questions ("Close it", "Keep it", late question) | `widget-requests`, `fold-away`, `lesson1-composed` |
+| Pin to note to bottom pane, suggest-pin, the Saved notes panel, notes surviving a reload, 50-note limit, two tabs | `saved-notes`, `saved-notes-panel` |
+| Working dividers: keyboard, pointer drag, Enter and double-click reset, at every side-by-side size | `workbench` |
+| Widgets fill their pane; no sideways scroll; quiet `2.75rem` pane chrome | `workbench` |
+| A failed Tutor turn leaves every pane and note untouched: 401, 429, two 503s, two 502s, a "completed" reply without an answer and a network failure, each carrying a workspace request; focus and draft kept; the retry resends the same question and pane summary | `widget-requests` |
+| Lesson 1 Composed Widgets with reviewed Trent figures | `lesson1-composed` |
+| Final assessment coaching failures, retry and reload | `coaching` |
+
+Observed on 2026-12-07 at commit `b05b9a7` (headless Chromium 159 through Playwright 1.65.2,
+`next start`, fixture Tutor): **180 runs, 180 passed**, in about four
+minutes. To show the matrix fails when something is wrong, three breaks were
+built and run, then restored: a `3.25rem` Lesson bar failed 28 runs (the
+Lesson bar and workbench scripts in every laptop cell, and the Lesson bar at
+1280 × 600: "the panes start 98px down, over the 90px header budget"); a
+Tutor failure that applied its workspace request failed `widget-requests` in
+all 20 cells ("401 sign_in_required: every pane and note is untouched"); and a
+`300ms` reduced-motion crossfade failed `motion` in all 10 reduced-motion
+cells.
+
+A walkthrough by hand with the fixture Tutor (both Lessons at 1512 × 860
+dark; Lesson 1 at 1728 × 1000 light and 390 × 844 light; Lesson 2 at
+1280 × 650 light with reduced motion) went through a fold-in, a replacement,
+an annotation (Lesson 1), a pin, a pin suggestion, a close question answered
+"Keep it" then "Close it", an automatic fold-away, Saved notes (a line, "Open
+beside", a delete) and a reload. Each behaved as the scripts assert, with no
+console errors. Seen on screen and not checked by any script:
+
+- A reply is not scrolled into view when it lands (by design since #22), so
+  side by side its marker sits at the foot of the Tutor pane and the answer,
+  and a close question's "Close it" / "Keep it", stay below the composer until
+  the learner scrolls the Tutor pane.
+- A pin suggestion or an offer shows at the top of its pane. If the learner
+  has scrolled that pane, it is out of sight; the marker link focuses the pane
+  but does not scroll it back to the top.
+- At 1280 × 650 with two panes, each pane shows about 220px under its title
+  bar, so neither Widget's key figure is in view without scrolling the pane
+  (as #42 and #50 found).
+- Pressing "Ask Tutor" disables it while the Tutor answers, so focus on it
+  falls to the page (this predates spec #41).
+
+Not run here: Safari (WebKit cannot start on this machine) and Firefox (not
+installed), a real Mac display, a screen reader (announcements are asserted
+as text), forced colours (checked by earlier tickets, not in the matrix), and
+the live Tutor.
+
 ## Production acceptance — execute in order
 
 1. **Prepare:** maintainer configures provider key and project spending
@@ -83,7 +168,7 @@ Do not use these fixture results as evidence of learning or live AI.
    wrong issuer/year/scope/unit, particular receipt date and off-topic
    recommendation. Verify relevant evidence and abstention. Request a
    prepared Widget and exact statement callout; verify that switching away
-   clears it without moving focus or pin.
+   clears it without moving focus or the Pinned view.
 4. **L1 transfer:** request coaching on remaining outcome, verify coached
    item becomes practice, solve a comparable replacement unaided using the
    real DMart filing. Intentionally try a wrong reason and retry without
@@ -95,7 +180,7 @@ Do not use these fixture results as evidence of learning or live AI.
    Check reported vs derived vs hypothetical, crore vs rupees, distinct
    payment/cost timing and no inferred individual receipt. Request composition
    combining event ordering, timeline and receivable readout; accept and
-   use it. Run all three reviewed ₹100 cases from #16; pin one and vary live
+   use it. Run all three reviewed ₹100 cases from #16; pin one (a Pinned view in Saved notes) and vary live
    inputs. Repeat mismatched/unsupported/off-topic questions and L1's
    independent/coached transfer protocol using L2's named DMart filing.
 6. **Both workbenches:** ask same request after input edit; confirm no reset.
@@ -106,23 +191,37 @@ Do not use these fixture results as evidence of learning or live AI.
    failure, incomplete output, invalid binding, first-load and update
    failure, failed coaching and quota exhaustion. Verify explicit status,
    same-message retry, no partial answer/credit changes, preserved confirmed
-   conversation, draft, edits, pin and public learning.
-7. **Evidence:** one real completed production turn per Lesson minimum.
+   conversation, draft, edits, every Widget pane, Saved notes and public
+   learning.
+7. **Dynamic workspace (spec #41):** in each Lesson, run the live checks in
+   [Live Tutor](tutor-live.md#dynamic-widget-panes-and-saved-notes-spec-41):
+   a fold-in growing out of its marker, a replacement (or an offer over a
+   changed Widget), a fold-away and a close question answered with "Keep it"
+   and "Close it", pin to Saved notes, the Saved notes panel ("Open beside",
+   edit a line, delete), then reload: notes stay, panes return to the opening
+   pane, the conversation starts fresh. Repeat the local browser matrix in
+   Safari and Firefox on the Mac (`--browsers webkit,firefox`).
+8. **Evidence:** one real completed production turn per Lesson minimum.
    Correlate redacted server `tutor_turn` events (turn ID, active revision,
    passages sent, real response ID, completed status, actual model, requested
-   effort, Widget validation) with client `tutor_widget` events (reviewed
-   request, display/offer, acceptance and interaction) for model-originated
-   prepared and composed requests across both Lessons. Never use fixtures
+   effort, `workspaceValidation` and the validated `workspaceRequest` naming
+   the action and pane) with client `tutor_widget` events (the same turn ID,
+   action, pane and outcome: `displayed`, `offered`, `asked`, `folded`,
+   `ignored`; then the learner's `accepted`, `declined`, `interaction`) for
+   model-originated requests across both Lessons, including at least one
+   fold-in per Lesson and one fold-away or close question. Never use fixtures
    for this requirement. Record case ID, commit/deployment, date, device
    class, outcome, cited passage IDs and source support verdict, correlated
-   evidence, discrepancy, revision and retest result. Omit exact wording,
-   raw chats, full passages/output/prompt bodies, renderer payloads, private
-   study material, answer keys, personal data and credentials.
-8. **Acceptance gate:** maintainer genuinely completes both Lessons in
+   evidence, discrepancy, revision and retest result, as a comment on #52 for
+   spec #41. Omit exact wording, raw chats, full passages/output/prompt
+   bodies, renderer payloads, private study material, answer keys, personal
+   data and credentials.
+9. **Acceptance gate:** maintainer genuinely completes both Lessons in
    sequence, records actual discrepancies in learning, evidence, arithmetic
    or interaction, revises the pilot and reruns the affected checks. Keep
-   #27 and #16 open until this occurs. Neither deployment nor an agent-driven
-   script can establish this gate.
+   #27 and #16 open until this occurs, and #52 until its live evidence is
+   recorded. Neither deployment nor an agent-driven script can establish
+   this gate.
 
 Source links and reviewed calculations are in #16 and
 [the filing research](research/pilot-sources.md). The production proof should

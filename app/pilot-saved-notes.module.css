@@ -1,0 +1,38 @@
+/* Saved notes messages inside a Widget pane: the Tutor's quiet suggestion to pin,
+   and why a pin saved nothing. The --wb-* tokens come from the workbench. */
+
+.pinPrompt,
+.notesFull {
+  inline-size: 100%;
+  margin-block: 0 0.4rem;
+  padding-block: 0.15rem;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 2px solid var(--wb-accent);
+  color: var(--wb-muted);
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}
+
+/* Its buttons use the workbench's .quietButton, like offers and close questions. */
+.pinPrompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.pinPrompt p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.notesFull {
+  border-inline-start-color: var(--wb-warn);
+}
+
+@media (forced-colors: active) {
+  .pinPrompt,
+  .notesFull {
+    border-inline-start-color: CanvasText;
+  }
+}

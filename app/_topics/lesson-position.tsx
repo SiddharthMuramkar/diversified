@@ -3,7 +3,8 @@ import { lessonPosition } from "@/lib/topic-pages";
 import LessonMinutes from "./lesson-minutes";
 import LessonStatusTag from "./lesson-status-tag";
 
-// The line above the Lesson title, in the preview and the Tutor pane.
+// The Lesson's position, minutes and status: the quiet tag at the end of the
+// Lesson bar.
 export default function LessonPosition({ lesson }: { lesson: Pick<LessonEntry, "topicNumber" | "number" | "status" | "minutes"> }) {
   return (
     <p className="lesson-position">

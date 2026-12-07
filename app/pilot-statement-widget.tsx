@@ -10,7 +10,20 @@ import {
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
 import type { Annotation } from "@/lib/pilot/prepared-request";
-import type { TrentStatementKey } from "@/lib/pilot/trent-accounts";
+import {
+  buildComposedStatementSpec,
+  compositionShowsYear,
+  type ComposedStatementInputs,
+  type StatementComposedSelection,
+} from "@/lib/pilot/statement-composition";
+import type { TrentStatementKey, TrentYear } from "@/lib/pilot/trent-accounts";
+import {
+  BalanceCheckBlock,
+  CashWalkBlock,
+  ComposedStatementFrame,
+  StatementLinesBlock,
+  YearCompareBlock,
+} from "./pilot-statement-blocks";
 import styles from "./pilot-workbench.module.css";
 
 type StatementWidgetContext = {
@@ -18,9 +31,7 @@ type StatementWidgetContext = {
   inputs: StatementWidgetInputs;
   updateInputs: (patch: Partial<StatementWidgetInputs>) => void;
   variant: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 };
 
 const WidgetContext = createContext<StatementWidgetContext | null>(null);
@@ -33,6 +44,11 @@ function useStatementContext() {
 
 const { registry } = defineRegistry(pilotLesson1Catalog, {
   components: {
+    Group: ({ children }) => <div className={styles.composedGroup}>{children}</div>,
+    StatementLines: ({ props }) => <StatementLinesBlock statement={props.statement} lines={props.lines} years={props.years} />,
+    BalanceCheck: ({ props }) => <BalanceCheckBlock year={props.year} />,
+    CashWalk: ({ props }) => <CashWalkBlock year={props.year} />,
+    YearCompare: ({ props }) => <YearCompareBlock statement={props.statement} lines={props.lines} />,
     TrentAccountsStatement: ({ props }) => (
       <TrentAccountsStatementView
         statement={props.statement}
@@ -49,7 +65,7 @@ function TrentAccountsStatementView({
   statement: TrentStatementKey;
   compareYears: boolean;
 }) {
-  const { annotation, inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useStatementContext();
+  const { annotation, inputs, updateInputs, variant, onReset } = useStatementContext();
   const pinned = variant === "pinned";
   const selectId = useId();
   const view = resolveTrentStatementView({ statement, compareYears });
@@ -112,18 +128,11 @@ function TrentAccountsStatementView({
         </div>
       </div>
 
-      {!pinned && (onPin || onReset) && (
+      {!pinned && onReset && (
         <div className={styles.widgetActions}>
-          {onPin && (
-            <button type="button" className={styles.toggleButton} onClick={onPin}>
-              {pinActionLabel ?? "Pin this view"}
-            </button>
-          )}
-          {onReset && (
-            <button type="button" className={styles.toggleButton} onClick={onReset}>
-              Reset live view
-            </button>
-          )}
+          <button type="button" className={styles.toggleButton} onClick={onReset}>
+            Reset live view
+          </button>
         </div>
       )}
 
@@ -214,27 +223,53 @@ export default function PilotStatementWidget({
   inputs,
   onPatch,
   variant = "live",
-  onPin,
   onReset,
-  pinActionLabel,
 }: {
   annotation?: Annotation | null;
   inputs: StatementWidgetInputs;
   onPatch?: (patch: Partial<StatementWidgetInputs>) => void;
   variant?: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 }) {
   const spec = buildTrentStatementSpec(inputs);
 
   return (
     <WidgetContext.Provider
-      value={{ annotation, inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
+      value={{ annotation, inputs, updateInputs: onPatch ?? (() => {}), variant, onReset }}
     >
       <JSONUIProvider registry={registry}>
         <Renderer spec={spec} registry={registry} />
       </JSONUIProvider>
     </WidgetContext.Provider>
+  );
+}
+
+/** A Lesson 1 Composed Widget: the Tutor's arrangement of reviewed blocks at the learner's year. */
+export function PilotComposedStatementWidget({
+  selection,
+  inputs,
+  onYearChange,
+  variant = "live",
+  onReset,
+}: {
+  selection: StatementComposedSelection;
+  inputs: ComposedStatementInputs;
+  onYearChange?: (year: TrentYear) => void;
+  variant?: "live" | "pinned";
+  onReset?: () => void;
+}) {
+  const spec = buildComposedStatementSpec(selection, inputs);
+  return (
+    <ComposedStatementFrame
+      showsYear={compositionShowsYear(selection)}
+      year={inputs.year}
+      onYearChange={onYearChange}
+      variant={variant}
+      onReset={onReset}
+    >
+      <JSONUIProvider registry={registry}>
+        <Renderer spec={spec} registry={registry} />
+      </JSONUIProvider>
+    </ComposedStatementFrame>
   );
 }

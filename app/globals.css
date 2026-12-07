@@ -128,6 +128,9 @@
     --measure: 62ch;
     --tutor-measure: 58ch;
     --bar-height: 3.35rem;
+    /* Lesson pages: the site bar and the Lesson bar are one target-high row each. */
+    --lesson-site-bar-height: 2.75rem;
+    --lesson-bar-height: 2.75rem;
     --target: 2.75rem;
     --radius-control: 0.35rem;
     --radius-card: 0.65rem;
@@ -240,6 +243,11 @@
     padding-block: var(--space-32) var(--space-24);
   }
 
+  /* Every Lesson page has a Lesson bar, and a slimmer site bar above it. */
+  html:has(main .lesson-bar) {
+    --bar-height: var(--lesson-site-bar-height);
+  }
+
   /* Lesson workbench frame sizing so navigation chrome and panes align edge-to-edge. */
   .lesson-workspace-page,
   body:has(main .lesson-workspace-page) .site-header > .page-shell {
@@ -247,17 +255,20 @@
     max-inline-size: var(--workspace-max);
   }
 
+  /* The panes start just under the Lesson bar, so the two bars are the header. */
   .lesson-workspace-page {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding-block: 0.55rem;
+    gap: 0.125rem;
+    padding-block: 0 0.55rem;
   }
 
-  .lesson-workspace-page .breadcrumbs {
-    margin-block: 0;
-    padding-inline: 0.2rem;
-    flex: none;
+  .lesson-page.page-content {
+    padding-block-start: 0;
+  }
+
+  .lesson-page > .lesson-bar + .page-intro {
+    padding-block-start: var(--space-16);
   }
 }
 
@@ -388,6 +399,33 @@
     justify-content: space-between;
     gap: var(--space-16);
     min-block-size: calc(var(--bar-height) - 1px);
+  }
+
+  /* Lesson pages: a site bar exactly one target high. Its rule is a shadow, so
+     the whole row is target, and links count their padding inside the target
+     (the reset leaves links content-box). */
+  body:has(main .lesson-bar) .site-header {
+    border-block-end: 0;
+    box-shadow: 0 1px 0 var(--line);
+  }
+
+  body:has(main .lesson-bar) .site-bar {
+    min-block-size: var(--bar-height);
+  }
+
+  body:has(main .lesson-bar) .site-bar a {
+    box-sizing: border-box;
+  }
+
+  /* Its targets fill the row, so focus rings sit inside them. */
+  body:has(main .lesson-bar) .site-bar :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (forced-colors: active) {
+    body:has(main .lesson-bar) .site-header {
+      border-block-end: 1px solid CanvasText;
+    }
   }
 
   .site-nav, .site-actions {
@@ -1865,33 +1903,173 @@
     }
   }
 
-  /* ---- Lesson workspace (non-pilot harmonized with pilot workbench) ---- */
-  .lesson-rail {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 0.85rem;
-    padding: 0.45rem 0.85rem;
-    background: var(--surface-panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
+  /* ---- Lesson bar: one row at the top of every Lesson page ----
+     The breadcrumb trail ends in the Lesson title (the page's h1), then the
+     quiet position, minutes and status tag, then any controls the workspace
+     puts in the bar. The bar is its own container and wraps by its own width:
+     narrow, it stacks the trail, the title and the tag; from 50rem it is one
+     row, where the Topic crumbs shorten before the title wraps, and the title
+     is never cut. */
+  .lesson-bar {
+    container: lesson-bar / inline-size;
     flex: none;
   }
 
-  .lesson-rail-title {
+  .lesson-bar-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.2rem 0.85rem;
+    align-items: center;
+    gap: 0 var(--space-16);
+    min-block-size: var(--lesson-bar-height);
+    padding-block-end: var(--space-8);
+  }
+
+  .lesson-bar-trail {
+    flex: 1 1 100%;
     min-inline-size: 0;
   }
 
-  .lesson-rail-title h1 {
-    font: 600 clamp(1.125rem, 1rem + 0.35vw, 1.35rem) / 1.28 var(--font-mono);
-    letter-spacing: -0.02em;
+  /* Links carry their own inline padding, so the gaps are half the spacing. */
+  .lesson-bar-trail ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
+  .lesson-bar-trail li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .lesson-bar-trail li + li::before {
+    content: "›";
+    content: "›" / "";
+    flex: none;
+    inline-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .lesson-bar-trail li:last-child {
+    flex-basis: 100%;
+    min-inline-size: 0;
+  }
+
+  .lesson-bar-trail li:last-child::before {
+    content: none;
+  }
+
+  .lesson-bar-trail li > a {
+    display: block;
+    box-sizing: border-box;
+    min-inline-size: var(--target);
+    min-block-size: var(--target);
+    padding-inline: var(--space-4);
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-caption);
+    line-height: var(--target);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lesson-bar h1 {
+    min-inline-size: 0;
+    font: 650 clamp(0.9375rem, 0.86rem + 0.3cqi, 1.125rem) / 1.3 var(--font-mono);
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+
+  .lesson-bar h1 a {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-block-size: var(--target);
+    padding-inline: var(--space-4);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .lesson-bar-trail a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* The links fill the row between the sticky site bar and the panes, so their
+     focus rings sit inside them. */
+  .lesson-bar :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+
+  .lesson-bar .lesson-position {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    padding-inline: var(--space-4);
+  }
+
+  .lesson-bar-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-8);
+    margin-inline-start: auto;
+  }
+
+  @container lesson-bar (inline-size >= 50rem) {
+    .lesson-bar-row {
+      flex-wrap: nowrap;
+      padding-block-end: 0;
+    }
+
+    .lesson-bar-trail {
+      flex: 1 1 auto;
+    }
+
+    .lesson-bar-trail ol {
+      flex-wrap: nowrap;
+    }
+
+    /* The Topic crumb shortens first, down to one target wide, and keeps its
+       whole label as its name; then the title wraps. */
+    .lesson-bar-trail li:first-child {
+      flex: none;
+    }
+
+    .lesson-bar-trail li:not(:first-child) {
+      flex: 0 1000 auto;
+      /* separator, gap, and a link one target wide */
+      min-inline-size: calc(0.75rem + var(--space-4) + var(--target));
+    }
+
+    .lesson-bar-trail li:last-child {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+    }
+
+    .lesson-bar-trail li:last-child::before {
+      content: "›";
+      content: "›" / "";
+    }
+
+    .lesson-bar .lesson-position {
+      flex: none;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+
+    .lesson-bar-actions {
+      margin-inline-start: 0;
+    }
+  }
+
+  /* ---- Lesson workspace (non-pilot harmonized with pilot workbench) ---- */
   .lesson-frame {
     container: lesson / inline-size;
     display: grid;

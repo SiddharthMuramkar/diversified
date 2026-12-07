@@ -10,19 +10,28 @@ import {
   MAX_HISTORY_TURNS,
   type TutorHistoryTurn,
 } from './history';
-import { saleTimingWidgetInputsSchema, type SaleTimingWidgetInputs } from '../pilot/sale-timing-widget';
-import { statementWidgetInputsSchema, type StatementWidgetInputs } from '../pilot/statement-widget';
+import type { PaneSummary, QuestionContext, WorkbenchMark } from '../pilot/workbench-state';
 import type { ResolvedCitation } from './citations';
 
 export type ConfirmedTurn = TutorHistoryTurn & {
   readonly citations: readonly Pick<ResolvedCitation, 'passageId' | 'filingUrl' | 'label' | 'period' | 'scope' | 'units'>[];
+  /** The redacted turn ID of a completed Tutor reply, which names what the reply did to the Widget panes. */
+  readonly turnId?: string;
 };
 
 export type TutorRequest = {
   readonly question: string;
   readonly history: readonly TutorHistoryTurn[];
-  readonly widgetInputs?: Readonly<StatementWidgetInputs | SaleTimingWidgetInputs>;
+  /** What the Widget panes showed when the question was sent; posted with it. */
+  readonly paneSummary?: PaneSummary;
+  /** The workbench's mark for when the question was sent; kept in the browser to judge a late reply. */
+  readonly askedAt?: WorkbenchMark;
 };
+
+/** The JSON body posted to the Tutor: never the browser-only mark. */
+export function tutorRequestBody(lessonId: string, { question, history, paneSummary }: TutorRequest) {
+  return { lessonId, question, history, ...(paneSummary ? { paneSummary } : {}) };
+}
 
 function boundedText(text: string, limit: number): string {
   if (text.length <= limit) return text;
@@ -50,15 +59,16 @@ export function initialTutorState(): TutorClientState {
   return { confirmed: [], pending: null, sending: false, notice: null, awaitingSignIn: false };
 }
 
+/** The pane summary and mark come from an immutable workbench state, so the request keeps them as they were. */
 export function submitQuestion(
   state: TutorClientState,
   question: string,
-  widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs,
+  context?: QuestionContext,
 ): { state: TutorClientState; requestToSend: TutorRequest } {
   const request: TutorRequest = {
     question: question.trim(),
     history: boundedHistory(state.confirmed),
-    widgetInputs: widgetInputs && { ...widgetInputs },
+    ...(context ? { paneSummary: context.paneSummary, askedAt: context.askedAt } : {}),
   };
   return {
     state: { ...state, pending: request, sending: true, notice: null, awaitingSignIn: false },
@@ -83,13 +93,24 @@ export function turnSucceeded(state: TutorClientState, turn: ConfirmedTurn): Tut
   return { confirmed: [...state.confirmed, turn], pending: null, sending: false, notice: null, awaitingSignIn: false };
 }
 
-export function retryPending(state: TutorClientState): { state: TutorClientState; requestToSend: TutorRequest | null } {
+/**
+ * Sends the kept question again, with what it captured when it was asked. A
+ * question handed across a sign-in redirect lost its panes with the page, so it
+ * takes `context`, what the Widget panes show when it is sent, and keeps it.
+ */
+export function retryPending(
+  state: TutorClientState,
+  context?: QuestionContext,
+): { state: TutorClientState; requestToSend: TutorRequest | null } {
   if (!state.pending || state.sending) {
     return { state, requestToSend: null };
   }
+  const pending = context && !state.pending.askedAt
+    ? { ...state.pending, paneSummary: context.paneSummary, askedAt: context.askedAt }
+    : state.pending;
   return {
-    state: { ...state, sending: true, notice: null, awaitingSignIn: false },
-    requestToSend: state.pending,
+    state: { ...state, pending, sending: true, notice: null, awaitingSignIn: false },
+    requestToSend: pending,
   };
 }
 
@@ -124,13 +145,15 @@ const handoffSchema = z.strictObject({
   pending: z.strictObject({
     question,
     history: z.array(historyTurn).max(MAX_HISTORY_TURNS),
-    widgetInputs: z.union([statementWidgetInputsSchema, saleTimingWidgetInputsSchema]).optional(),
   }).nullable(),
 });
 
 /**
  * What to hand across a sign-in redirect: the conversation and the unsent
  * draft, bounded like a Tutor request. Null when there is nothing to keep.
+ * The Widget panes start afresh with the page, so a pending question leaves
+ * its pane summary and mark behind (see `retryPending`), and turn IDs, which
+ * name what a reply did to panes that are gone, stay behind too.
  */
 export function tutorHandoff(state: TutorClientState, draft: string, now: number): string | null {
   const keptDraft = draft.slice(0, MAX_HISTORY_QUESTION_CHARS);
@@ -147,7 +170,6 @@ export function tutorHandoff(state: TutorClientState, draft: string, now: number
     pending: state.pending && {
       question: state.pending.question,
       history: state.pending.history,
-      ...(state.pending.widgetInputs && { widgetInputs: state.pending.widgetInputs }),
     },
   });
 }

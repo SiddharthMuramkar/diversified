@@ -1,95 +1,244 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { acceptPreparedOffer, annotationVisible, applyPreparedRequest, editPreparedView, initialPreparedView, parsePreparedRequest, selectionKey, type PreparedRequest, type PreparedView } from "@/lib/pilot/prepared-request";
-import type { StatementWidgetInputs } from "@/lib/pilot/statement-widget";
-import { buildComposedSaleTimingSpec, type SaleTimingWidgetInputs } from "@/lib/pilot/sale-timing-widget";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import type { PilotLessonData } from "@/lib/pilot/lesson-data";
+import { motionView, planPaneMotion } from "@/lib/pilot/pane-motion";
+import { readSavedNotes, sameSavedNotes, savedNotesKey, writeSavedNotes, type NotesStorage } from "@/lib/pilot/saved-notes";
+import {
+  applyWorkbenchEvent,
+  initialWorkbenchState,
+  selectAnnouncement,
+  selectCloseQuestion,
+  selectEvidence,
+  selectFeedback,
+  selectMarker,
+  selectNotePane,
+  selectPanes,
+  selectPinFeedback,
+  selectQuestionContext,
+  selectSavedNotes,
+  tutorRequestEvent,
+  type PaneKey,
+  type PanePosition,
+  type SavedNote,
+  type WidgetInputs,
+  type WorkbenchEvent,
+  type WorkbenchState,
+} from "@/lib/pilot/workbench-state";
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
-import { capturePinSnapshot, pinSnapshotsEqual } from "@/lib/pilot/workbench";
-import { selectionsEqual, type PreparedSelection } from "@/lib/pilot/prepared-request";
+import PilotCloseQuestion from "./pilot-close-question";
+import PilotPaneMarker from "./pilot-pane-marker";
+import type { SavedNotesPanelProps } from "./pilot-saved-notes-panel";
+import type { PilotStorageStatus } from "./pilot-workbench-shell";
+import notesStyles from "./pilot-saved-notes.module.css";
 import styles from "./pilot-workbench.module.css";
+import { focusPane, markPaneMotionFallback, paneTransitionsAvailable, paneUpdatePending, runPaneTransition, swapInPlace } from "./widget-pane-motion";
 
-export function usePreparedWidget<T extends StatementWidgetInputs | SaleTimingWidgetInputs>(lessonId: string) {
-  const [view, setView] = useState(() => initialPreparedView(lessonId) as PreparedView<T>);
-  const ref = useRef(view);
-  const [pin, setPin] = useState<Readonly<{inputs: T; selection: PreparedSelection}> | null>(null);
-  const [retryQuestion,setRetryQuestion]=useState<string | null>(null);
-  const sourceTurn = useRef<string | null>(null);
-  const offeredTurn = useRef<string | null>(null);
-  const pendingRender = useRef<{ prior: PreparedView; turnId: string; request: PreparedRequest } | null>(null);
-  const [renderRevision, setRenderRevision] = useState(0);
-  const hasRendered = useRef(false);
-  const [failure, setFailure] = useState<'first' | 'update' | null>(null);
-  function record(outcome: string) {
-    if (sourceTurn.current) console.info("tutor_widget", {turnId:sourceTurn.current,outcome});
+const browserStorage = (): NotesStorage => window.localStorage;
+
+/** React adapter for the pilot workbench state module. It dispatches events,
+ * reads selectors and performs the side effects; every Widget pane rule lives
+ * in `lib/pilot/workbench-state.ts`. Saved notes are read from browser storage
+ * after the page opens (so server and first client render match) and written
+ * whenever they change; without storage they last for the visit. Two tabs of a
+ * Lesson stay in step: what another tab wrote is merged in before each write
+ * and whenever it writes, so a pin or a deletion in either tab is kept. */
+export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonData) {
+  /** What the Widget panes show. A change that adds, removes or replaces a pane reaches it inside a View Transition. */
+  const [state, setState] = useState(() => initialWorkbenchState<T>(lesson));
+  /** What the Tutor conversation and Saved notes show: always the latest state, so a
+   * message's marker is on screen before its pane moves. */
+  const [transcript, setTranscript] = useState(state);
+  // A Tutor reply arrives in the closure of an older render, so events apply to this ref, never to `state`.
+  const latest = useRef(state);
+  /** The state last given to the panes. */
+  const shown = useRef(state);
+  /** A pane change waits for the conversation to render, then moves in a View Transition. */
+  const motionWanted = useRef(false);
+  const [notesStorage, setNotesStorage] = useState<PilotStorageStatus>("loading");
+  /** Notes are written only after a successful read, so a write never replaces notes this page has not seen. */
+  const notesStorageRef = useRef<PilotStorageStatus>("loading");
+  /** The notes as last read from or written to storage: the base for merging another tab's changes. */
+  const storedNotes = useRef<readonly SavedNote[] | null>(null);
+
+  function storageStatus(status: PilotStorageStatus) {
+    notesStorageRef.current = status;
+    setNotesStorage(status);
   }
-  function commit(next: PreparedView) {
-    ref.current = next as PreparedView<T>;
-    setView(ref.current);
+
+  /** Brings in the notes storage holds now, judged against what this tab last read or wrote. */
+  function sync(stored: readonly SavedNote[]) {
+    const base = storedNotes.current;
+    storedNotes.current = stored;
+    dispatch({ type: "savedNotesLoaded", notes: stored, base });
   }
-  function edit(inputs: T) { commit(editPreparedView(ref.current, inputs)); record("interaction"); }
-  function close(closed: boolean) { commit({...ref.current,closed,edited:ref.current.edited || closed,annotation:null}); record(closed ? "closed" : "reopened"); }
-  function receive(payload: Extract<TutorTurnResult,{status:"completed"}>, request: TutorRequest) {
-    if(payload.widgetRequest === undefined) return;
-    let valid = parsePreparedRequest(lessonId,payload.widgetRequest);
-    try { if(valid?.kind === "composed") buildComposedSaleTimingSpec(valid); } catch { valid=null; }
-    setRetryQuestion(request.question);
-    const next = valid?.kind === "annotation" && (!request.widgetInputs || !annotationVisible(request.widgetInputs, valid))
-      ? {...ref.current,status:"ignored" as const}
-      : applyPreparedRequest(ref.current,valid);
-    const turnId = payload.evidence.turnId;
-    if (next.status === "offered") offeredTurn.current = turnId;
-    if (next.status === "displayed" && valid) {
-      stageRender(next, turnId, valid);
-    } else {
-      if (next.status === "invalid") setFailure(hasRendered.current ? "update" : "first");
-      commit(next);
-      console.info("tutor_widget", {turnId,request:valid,outcome:next.status});
+
+  function persist(next: WorkbenchState<T>) {
+    const notes = selectSavedNotes(next);
+    if (notesStorageRef.current !== "local" || notes === storedNotes.current) return;
+    // Another tab may have written since this one last read or wrote. Merge that in
+    // first (its own commit then writes the result), so neither tab's change is lost.
+    const read = readSavedNotes(lesson.lessonId, browserStorage);
+    if (read.status === "local" && storedNotes.current && !sameSavedNotes(read.notes, storedNotes.current)) {
+      queueMicrotask(() => sync(read.notes));
+      return;
     }
+    storedNotes.current = notes;
+    if (writeSavedNotes(lesson.lessonId, notes, browserStorage) === "memory-only") storageStatus("memory-only");
   }
-  function stageRender(next: PreparedView, turnId: string, request: PreparedRequest) {
-    pendingRender.current = {prior: ref.current, turnId, request};
-    if (!hasRendered.current) setRenderRevision(revision => revision + 1);
-    setFailure(null);
-    commit(next);
+
+  function showPanes(next: WorkbenchState<T>) {
+    shown.current = next;
+    setState(next);
   }
-  function rendered() {
-    hasRendered.current = true;
-    if (!pendingRender.current && !retryQuestion && ref.current.status === "invalid") commit({...ref.current,status:"idle"});
-    const pending = pendingRender.current;
-    if (!pending) return;
-    pendingRender.current = null;
-    if (pending.request.kind !== "annotation") sourceTurn.current = pending.turnId;
-    console.info("tutor_widget", {turnId:pending.turnId,request:pending.request,outcome:"displayed"});
-  }
-  function renderFailed() {
-    const pending = pendingRender.current;
-    pendingRender.current = null;
-    setFailure(hasRendered.current ? "update" : "first");
-    if (pending) {
-      console.info("tutor_widget", {turnId:pending.turnId,request:pending.request,outcome:"render_failed"});
-      commit({...pending.prior,offer:null,status:"invalid"});
-      setRenderRevision(revision => revision + 1);
-    } else {
-      commit({...ref.current,status:"invalid"});
+
+  /** The one place an event is applied, committed to React and recorded. Any change
+   * that adds, removes or replaces a pane, whatever the event, is planned from what the
+   * panes show to the new state: a Widget that only changes in place is committed at
+   * once and fades in; anything else moves inside a View Transition (see below). */
+  function dispatch(event: WorkbenchEvent<T>) {
+    const next = applyWorkbenchEvent(latest.current, event);
+    if (next === latest.current) return;
+    latest.current = next;
+    setTranscript(next);
+    if (motionWanted.current || paneUpdatePending()) motionWanted.current = true;
+    else {
+      const plan = planPaneMotion(motionView(shown.current), motionView(next));
+      if (plan?.inPlace) swapInPlace(plan.replaced.map(({ key }) => key));
+      if (plan && !plan.inPlace && paneTransitionsAvailable()) motionWanted.current = true;
+      else showPanes(next);
     }
+    persist(next);
+    for (const record of selectEvidence(next)) console.info("tutor_widget", record);
   }
-  function feedback(retry: (question:string)=>boolean, sending: boolean) { return (
-    <div className={styles.widgetActions}>
-      {sending && <p role="status">{view.closed ? "Tutor is answering. Your Widget remains closed." : "Tutor is answering. Keep exploring your confirmed Widget."}</p>}
-      {view.status === "invalid" && <p role="status">{failure === "first" ? "The first Widget could not be loaded." : "Widget suggestion could not be loaded. Your existing work is unchanged."}</p>}
-      {view.status === "invalid" && retryQuestion && <button type="button" className={styles.toggleButton} disabled={sending} onClick={()=>retry(retryQuestion)}>Retry Widget suggestion</button>}
-      {view.offer && <>
-        <p role="status">The Tutor suggests {view.offer.kind === "composed" ? "a composed view of " : ""}{view.offer.preset.replaceAll("-"," ")}. Keep your current work or open the suggestion.</p>
-        <button type="button" className={styles.toggleButton} onClick={()=>{const turnId=offeredTurn.current;const offer=ref.current.offer;if(turnId && offer){console.info("tutor_widget",{turnId,outcome:"accepted"});stageRender(acceptPreparedOffer(ref.current),turnId,offer);}offeredTurn.current=null;}}>Accept suggested Widget</button>
-        <button type="button" className={styles.toggleButton} onClick={()=>{commit({...ref.current,offer:null,status:"idle"});if(offeredTurn.current) console.info("tutor_widget",{turnId:offeredTurn.current,outcome:"declined"});offeredTurn.current=null;}}>Decline suggestion</button>
-      </>}
-    </div>
-  ); }
-  function pinCurrent() {
-    setPin(capturePinSnapshot({inputs: ref.current.inputs, selection: ref.current.selection}));
+
+  // Once the conversation shows the change (and the marker a pane grows out of), the
+  // panes follow inside one View Transition. A transition that has not committed yet
+  // commits the latest state when it does, so nothing is planned until it has.
+  useLayoutEffect(() => {
+    if (!motionWanted.current || paneUpdatePending()) return;
+    motionWanted.current = false;
+    const plan = planPaneMotion(motionView(shown.current), motionView(latest.current));
+    if (!plan || plan.inPlace) {
+      if (plan) swapInPlace(plan.replaced.map(({ key }) => key));
+      if (shown.current !== latest.current) showPanes(latest.current);
+      return;
+    }
+    runPaneTransition(plan, () => flushSync(() => showPanes(latest.current)));
+  });
+
+  // Without View Transitions, the CSS fallback animates the Widget column.
+  useEffect(() => markPaneMotionFallback(document.getElementById("widget-workspace")), []);
+
+  // Read the Lesson's notes once the page is interactive, and again whenever another tab writes them.
+  const lessonId = lesson.lessonId;
+  useEffect(() => {
+    function load() {
+      const read = readSavedNotes(lessonId, browserStorage);
+      if (read.status === "memory-only") {
+        if (notesStorageRef.current === "loading") storageStatus("memory-only");
+        return;
+      }
+      if (notesStorageRef.current === "loading") storageStatus("local");
+      sync(read.notes);
+    }
+    const frame = window.requestAnimationFrame(load);
+    function written(event: StorageEvent) {
+      if (notesStorageRef.current === "local" && (event.key === null || event.key === savedNotesKey(lessonId))) load();
+    }
+    window.addEventListener("storage", written);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("storage", written);
+    };
+    // `dispatch` only reads refs, so the first render's copy stays correct.
+  }, [lessonId]);
+
+  function receive(payload: Extract<TutorTurnResult, { status: "completed" }>, request: TutorRequest) {
+    const event = tutorRequestEvent(lesson.lessonId, payload, request);
+    if (event) dispatch(event);
   }
-  const pinIsCurrent = !!pin && pinSnapshotsEqual(pin.inputs,view.inputs) && selectionsEqual(pin.selection,view.selection);
-  return {view,edit,close,receive,feedback,renderFailed,rendered,pin,pinCurrent,pinIsCurrent,removePin:()=>setPin(null),renderKey:selectionKey(view.selection)+":"+renderRevision};
+
+  /** The messages for one pane; `top` also serves the "Widget closed" card. */
+  function feedback(pane: PanePosition, retry: (question: string) => boolean, sending: boolean) {
+    const { answering, failure, retryQuestion, offer } = selectFeedback(state, { sending, pane });
+    const pinning = selectPinFeedback(state, pane);
+    const paneKey = selectPanes(state).find((candidate) => candidate.position === pane)?.key;
+    if (!answering && !failure && !offer && !pinning.suggestion && !pinning.full) return null;
+    const pinnedView = offer?.of === "pinned-view";
+    return (
+      <div className={styles.widgetActions}>
+        {answering && <p role="status">{answering}</p>}
+        {failure && <p role="status">{failure}</p>}
+        {retryQuestion && <button type="button" className={styles.quietButton} disabled={sending} onClick={() => retry(retryQuestion)}>Retry Widget suggestion</button>}
+        {offer && <>
+          <p role="status">{offer.text}</p>
+          <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "acceptOffer" })}>{pinnedView ? "Show Pinned view" : "Accept suggested Widget"}</button>
+          <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "declineOffer" })}>{pinnedView ? "Keep this Widget" : "Decline suggestion"}</button>
+        </>}
+        {pinning.suggestion && paneKey && (
+          <div className={notesStyles.pinPrompt} data-pin-prompt="">
+            <p>{pinning.suggestion}</p>
+            <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "pin", pane: paneKey })}>Pin this view</button>
+            <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "dismissPinPrompt" })}>Not now</button>
+          </div>
+        )}
+        {pinning.full && <p className={notesStyles.notesFull} data-notes-full="">{pinning.full}</p>}
+      </div>
+    );
+  }
+
+  /** The marker beside the Tutor message of `turnId`, if that message changed a pane or asked about one. */
+  function marker(turnId: string | undefined) {
+    const view = selectMarker(transcript, turnId);
+    return view && <PilotPaneMarker marker={view} onGo={focusPane} />;
+  }
+
+  /** The close question under the Tutor message of `turnId`, if that message asked one. */
+  function closeQuestion(turnId: string | undefined) {
+    const question = selectCloseQuestion(state, turnId);
+    if (!question || turnId === undefined) return null;
+    return (
+      <PilotCloseQuestion
+        question={question}
+        onCloseIt={() => dispatch({ type: "closeIt", turnId })}
+        onKeepIt={() => dispatch({ type: "keepIt", turnId })}
+      />
+    );
+  }
+
+  return {
+    panes: selectPanes(state),
+    /** Sent with each question; the mark stays in the browser. */
+    questionContext: selectQuestionContext(state),
+    announcement: selectAnnouncement(state),
+    /** The Lesson's Saved notes, newest first. Like the conversation, they show the
+     * latest state at once; only the panes follow inside a View Transition. */
+    savedNotes: selectSavedNotes(transcript),
+    /** `memory-only` when browser storage is unavailable: notes last for this visit only. */
+    notesStorage,
+    /** The Saved notes button and panel in the Lesson bar. */
+    notesPanel: {
+      notes: selectSavedNotes(transcript),
+      storage: notesStorage,
+      onOpenBeside: (note) => {
+        dispatch({ type: "openNoteBeside", note });
+        return selectNotePane(latest.current, note);
+      },
+      onEditLine: (note, line) => dispatch({ type: "editNoteLine", note, line }),
+      onDelete: (note) => dispatch({ type: "deleteNote", note }),
+    } satisfies SavedNotesPanelProps,
+    receive,
+    feedback,
+    marker,
+    closeQuestion,
+    edit: (pane: PaneKey, inputs: T) => dispatch({ type: "edit", pane, inputs }),
+    close: (pane: PaneKey) => dispatch({ type: "close", pane }),
+    reopen: () => dispatch({ type: "reopen" }),
+    pin: (pane: PaneKey) => dispatch({ type: "pin", pane }),
+    rendered: (pane: PaneKey) => dispatch({ type: "rendered", pane }),
+    renderFailed: (pane: PaneKey) => dispatch({ type: "renderFailed", pane }),
+  };
 }

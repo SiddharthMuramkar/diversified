@@ -23,7 +23,7 @@ registerHooks({
   },
 });
 
-test('PilotLesson2Workspace renders Always visible shell, heading order, Trent policy/disclosures, over-time note, and empty Pinned frame', async () => {
+test('PilotLesson2Workspace opens with one Widget pane on the default scenario and no Pinned comparison pane', async () => {
   const { default: PilotLesson2Workspace } = await import('../app/pilot-lesson2-workspace');
   const html = renderToStaticMarkup(
     createElement(PilotLesson2Workspace, {
@@ -50,12 +50,18 @@ test('PilotLesson2Workspace renders Always visible shell, heading order, Trent p
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=225/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=228/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=213/);
-  assert.match(html, /Empty frame/);
+  assert.equal(html.match(/<section[^>]*id="widget-pane/g)?.length, 1);
+  assert.match(html, /aria-pressed="true">31 March delivery \/ 2 April payment/);
+  assert.doesNotMatch(html, /Pinned comparison|No pinned scenario|Empty frame|pinned-pane/);
   assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
-  assert.match(html, /role="separator"[^>]*aria-orientation="horizontal"/);
-  assert.match(html, /aria-label="Close Widget"/);
-  assert.match(html, /Pin this view/);
+  assert.doesNotMatch(html, /aria-orientation="horizontal"/);
+  assert.match(html, /id="widget-pane-announcements"/);
+  assert.match(html, /<h2 id="widget-pane-title"[^>]*>Sale timing<\/h2>/);
+  assert.match(html, /aria-label="Close Sale timing"/);
+  assert.equal(html.match(/aria-label="Pin this view"/g)?.length, 1, 'one pin, in the title bar');
+  assert.ok(html.indexOf('aria-label="Pin this view"') < html.indexOf('aria-label="Hypothetical ₹100 order timing Widget"'), 'pin sits above the Widget');
   assert.match(html, /Reset live view/);
+  assert.match(html, /href="#widget-pane-title">Jump to Sale timing ↓/);
   assert.match(html, /Start Final assessment/);
   assert.match(html, /Ask the Tutor about this Lesson/);
   assert.match(html, /Optional Checkpoints do not count toward completion/);
@@ -98,18 +104,17 @@ test('PilotSaleTimingWidget renders all three hypothetical ₹100 scenarios thro
   assert.match(s3Html, /2 April delivery releases the ₹100 advance liability/);
 });
 
-test('PilotSaleTimingWidget live view offers Pin and Reset, pinned view is a disabled fixed snapshot', async () => {
+test('PilotSaleTimingWidget live view offers Reset, pinned view is a disabled fixed snapshot', async () => {
   const { default: PilotSaleTimingWidget } = await import('../app/pilot-sale-timing-widget');
 
   const liveHtml = renderToStaticMarkup(
     createElement(PilotSaleTimingWidget, {
       inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' },
       onPatch: () => {},
-      onPin: () => {},
       onReset: () => {},
     }),
   );
-  assert.match(liveHtml, /Pin this view/);
+  assert.doesNotMatch(liveHtml, /Pin this view/, 'the pin is in the pane title bar');
   assert.match(liveHtml, /Reset live view/);
 
   const pinnedHtml = renderToStaticMarkup(
@@ -159,15 +164,15 @@ test('PilotLesson2Assessment renders all three DMart filing links and both outco
 
 test('composed event order, timeline and receivable readout render app-owned results for the three reviewed scenarios',async()=>{
   const {default:PilotSaleTimingWidget}=await import('../app/pilot-sale-timing-widget');
-  const {parsePreparedRequest}=await import('../lib/pilot/prepared-request');
+  const {parseSelection}=await import("../lib/pilot/prepared-request");
   const {TUTOR_LESSON2_ID}=await import('../lib/tutor/corpus');
-  const composition=parsePreparedRequest(TUTOR_LESSON2_ID,{
+  const composition=parseSelection(TUTOR_LESSON2_ID,{
     kind:'composed',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',
     preset:'delivery-31-mar-payment-2-apr',
     blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},
       {kind:'group',children:[{kind:'timeline'},{kind:'readout',output:'receivable',unit:'₹'}]}],
   });
-  assert.ok(composition?.kind==='composed');
+  assert.ok(composition?.kind==='composed' && composition.widgetId==='trent-sale-cutoff-order');
   for (const [scenarioId,expected] of [
     ['delivery-31-mar-payment-2-apr','₹100'],
     ['delivery-31-mar-payment-30-mar','₹0'],

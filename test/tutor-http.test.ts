@@ -83,8 +83,22 @@ test('Tutor POST forwards bounded history and maps quota to HTTP 429 with auth h
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
 });
 
+test('Tutor POST forwards the pane summary and rejects the retired single Widget inputs key', async () => {
+  const paneSummary = { panes: [], closed: [] };
+  let seen: TutorTurnInput | undefined;
+  const fixtures = fakeHttp({ run: async (_userId, input) => { seen = input; return { status: 'quota_exhausted', reason: 'account_daily' }; } });
+  await handleTutorPost(request(JSON.stringify({ lessonId, question: 'Why?', paneSummary })), fixtures);
+  assert.deepEqual(seen?.paneSummary, paneSummary);
+  const retired = await handleTutorPost(request(JSON.stringify({ lessonId, question: 'Why?', widgetInputs: { statement: 'balance', compareYears: false } })), fakeHttp());
+  assert.equal(retired.status, 400);
+});
+
 test('Lesson 2 route requires authentication and enforces quota before retrieval', async () => {
-  const body = JSON.stringify({ lessonId: 'when-a-sale-counts', question: 'What if the customer pays first?', widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar' } });
+  const paneSummary = { panes: [{
+    pane: 'top', view: 'live', changed: false, annotation: null, inputs: { scenarioId: 'delivery-2-apr-payment-30-mar' },
+    selection: { kind: 'prepared', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset: 'delivery-31-mar-payment-2-apr' },
+  }], closed: [] };
+  const body = JSON.stringify({ lessonId: 'when-a-sale-counts', question: 'What if the customer pays first?', paneSummary });
   const actual = await POST(new NextRequest('https://not-a-configured-host.invalid/api/tutor', {
     method: 'POST', body, headers: { host: 'not-a-configured-host.invalid' },
   }));

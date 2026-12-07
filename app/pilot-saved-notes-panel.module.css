@@ -1,0 +1,231 @@
+/* The Saved notes button in the Lesson bar and the panel it opens over the Widget
+   column. The panel sizes itself from the column (whatever the split, threshold or
+   layout), so its only fixed value is the sheet's width. The --wb-* tokens come
+   from the workbench. */
+
+/* ---- The button in the Lesson bar: a quiet chip, pressed while the panel is open ---- */
+
+.barButton {
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.barButton > svg {
+  position: relative;
+}
+
+.barButton[aria-expanded="true"] {
+  color: var(--wb-accent);
+}
+
+.barButton[aria-expanded="true"]::before {
+  border-color: var(--wb-accent);
+  background: var(--wb-hover);
+}
+
+.barButton[aria-expanded="true"] > svg {
+  color: inherit;
+}
+
+/* The bar sits outside the workbench, so the chip's focus ring is drawn here. */
+.barButton:focus-visible {
+  outline: none;
+}
+
+.barButton:focus-visible::before {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: 2px;
+}
+
+/* Until the notes have been read the count's space is kept but nothing is shown. */
+.count:not([data-ready]) {
+  visibility: hidden;
+}
+
+/* ---- The panel ---- */
+
+/* The Widget column holds the panel, so the panel takes its box from the column. */
+:global(#widget-workspace):has(> .panel) {
+  position: relative;
+}
+
+/* While it is open the column is at least tall enough for a few notes, even when it
+   only holds the "Widget closed" card in the stacked layout. */
+:global(#widget-workspace):has(> .panel[open]) {
+  min-block-size: min(26rem, 100dvb - var(--bar-height, 0rem));
+}
+
+/* The <dialog> covers the whole Widget column and dims it; the sheet sits at its inline end. */
+.panel {
+  --notes-panel-inline-size: 25rem;
+
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--wb-canvas) 70%, transparent);
+  color: var(--wb-ink);
+}
+
+.panel[open] {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+/* In the stacked layout the column is part of the page scroll; the sheet stays in view
+   under the site bar while the learner scrolls past the Widget panes. */
+.sheet {
+  position: sticky;
+  inset-block-start: var(--bar-height, 0rem);
+  display: flex;
+  flex-direction: column;
+  inline-size: min(var(--notes-panel-inline-size), 100%);
+  block-size: min(100%, 100dvb - var(--bar-height, 0rem));
+  min-block-size: 0;
+  border: 1px solid var(--wb-edge);
+  border-radius: var(--wb-radius);
+  background: var(--wb-pane);
+  box-shadow: var(--shadow-popover);
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: var(--wb-title-bar);
+  padding-inline: 0.85rem 0.1rem;
+  border-block-end: 1px solid var(--wb-line);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: var(--wb-bar);
+}
+
+.head h2 {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.body {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-block-size: 0;
+  padding: 0.85rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.meta {
+  color: var(--wb-muted);
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}
+
+.empty {
+  padding: 0.65rem 0.75rem;
+  border: 1px dashed var(--wb-edge);
+  border-radius: var(--wb-control-radius);
+  color: var(--wb-muted);
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}
+
+.list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem 0.25rem;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-control-radius);
+  background: var(--wb-bar);
+}
+
+.caption {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--wb-ink);
+  text-wrap: pretty;
+}
+
+.caption:focus-visible {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: 2px;
+}
+
+.lineField {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--wb-muted);
+  font-size: 0.8125rem;
+}
+
+.lineLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lineCount {
+  font-variant-numeric: tabular-nums;
+}
+
+.lineInput {
+  min-inline-size: 0;
+  min-block-size: var(--wb-hit);
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--wb-edge);
+  border-radius: var(--wb-control-radius);
+  background: var(--wb-well);
+  color: var(--wb-ink);
+  font: inherit;
+}
+
+.lineInput::placeholder {
+  color: var(--wb-muted);
+  opacity: 1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin-inline-start: -0.7rem;
+}
+
+@media (forced-colors: active) {
+  .sheet,
+  .note,
+  .empty,
+  .lineInput {
+    border-color: CanvasText;
+  }
+
+  .barButton[aria-expanded="true"]::before {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Canvas;
+  }
+
+  .barButton:focus-visible::before {
+    outline-color: Highlight;
+  }
+}

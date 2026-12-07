@@ -24,7 +24,7 @@ Every page shares a skip link and the top bar with the Topics menu. Browsing pag
 
 1. Author a definition with a stable Lesson id and version, ordered Key ideas, Widget settings, Checkpoint choices and hint, and review. [Company accounts](lib/accounting/company-accounts.ts) is the example. Add it to [the engine registry](lib/engine-lessons.ts).
 2. Follow the [Widget checklist](docs/WIDGETS.md#13-checklist-for-a-new-widget). Review the In progress workspace at its catalogue URL in local development or on Vercel Preview. For Company accounts, open `/topics/numbers-and-stats/company-accounts`.
-3. Change the catalogue status to Available when it is ready for production. The engine uses the shared [Lesson frame](docs/DESIGN.md#42-unified-two-pane-lesson-workspace) and keeps browser progress by Lesson version.
+3. Change the catalogue status to Available when it is ready for production. The engine uses the shared [Lesson workspace](docs/DESIGN.md#42-lesson-workspace) and keeps browser progress by Lesson version.
 
 The workspace check in `npm test` requires a workspace for each Available Lesson. The present-value Lesson has its own versioned definition and workspace.
 

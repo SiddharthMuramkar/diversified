@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "@/app/_auth/auth-provider";
-import type { SaleTimingWidgetInputs } from "@/lib/pilot/sale-timing-widget";
-import type { StatementWidgetInputs } from "@/lib/pilot/statement-widget";
+import type { QuestionContext } from "@/lib/pilot/workbench-state";
 import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { MAX_HISTORY_QUESTION_CHARS } from "@/lib/tutor/history";
 import {
@@ -16,6 +15,8 @@ import {
   turnSucceeded,
   tutorHandoff,
   tutorHandoffKey,
+  tutorRequestBody,
+  type ConfirmedTurn,
   type TutorClientState,
   type TutorRequest,
 } from "@/lib/tutor/client-state";
@@ -59,11 +60,13 @@ function keepHandoff(key: string, value: string | null) {
 
 /**
  * Lesson-owned conversation state is shared by the transcript and anchored
- * composer. A signed-out question waits for sign-in and then sends as is;
- * across a provider redirect it is handed over once through sessionStorage.
- * Signing out clears the conversation.
+ * composer. Each question carries what the Widget panes show at the moment it
+ * is sent. A signed-out question waits for sign-in and then sends as is;
+ * across a provider redirect it is handed over once through sessionStorage,
+ * and there it takes the panes on screen when it is sent. Signing out clears
+ * the conversation.
  */
-export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs, lessonId: string = TUTOR_LESSON_ID, onCompleted?: (payload: Extract<TutorTurnResult,{status:"completed"}>, request: TutorRequest) => void) {
+export function usePilotTutorConversation(workspace?: QuestionContext, lessonId: string = TUTOR_LESSON_ID, onCompleted?: (payload: Extract<TutorTurnResult,{status:"completed"}>, request: TutorRequest) => void) {
   const { auth, whenSettled, refresh, onSignedOut, onRedirect } = useAuth();
   const [state, setState] = useState<TutorClientState>(initialTutorState);
   const [draft, setDraft] = useState("");
@@ -71,9 +74,9 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
   const coaching = useRef<(() => void) | undefined>(undefined);
   const inFlight = useRef<ActiveTutorTurn | null>(null);
   // The committed state, for callbacks that run later (after sign-in, before a redirect).
-  const latest = useRef({ state, draft });
+  const latest = useRef({ state, draft, workspace });
   useEffect(() => {
-    latest.current = { state, draft };
+    latest.current = { state, draft, workspace };
   });
 
   // Back from a provider: restore the conversation once. Nothing sends itself.
@@ -117,7 +120,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonId, ...request }),
+        body: JSON.stringify(tutorRequestBody(lessonId, request)),
         signal,
       });
       const payload = (await response.json()) as TutorTurnResult;
@@ -127,7 +130,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
         coaching.current?.();
         coaching.current = undefined;
         setState((prev) =>
-          turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations }),
+          turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations, turnId: payload.evidence?.turnId }),
         );
       } else if (response.ok && payload.status === "no_evidence" && payload.message) {
         if (coaching.current) {
@@ -157,7 +160,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
   function submit(question: string, onCompletedCoaching?: () => void): boolean {
     if (inFlight.current || !question.trim()) return false;
     coaching.current = onCompletedCoaching;
-    const { state: next, requestToSend } = submitQuestion(latest.current.state, question, widgetInputs);
+    const { state: next, requestToSend } = submitQuestion(latest.current.state, question, latest.current.workspace);
     if (auth.status === "signed-out") {
       setState(awaitSignIn(next, requestToSend));
       return true;
@@ -170,7 +173,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
   /** Sends the kept question again; also what runs once the learner signs in. */
   function retry() {
     if (inFlight.current) return;
-    const { state: next, requestToSend } = retryPending(latest.current.state);
+    const { state: next, requestToSend } = retryPending(latest.current.state, latest.current.workspace);
     if (!requestToSend) return;
     setState(next);
     void send(requestToSend);
@@ -181,8 +184,14 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
 
 type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
 
-/** Transcript is part of the existing Tutor body; no extra scroll area or focus stop. */
-export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
+/** Transcript is part of the existing Tutor body; no extra scroll area or focus stop.
+ * `marker` shows beside a Tutor message's label what it did to the Widget panes, and
+ * `belowAnswer` adds what the learner can answer under it, such as a close question. */
+export function PilotTutorTranscript({ state, marker, belowAnswer }: {
+  state: TutorClientState;
+  marker?: (turn: ConfirmedTurn) => ReactNode;
+  belowAnswer?: (turn: ConfirmedTurn) => ReactNode;
+}) {
   const pendingRef = useRef<HTMLElement>(null);
 
   // Reveal only an explicit send or retry, without moving focus. A later reply
@@ -193,22 +202,26 @@ export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
 
   return (
     <div className={styles.turns} role="log" aria-label="Tutor conversation">
-      {state.confirmed.map((turn, index) => (
-        <article key={index} className={workbench.tutorTurn}>
-          <p className={styles.question}>You · {turn.question}</p>
-          <p className={workbench.speaker}>Tutor</p>
-          <p className={styles.answer}>{turn.answer}</p>
-          {turn.citations.map((citation) => (
-            <p key={citation.passageId} className={styles.citation}>
-              Source:{" "}
-              <a href={citation.filingUrl} target="_blank" rel="noreferrer">
-                {citation.label}
-              </a>
-              <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
-            </p>
-          ))}
-        </article>
-      ))}
+      {state.confirmed.map((turn, index) => {
+        const mark = marker?.(turn);
+        return (
+          <article key={index} className={workbench.tutorTurn}>
+            <p className={styles.question}>You · {turn.question}</p>
+            <p className={workbench.speaker}>Tutor{mark ? <>{" "}{mark}</> : null}</p>
+            <p className={styles.answer}>{turn.answer}</p>
+            {turn.citations.map((citation) => (
+              <p key={citation.passageId} className={styles.citation}>
+                Source:{" "}
+                <a href={citation.filingUrl} target="_blank" rel="noreferrer">
+                  {citation.label}
+                </a>
+                <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
+              </p>
+            ))}
+            {belowAnswer?.(turn)}
+          </article>
+        );
+      })}
       {state.pending && (
         <article key={state.confirmed.length} ref={pendingRef} className={workbench.tutorTurn}>
           <p className={styles.question}>You · {state.pending.question}</p>
