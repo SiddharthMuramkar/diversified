@@ -4,10 +4,24 @@ import type { PanePosition, PinFeedback, WorkbenchFeedback } from "@/lib/pilot/w
 import notesStyles from "./pilot-saved-notes.module.css";
 import styles from "./pilot-workbench.module.css";
 
+/** The messages stick to the top of their pane while it scrolls. The pane keeps a scroll
+ * padding of their height, so a control that takes focus is never scrolled under them. */
+function keepFocusClear(messages: HTMLDivElement | null) {
+  const pane = messages?.parentElement;
+  if (!messages || !pane) return;
+  const measured = new ResizeObserver(() => pane.style.setProperty("--pane-feedback-size", `${messages.offsetHeight}px`));
+  measured.observe(messages);
+  return () => {
+    measured.disconnect();
+    pane.style.removeProperty("--pane-feedback-size");
+  };
+}
+
 /** What one Widget pane says about the Tutor's requests: that the Tutor is answering,
  * that a suggested Widget did not load (with a retry), the Tutor's offer, its suggestion
  * to pin, and why a pin saved nothing. An offer and the pin prompt are each a group of
- * quiet buttons labelled by their own words. `top` also serves the "Widget closed" card. */
+ * quiet buttons labelled by their own words. They stay in sight while the learner
+ * scrolls the pane. `top` also serves the "Widget closed" card. */
 export default function PilotPaneFeedback({
   position,
   feedback,
@@ -37,7 +51,7 @@ export default function PilotPaneFeedback({
   const promptId = `${position}-pane-pin-prompt`;
   const pinnedView = offer?.of === "pinned-view";
   return (
-    <div className={styles.widgetActions}>
+    <div className={`${styles.widgetActions} ${styles.paneFeedback}`} ref={keepFocusClear}>
       {answering && <p role="status">{answering}</p>}
       {failure && <p role="status">{failure}</p>}
       {retryQuestion && <button type="button" className={styles.quietButton} disabled={sending} onClick={() => onRetry(retryQuestion)}>Retry Widget suggestion</button>}

@@ -129,9 +129,10 @@ console errors. Seen on screen and not checked by any script:
   lands brings the start of its message (and its close question, when it
   fits) into view inside the Tutor pane, unless the learner scrolled up to
   read earlier messages; `fold-away` checks both.
-- A pin suggestion or an offer shows at the top of its pane. If the learner
-  has scrolled that pane, it is out of sight; the marker link focuses the pane
-  but does not scroll it back to the top.
+- A pin suggestion or an offer showed at the top of its pane and went out of
+  sight when the learner had scrolled that pane. Since the review fixes, a
+  pane's messages stay at the top of the pane while it scrolls (stacked, just
+  under the site bar while the pane is in view); `saved-notes` checks it.
 - At 1280 × 650 with two panes, each pane shows about 220px under its title
   bar, so neither Widget's key figure is in view without scrolling the pane
   (as #42 and #50 found).

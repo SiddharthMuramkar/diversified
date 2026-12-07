@@ -224,6 +224,19 @@
   gap: 0.35rem;
 }
 
+/* A Widget pane's messages (an offer, the pin prompt, a notice) stay at the top of the
+   pane while the learner scrolls it, so they are never out of sight. Stacked, the page
+   scrolls, and they stay just under the sticky site bar while their pane is in view. */
+.paneFeedback {
+  position: sticky;
+  inset-block-start: var(--bar-height, 0rem);
+  z-index: 2;
+  margin-inline: calc(-1 * var(--pane-padding));
+  padding: 0.35rem var(--pane-padding);
+  border-block-end: 1px solid var(--wb-line);
+  background: var(--wb-pane);
+}
+
 /* The Tutor's offer: its words, then its two quiet buttons, as one labelled group. */
 .offer {
   display: flex;
@@ -397,10 +410,11 @@
 /* Each pane's body is a size container, so a Widget arranges itself by the width of
    its own pane, whatever the split. */
 .paneScroll {
+  --pane-padding: clamp(0.85rem, 1.8vw, 1.35rem);
   container: pane / inline-size;
   min-inline-size: 0;
   min-block-size: 0;
-  padding: clamp(0.85rem, 1.8vw, 1.35rem);
+  padding: var(--pane-padding);
 }
 
 .paneScroll:focus-visible {
@@ -1153,6 +1167,13 @@
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
+    /* A control that takes focus is scrolled clear of the pane's sticky messages. */
+    scroll-padding-block-start: var(--pane-feedback-size, 0px);
+  }
+
+  /* Side by side each pane scrolls on its own, so its messages stick to its own top. */
+  .paneFeedback {
+    inset-block-start: 0;
   }
 
   /* Side by side every pane is on screen, so the jump links go. */

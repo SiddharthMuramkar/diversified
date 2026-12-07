@@ -87,6 +87,18 @@ try {
     await first.recorded('fixture-1',{action:'suggest-pin',pane:'top',outcome:'displayed'});
     assert.equal(await first.top.getByRole('button',{name:'Pin this view',exact:true}).count(),1,'the title bar pin and the prompt pin have distinct names');
     await first.top.getByRole('group',{name:'The Tutor suggests pinning this view to Saved notes.'}).waitFor(); // the prompt is a labelled group
+    // Scrolled to the foot of its pane (or, stacked, the page scrolled through it), the prompt stays in sight.
+    const region = first.top.locator(':scope > [role="region"]');
+    const sight = await region.evaluate(element => {
+      if (['auto','scroll'].includes(getComputedStyle(element).overflowY)) element.scrollTop = element.scrollHeight;
+      else window.scrollTo({top: element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight, behavior: 'instant'});
+      const box = element.getBoundingClientRect();
+      const bar = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+      return {scrolled: element.scrollTop + window.scrollY, top: Math.max(box.top, bar, 0), bottom: Math.min(box.bottom, window.innerHeight)};
+    });
+    assert(sight.scrolled > 0, 'the pane or the page scrolled');
+    const promptBox = await prompt.boundingBox();
+    assert(promptBox.y >= sight.top - 1 && promptBox.y + promptBox.height <= sight.bottom + 1, `the prompt stays in sight while the learner scrolls its pane (${JSON.stringify({promptBox, sight})})`);
     await prompt.getByRole('button',{name:'Pin this view, as the Tutor suggests',exact:true}).click();
     await prompt.waitFor({state:'detached'});
     await first.recorded('fixture-1',{pane:'top',outcome:'accepted'});
