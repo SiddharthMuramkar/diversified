@@ -12,9 +12,14 @@
  * never silently discard a Widget the learner changed or a Pinned view: such a
  * change arrives as an offer the learner accepts or declines.
  *
+ * Pinning saves the view to Saved notes (`selectSavedNotes`), at most
+ * `MAX_SAVED_NOTES` per Lesson, one note per view. The Tutor may suggest pinning;
+ * only the learner pins, and nothing here sends the notes to the Tutor.
+ *
  * React keeps the side effects: it commits the returned state, writes each
  * `selectEvidence` record to the console, mounts each pane's Widget and reports
- * `rendered` or `renderFailed` for that pane. Resizing is not part of this state.
+ * `rendered` or `renderFailed` for that pane, and reads and writes Saved notes in
+ * browser storage (`savedNotesLoaded` brings them in). Resizing is not part of this state.
  *
  * A new rule is one event in the union, one handler and one `case`. */
 
@@ -34,7 +39,8 @@ import {
   describeStatementComposition,
   isStatementComposition,
 } from './statement-composition';
-import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from './workbench';
+import { MAX_SAVED_NOTES, noteId, savedNote, type SavedNote } from './saved-notes';
+import { pinActionLabel, pinSnapshotsEqual } from './workbench';
 import {
   EMPTY_PANE_SUMMARY,
   MAX_CLOSED_IN_SUMMARY,
@@ -47,9 +53,9 @@ import {
   type WorkspaceRequest,
 } from './workspace-request';
 
-export type { PanePosition, PaneSummary, WidgetInputs, WorkspaceRequest };
+export type { PanePosition, PaneSummary, SavedNote, WidgetInputs, WorkspaceRequest };
 
-/** A frozen copy of a Widget's view. Pinned views are kept in a list for the session. */
+/** A frozen copy of a Widget's view, as a pane shows it. Saved notes keep every one the learner pinned. */
 export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: PreparedSelection }>;
 
 /** What became of a Tutor request or a learner action, as written to the console. */
@@ -83,6 +89,7 @@ export type TutorEvent = TutorTurn & (
   | ({ readonly type: 'replace' } & Placement)
   | { readonly type: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget; readonly request: WorkspaceRequest; readonly seenWhenAsked: boolean }
   | { readonly type: 'invalid' }
+  | { readonly type: 'suggestPin'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
 );
 
 /** A pane as events name it: `selectPanes(state)[n].key`. A key stays with its pane when it moves up. */
@@ -95,12 +102,17 @@ export type LearnerEvent<T extends WidgetInputs = WidgetInputs> =
   | { readonly type: 'reopen' }
   | { readonly type: 'pin'; readonly pane: PaneKey }
   | { readonly type: 'acceptOffer' }
-  | { readonly type: 'declineOffer' };
+  | { readonly type: 'declineOffer' }
+  /** "Not now" on the Tutor's suggestion to pin. */
+  | { readonly type: 'dismissPinPrompt' };
 
 /** From rendering, for one pane. */
 export type RenderEvent = { readonly type: 'rendered'; readonly pane: PaneKey } | { readonly type: 'renderFailed'; readonly pane: PaneKey };
 
-export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent;
+/** From browser storage: the Lesson's Saved notes, read after the page opened or written by another tab. */
+export type StorageEvent = { readonly type: 'savedNotesLoaded'; readonly notes: readonly SavedNote[] };
+
+export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent | StorageEvent;
 type EventOf<Type extends WorkbenchEvent['type']> = Extract<WorkbenchEvent, { readonly type: Type }>;
 
 type Live = {
@@ -150,8 +162,12 @@ type Data = {
   readonly nextId: number;
   /** Counts learner actions, so a late Tutor reply can tell what happened after its question. */
   readonly clock: number;
-  /** Every Pinned view of the session, oldest first. Closing a pane never removes one. */
-  readonly pinnedViews: readonly PinnedView[];
+  /** Saved notes, newest first, one per view. Closing a pane never removes one. */
+  readonly notes: readonly SavedNote[];
+  /** The Tutor's suggestion to pin a pane's view, until the learner pins there or says not now. */
+  readonly pinPrompt: { readonly paneId: number; readonly turnId: string } | null;
+  /** The pane whose pin was refused because Saved notes is full, until the learner's next action. */
+  readonly notesFull: number | null;
   /** Live panes the learner closed, most recent last, one per selection. */
   readonly closed: readonly Pane[];
   readonly offer: Offer | null;
@@ -179,8 +195,9 @@ const seal = <T extends WidgetInputs>(data: Data) => data as unknown as Workbenc
 
 const live = (selection: PreparedSelection): Live => ({ view: 'live', selection, inputs: selectionInputs(selection), changed: false, annotation: null });
 
-/** The Lesson names its opening Widget panes; each starts open and untouched. */
-export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(lesson: PilotLessonData): WorkbenchState<T> {
+/** The Lesson names its opening Widget panes; each starts open and untouched. Its
+ * Saved notes, newest first, are kept; they open no pane. */
+export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(lesson: PilotLessonData, notes: readonly SavedNote[] = []): WorkbenchState<T> {
   const panes = lesson.openingPanes.map((selection, index): Pane => ({
     id: index + 1, content: live(selection), actedAt: 0, sourceTurnId: null, renderRevision: 0,
   }));
@@ -188,7 +205,9 @@ export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(les
     panes,
     nextId: panes.length + 1,
     clock: 0,
-    pinnedViews: [],
+    notes,
+    pinPrompt: null,
+    notesFull: null,
     closed: [],
     offer: null,
     pending: [],
@@ -230,6 +249,7 @@ export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: Tu
     const seenWhenAsked = !!entry && entry.view === 'live' && entry.selection.kind === 'prepared' && annotationVisible(entry.inputs, request.target);
     return { type: 'annotate', ...turn, pane: request.pane, target: request.target, request, seenWhenAsked };
   }
+  if (request.action === 'suggest-pin') return { type: 'suggestPin', ...turn, pane: request.pane, request };
   if (!compiles(request.selection)) return { type: 'invalid', ...turn };
   const placement = { ...turn, pane: request.pane, selection: request.selection, request };
   return request.action === 'open' ? { type: 'open', ...placement } : { type: 'replace', ...placement };
@@ -304,10 +324,12 @@ function stage(state: Data, index: number, content: Content, staging: Staging, c
     : { ...opened, content };
   const earlier = state.pending.find((pending) => pending.paneId === pane.id);
   const pending: Pending = { paneId: pane.id, prior: earlier ? earlier.prior : prior, turnId: staging.turnId, request: staging.request };
+  const sameWidget = prior?.content.view === 'live' && content.view === 'live' && selectionsEqual(prior.content.selection, content.selection);
   return advance(state, {
     panes: prior ? withPane(state.panes, pane) : [...state.panes, pane],
     nextId: prior || staging.reopening ? state.nextId : state.nextId + 1,
     pending: [...state.pending.filter((candidate) => candidate.paneId !== pane.id), pending],
+    pinPrompt: state.pinPrompt?.paneId === pane.id && !sameWidget ? null : state.pinPrompt,
     ...change,
   }, ...evidence);
 }
@@ -395,6 +417,22 @@ function annotate(state: Data, event: EventOf<'annotate'>): Data {
   return stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
 }
 
+/** The Tutor may suggest pinning a pane's live Widget; only the learner pins. A
+ * pane that has gone, a Pinned view, a view already saved or a full Saved notes is ignored. */
+function suggestPin(state: Data, event: EventOf<'suggestPin'>): Data {
+  const { turnId, request } = event;
+  const pane = namedPane(state, event.pane, event.askedAt);
+  if (!pane || pane.content.view !== 'live' || isSaved(state, pane.content) || state.notes.length >= MAX_SAVED_NOTES) {
+    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'suggest-pin', pane: event.pane, request, outcome: 'ignored' });
+  }
+  const position = positionAt(indexOf(state, pane.id));
+  return advance(asked(state, event), {
+    outcome: 'displayed',
+    pinPrompt: { paneId: pane.id, turnId },
+    announcement: announce(state, `The Tutor suggests pinning the ${position} Widget pane.`),
+  }, { turnId, action: 'suggest-pin', pane: position, request, outcome: 'displayed' });
+}
+
 // ---- From the learner ----
 
 /** A learner action on a pane, recorded only once a Tutor turn has put that pane's Widget on screen. */
@@ -430,6 +468,7 @@ function close(state: Data, event: EventOf<'close'>): Data {
     panes,
     closed,
     offer: state.offer?.target === pane.id ? null : state.offer,
+    pinPrompt: state.pinPrompt?.paneId === pane.id ? null : state.pinPrompt,
     pending: state.pending.filter((pending) => pending.paneId !== pane.id),
     announcement: announce(state, text),
   });
@@ -447,32 +486,49 @@ function reopen(state: Data): Data {
   });
 }
 
-/** Pinning keeps a Pinned view for the session and is not a change to the Widget.
- * From the top pane the Pinned view shows in the bottom pane: it replaces an untouched
- * live Widget or a Pinned view there, and is offered over a changed Widget. Pinning the
- * bottom pane's Widget only keeps it. */
+const isSaved = (state: Data, content: Live) => {
+  const id = noteId(content.selection, content.inputs);
+  return state.notes.some((note) => note.id === id);
+};
+
+/** Pinning saves the view to Saved notes and is not a change to the Widget. From
+ * the top pane the Pinned view shows in the bottom pane: it replaces an untouched
+ * live Widget or a Pinned view there, and is offered over a changed Widget. Pinning
+ * the bottom pane's Widget only saves it. A view already saved keeps its one note.
+ * With Saved notes full, a new view saves nothing and shows nothing; the learner
+ * is asked to delete a note first. Pinning where the Tutor suggested it answers the suggestion. */
 function pin(state: Data, event: EventOf<'pin'>): Data {
   const found = byKey(state, event.pane);
   if (!found || found.pane.content.view !== 'live') return state;
   const { pane, index } = found;
   const { inputs, selection } = found.pane.content;
-  const pinned: PinnedView = capturePinSnapshot({ inputs, selection });
-  const content: Pinned = { view: 'pinned', pinned };
+  const id = noteId(selection, inputs);
+  const known = state.notes.find((note) => note.id === id);
+  const acted: Data = { ...state, clock: state.clock + 1, panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }) };
+  if (!known && state.notes.length >= MAX_SAVED_NOTES) {
+    return advance(acted, { notesFull: pane.id, announcement: announce(state, 'Saved notes is full. Nothing was pinned.') });
+  }
+  const note = known ?? savedNote(selection, inputs);
+  const content: Pinned = { view: 'pinned', pinned: { inputs: note.inputs, selection: note.selection } };
+  const prompt = state.pinPrompt?.paneId === pane.id ? state.pinPrompt : null;
+  const answered = prompt ? [{ turnId: prompt.turnId, pane: positionAt(index), outcome: 'accepted' as const }] : [];
   const bottom = state.panes[1];
-  if (index === 0 && bottom && sameContent(bottom.content, content)) return state;
-  const known = state.pinnedViews.some((view) => sameContent({ view: 'pinned', pinned: view }, content));
-  const kept: Data = {
-    ...state,
-    clock: state.clock + 1,
-    pinnedViews: known ? state.pinnedViews : [...state.pinnedViews, pinned],
-    panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }),
-  };
-  if (index !== 0) return advance(kept, {});
+  if (index === 0 && bottom && sameContent(bottom.content, content)) return prompt ? advance(state, { pinPrompt: null }, ...answered) : state;
+  const kept: Data = { ...acted, notes: known ? state.notes : [note, ...state.notes], pinPrompt: prompt ? null : state.pinPrompt };
+  if (index !== 0) return advance(kept, {}, ...answered);
   if (bottom?.content.view === 'live' && bottom.content.changed) {
-    return advance(kept, { offer: { turnId: null, target: bottom.id, content, request: null } });
+    return advance(kept, { offer: { turnId: null, target: bottom.id, content, request: null } }, ...answered);
   }
   const shownBelow = bottom ? { ...kept, panes: withPane(kept.panes, { ...bottom, actedAt: kept.clock }) } : kept;
-  return stage(shownBelow, 1, content, { turnId: null, request: null }, { announcement: announce(state, 'Pinned view shown in the bottom Widget pane.') });
+  return stage(shownBelow, 1, content, { turnId: null, request: null }, { announcement: announce(state, 'Pinned view shown in the bottom Widget pane.') }, ...answered);
+}
+
+/** "Not now": the suggestion goes and nothing is pinned. */
+function dismissPinPrompt(state: Data): Data {
+  const { pinPrompt: prompt } = state;
+  if (!prompt) return state;
+  const position = positionAt(Math.max(0, indexOf(state, prompt.paneId)));
+  return advance(state, { clock: state.clock + 1, pinPrompt: null }, { turnId: prompt.turnId, pane: position, outcome: 'declined' });
 }
 
 /** Accepting shows the offer in the pane it names, or opens a pane below the open ones
@@ -566,22 +622,43 @@ function renderFailed(state: Data, event: EventOf<'renderFailed'>): Data {
     : []));
 }
 
+// ---- From browser storage ----
+
+/** The stored notes, newest first; a note pinned here that storage does not hold yet is kept ahead of them. */
+function savedNotesLoaded(state: Data, event: EventOf<'savedNotesLoaded'>): Data {
+  const onlyHere = state.notes.filter((note) => !event.notes.some((stored) => stored.id === note.id));
+  return advance(state, { notes: onlyHere.length > 0 ? [...onlyHere, ...event.notes] : event.notes });
+}
+
 // ---- Interface ----
 
+const learnerEvents: ReadonlySet<WorkbenchEvent['type']> = new Set<LearnerEvent['type']>(['edit', 'close', 'reopen', 'pin', 'acceptOffer', 'declineOffer', 'dismissPinPrompt']);
+
+/** The learner's next action clears the "Saved notes is full" message; an event that changes nothing keeps it. */
 function transition(state: Data, event: WorkbenchEvent): Data {
+  if (state.notesFull === null || !learnerEvents.has(event.type)) return handle(state, event);
+  const cleared: Data = { ...state, notesFull: null };
+  const next = handle(cleared, event);
+  return next === cleared ? state : next;
+}
+
+function handle(state: Data, event: WorkbenchEvent): Data {
   switch (event.type) {
     case 'open': return open(state, event);
     case 'replace': return replace(state, event);
     case 'annotate': return annotate(state, event);
     case 'invalid': return invalid(state, event);
+    case 'suggestPin': return suggestPin(state, event);
     case 'edit': return edit(state, event);
     case 'close': return close(state, event);
     case 'reopen': return reopen(state);
     case 'pin': return pin(state, event);
     case 'acceptOffer': return acceptOffer(state);
     case 'declineOffer': return declineOffer(state);
+    case 'dismissPinPrompt': return dismissPinPrompt(state);
     case 'rendered': return rendered(state, event);
     case 'renderFailed': return renderFailed(state, event);
+    case 'savedNotesLoaded': return savedNotesLoaded(state, event);
   }
 }
 
@@ -629,9 +706,28 @@ export function selectPanes<T extends WidgetInputs>(state: WorkbenchState<T>): r
   });
 }
 
-/** Every Pinned view of the session, oldest first, whether or not a pane shows it. */
+/** Every Pinned view in Saved notes, oldest first, whether or not a pane shows it. */
 export function selectPinnedViews<T extends WidgetInputs>(state: WorkbenchState<T>): readonly PinnedView<T>[] {
-  return read(state).pinnedViews as readonly PinnedView<T>[];
+  return read(state).notes.toReversed().map(({ inputs, selection }) => ({ inputs: inputs as T, selection }));
+}
+
+/** The Lesson's Saved notes, newest first. The same array until the notes change, so React can tell when to write them. */
+export function selectSavedNotes<T extends WidgetInputs>(state: WorkbenchState<T>): readonly SavedNote<T>[] {
+  return read(state).notes as readonly SavedNote<T>[];
+}
+
+/** The quiet messages about pinning that a pane shows: the Tutor's suggestion to pin
+ * its live Widget, and why a pin there saved nothing. */
+export type PinFeedback = { readonly suggestion: string | null; readonly full: string | null };
+export function selectPinFeedback(state: WorkbenchState, position: PanePosition): PinFeedback {
+  const { panes, pinPrompt, notesFull, notes } = read(state);
+  const pane = panes[panePositions.indexOf(position)];
+  return {
+    suggestion: pane && pane.content.view === 'live' && pinPrompt?.paneId === pane.id ? 'The Tutor suggests pinning this view to Saved notes.' : null,
+    full: pane && notesFull === pane.id && notes.length >= MAX_SAVED_NOTES
+      ? `Saved notes already holds ${MAX_SAVED_NOTES} notes for this Lesson. Delete one to pin this view.`
+      : null,
+  };
 }
 
 /** The offer waiting for the learner: the pane it would change, or `new` when accepting opens a pane. */
