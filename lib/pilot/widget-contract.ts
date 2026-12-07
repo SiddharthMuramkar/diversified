@@ -47,6 +47,7 @@ export function workspaceRequestInstructions(saleLesson: boolean): string {
     'Actions: {"action":"open","pane":"bottom","selection":S} opens a pane below (with two panes open it replaces the pane you name, bottom by default);' +
     ' {"action":"replace","pane":"top" or "bottom","selection":S} replaces an open pane;' + annotate +
     ' When the learner is confused, open a pane below with a Widget that breaks the idea down or zooms out to how the parts relate. When the Lesson moves to a new main idea, replace a pane. ' +
+    'Once the learner has moved on, fold the helper pane away with {"action":"fold-away","pane":"top" or "bottom"}; the app may ask the learner first. ' +
     'Selections S: ' + selections +
     ' Never claim that a pane opened, changed or closed: the app decides, and may ask the learner first.';
 }

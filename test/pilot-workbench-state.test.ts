@@ -580,7 +580,7 @@ test('an invalid request changes nothing, says so, and keeps the question for a 
     { action: 'annotate', pane: 'bottom', target: { statement: 'balance', line: 'inventory', year: '2026' } },
     { action: 'annotate', pane: 'top', target: { statement: 'balance', line: 'revenue', year: '2026' } },
     { action: 'annotate', pane: 'top', target: { statement: 'balance', line: 'inventory', year: '2024' } },
-    { action: 'fold-away', pane: 'top' },
+    { action: 'fold-away', pane: 'bottom' },
     { kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset: 'cash' },
     'cash',
     null,

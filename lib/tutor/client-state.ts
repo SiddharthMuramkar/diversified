@@ -12,6 +12,8 @@ import type { ResolvedCitation } from './citations';
 
 export type ConfirmedTurn = TutorHistoryTurn & {
   readonly citations: readonly Pick<ResolvedCitation, 'passageId' | 'filingUrl' | 'label' | 'period' | 'scope' | 'units'>[];
+  /** The redacted turn ID of a completed Tutor reply, which names what the reply did to the Widget panes. */
+  readonly turnId?: string;
 };
 
 export type TutorRequest = {
