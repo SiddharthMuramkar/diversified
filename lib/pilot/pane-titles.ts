@@ -3,7 +3,7 @@
 
 import type { WidgetSelection } from './widget-selection';
 import type { PaneView } from './workspace-request';
-import { describeStatementComposition, isStatementComposition } from './statement-composition';
+import { describeStatementComposition, isStatementComposition, leavesOf } from './statement-composition';
 import { statementWidgetId } from './widget-contract';
 
 /** More blocks than this read as a list, not a title. */
@@ -14,7 +14,7 @@ const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(
 /** The name of the Widget a selection shows. */
 export function widgetTitle(selection: WidgetSelection): string {
   if (isStatementComposition(selection)) {
-    const leaves = selection.blocks.flatMap((block) => (block.kind === 'group' ? block.children : [block]));
+    const leaves = leavesOf(selection.blocks);
     return leaves.length > BLOCKS_IN_A_TITLE ? 'Composed from Trent’s accounts' : sentence(describeStatementComposition(selection));
   }
   if (selection.widgetId === statementWidgetId) return 'Trent’s statements';

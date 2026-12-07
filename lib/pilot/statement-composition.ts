@@ -46,9 +46,49 @@ export type StatementCompositionLeaf = z.infer<typeof leaf>;
 const block = z.union([leaf, z.strictObject({ kind: z.literal('group'), children: z.array(leaf).min(1).max(maxCompositionLeaves) })]);
 export type StatementCompositionBlock = z.infer<typeof block>;
 
-/** Balance check and cash walk show the Widget's year, which the learner can switch. */
-const showsYear = (leaf: StatementCompositionLeaf) => leaf.kind === 'balance-check' || leaf.kind === 'cash-walk';
-const leavesOf = (blocks: readonly StatementCompositionBlock[]) => blocks.flatMap((entry) => (entry.kind === 'group' ? entry.children : [entry]));
+type LeafOf<K extends StatementCompositionLeaf['kind']> = Extract<StatementCompositionLeaf, { readonly kind: K }>;
+/** What one block kind is: its plain words, the catalog component that draws it, whether it
+ * shows the Widget's year (which the learner can switch), and the statements and years it
+ * reads at that year. */
+type BlockKind<Leaf> = {
+  readonly words: (leaf: Leaf) => string;
+  readonly component: 'StatementLines' | 'BalanceCheck' | 'CashWalk' | 'YearCompare';
+  readonly showsYear: boolean;
+  readonly reads: (leaf: Leaf, year: TrentYear | null) => { statements: TrentStatementKey[]; years: TrentYear[] };
+};
+const blockKinds: { readonly [K in StatementCompositionLeaf['kind']]: BlockKind<LeafOf<K>> } = {
+  'statement-lines': {
+    words: (leaf) => `${shortStatementNames[leaf.statement]} lines`,
+    component: 'StatementLines',
+    showsYear: false,
+    reads: (leaf) => ({ statements: [leaf.statement], years: [...leaf.years] }),
+  },
+  'balance-check': {
+    words: () => 'balance check',
+    component: 'BalanceCheck',
+    showsYear: true,
+    reads: (_, shown) => ({ statements: ['balance'], years: shown ? [shown] : [] }),
+  },
+  'cash-walk': {
+    words: () => 'cash walk',
+    component: 'CashWalk',
+    showsYear: true,
+    reads: (_, shown) => ({ statements: ['cash', 'balance'], years: shown ? [shown] : [] }),
+  },
+  'year-compare': {
+    words: (leaf) => `${shortStatementNames[leaf.statement]} year compare`,
+    component: 'YearCompare',
+    showsYear: false,
+    reads: (leaf) => ({ statements: [leaf.statement], years: ['2025', '2026'] }),
+  },
+};
+/** The table entry for a block's own kind. */
+const kindOf = <Leaf extends StatementCompositionLeaf>(leaf: Leaf) => blockKinds[leaf.kind] as unknown as BlockKind<Leaf>;
+const showsYear = (leaf: StatementCompositionLeaf) => blockKinds[leaf.kind].showsYear;
+/** The blocks of a composition with each group's children in its place. */
+export const leavesOf = (blocks: readonly StatementCompositionBlock[]) => blocks.flatMap((entry) => (entry.kind === 'group' ? entry.children : [entry]));
+/** The statements a block reads, and the years it shows at the learner's year. */
+export const statementBlockReads = (leaf: StatementCompositionLeaf, shown: TrentYear | null) => kindOf(leaf).reads(leaf, shown);
 
 /** Same type and parameters, whatever order the lines or years were named in. */
 function leafIdentity(leaf: StatementCompositionLeaf): string {
@@ -111,23 +151,9 @@ export function statementCompositionKey(selection: StatementComposedSelection): 
 
 /** Plain words for the blocks, as in "a composed view of balance check and cash walk". */
 export function describeStatementComposition(selection: StatementComposedSelection): string {
-  const names = leavesOf(selection.blocks).map((leaf) => {
-    switch (leaf.kind) {
-      case 'statement-lines': return `${shortStatementNames[leaf.statement]} lines`;
-      case 'balance-check': return 'balance check';
-      case 'cash-walk': return 'cash walk';
-      case 'year-compare': return `${shortStatementNames[leaf.statement]} year compare`;
-    }
-  });
+  const names = leavesOf(selection.blocks).map((leaf) => kindOf(leaf).words(leaf));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 }
-
-const componentOf = {
-  'statement-lines': 'StatementLines',
-  'balance-check': 'BalanceCheck',
-  'cash-walk': 'CashWalk',
-  'year-compare': 'YearCompare',
-} as const satisfies Record<StatementCompositionLeaf['kind'], string>;
 
 /** Compile only the validated arrangement, at the learner's year, into app-owned renderer elements. */
 export function buildComposedStatementSpec(selection: StatementComposedSelection, inputs: ComposedStatementInputs): Spec {
@@ -143,7 +169,7 @@ export function buildComposedStatementSpec(selection: StatementComposedSelection
     }
     const { kind, ...parameters } = entry;
     if (showsYear(entry) && !inputs.year) throw new Error('A balance check or cash walk needs a year.');
-    elements[id] = { type: componentOf[kind], props: showsYear(entry) ? { year: inputs.year } : parameters, children: [] };
+    elements[id] = { type: blockKinds[kind].component, props: showsYear(entry) ? { year: inputs.year } : parameters, children: [] };
   }
   selection.blocks.forEach((entry) => add(entry, 'root'));
   const spec: Spec = { root: 'root', elements };

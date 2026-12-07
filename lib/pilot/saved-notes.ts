@@ -12,9 +12,9 @@
 
 import { z } from 'zod';
 import { selectionKey, selectionSchema, type WidgetSelection } from './widget-selection';
-import { describeStatementComposition, isStatementComposition, type StatementCompositionLeaf } from './statement-composition';
+import { describeStatementComposition, isStatementComposition, leavesOf, statementBlockReads } from './statement-composition';
 import { resolveTrentStatementView } from './statement-widget';
-import { fiscalYearLabels, TRENT_ISSUER, type TrentStatementKey, type TrentYear } from './trent-accounts';
+import { fiscalYearLabels, TRENT_ISSUER, type TrentYear } from './trent-accounts';
 import { formatRupees, getHypotheticalSaleScenario, HYPOTHETICAL_ORDER_AMOUNT_RUPEES, TRENT_REVENUE_FILING } from './trent-revenue';
 import { capturePinSnapshot } from './workbench';
 import { reviewedStatements } from './widget-contract';
@@ -69,21 +69,11 @@ function sourcePages(labels: readonly string[]): string {
   return pages.length === 1 ? `PDF p. ${pages[0]}` : `PDF pp. ${pages.slice(0, -1).join(', ')} and ${pages.at(-1)}`;
 }
 
-/** The statements a Lesson 1 block reads, and the years it shows at the learner's year. */
-function blockReads(leaf: StatementCompositionLeaf, year: TrentYear | null): { statements: TrentStatementKey[]; years: TrentYear[] } {
-  switch (leaf.kind) {
-    case 'statement-lines': return { statements: [leaf.statement], years: [...leaf.years] };
-    case 'year-compare': return { statements: [leaf.statement], years: ['2025', '2026'] };
-    case 'balance-check': return { statements: ['balance'], years: year ? [year] : [] };
-    case 'cash-walk': return { statements: ['cash', 'balance'], years: year ? [year] : [] };
-  }
-}
-
 /** Company, statement or scenario, year or years, and source page of a view. */
 export function describePinnedView(selection: WidgetSelection, inputs: WidgetInputs): PinnedViewDescription {
   if (isStatementComposition(selection)) {
     const year = 'year' in inputs ? inputs.year : null;
-    const reads = selection.blocks.flatMap((block) => (block.kind === 'group' ? block.children : [block])).map((leaf) => blockReads(leaf, year));
+    const reads = leavesOf(selection.blocks).map((leaf) => statementBlockReads(leaf, year));
     return {
       company: TRENT_ISSUER,
       shows: `Composed view: ${describeStatementComposition(selection)}`,
