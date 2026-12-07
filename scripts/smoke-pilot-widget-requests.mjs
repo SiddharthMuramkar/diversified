@@ -34,6 +34,7 @@ try {
       {},
       ...failures,
       {request:{action:'fold-away',pane:'bottom'}},
+      {request:{action:'open',selection:statement('income')},held:true},
     ] : [
       {request:{action:'open',selection:breakdown},held:true},
       {request:{action:'replace',pane:'bottom',selection:sale('delivery-2-apr-payment-30-mar')}},
@@ -42,6 +43,7 @@ try {
       {},
       ...failures,
       {request:{action:'fold-away',pane:'bottom'}},
+      {request:{action:'open',selection:breakdown},held:true},
     ];
     let turn = 0;
     let release;
@@ -226,6 +228,23 @@ try {
     await top.waitFor();
     assert.equal(await page.evaluate(()=>document.activeElement?.closest('#widget-pane')!==null),true);
     assert.equal(await selected(top),beforeClose,'reopened as the learner left it');
+
+    // 8. A late open after the learner closed the pane it was asked beside is offered in
+    //    the "Widget closed" card; the closed pane never fills in again by itself.
+    const lateId = sent.length + 1;
+    await ask('Show me another way to see this');
+    await top.getByText(/Tutor is answering/).waitFor();
+    await top.getByRole('button',{name:/^Close /}).click();
+    const closedCard = page.getByRole('region',{name:'Widget closed'});
+    await closedCard.waitFor();
+    await released();
+    await page.getByText('Synthetic teaching reply '+lateId).waitFor();
+    await closedCard.getByRole('group',{name:/^The Tutor suggests /}).waitFor();
+    assert.equal(await top.count(),0,'the closed pane stays closed');
+    await recorded('fixture-'+lateId,{action:'open',outcome:'offered'});
+    await closedCard.getByRole('button',{name:'Accept suggested Widget'}).click();
+    await top.waitFor();
+    await recorded('fixture-'+lateId,{outcome:'accepted'});
     await context.close();
     console.log(slug,'workspace request fixtures passed',`(${cellName(cell)})`);
   }
