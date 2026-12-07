@@ -1,4 +1,4 @@
-# Diversify — Widget Design Spec
+# Diversified — Widget Design Spec
 
 Version 1.0 · 2026-12-04
 Companion to `DESIGN.md` for tokens, type, and layout.
@@ -89,10 +89,10 @@ Check colors in both themes, including focused controls and changing states. Sma
 
 | Element | Style |
 |---|---|
-| Eyebrow | Geist 13/21, `--muted`, sentence case: the Widget's Topic, "Topic N · Title", as a link (§8) |
-| Title | Newsreader 30/36, weight 500 (about 26px when the Widget is narrower than 600px). The claim, not the topic. ≤ 50 characters so it fits one line at full width |
-| Description | Geist 15/24, `--muted`, 1–2 sentences, ≤ 200 characters. Sets up the example. A landing Widget keeps it within `62ch` |
-| Input label | Geist 13/19, `--muted` (`.field-label`) |
+| Eyebrow | Geist Mono 13/21, `--muted`, sentence case: the Widget's Topic, "Topic N · Title", as a link (§8) |
+| Title | Geist Mono 22/28, weight 600 (compact inside narrow workbench panes). The claim, not the topic. ≤ 50 characters so it fits cleanly |
+| Description | Geist Mono 14/22, `--muted`, 1–2 sentences, ≤ 200 characters. Sets up the example. A landing Widget keeps it within `62ch` |
+| Input label | Geist Mono 13/19, `--muted` (`.field-label`) |
 | Input value | Geist 13/19, weight 600, `--widget-primary`, tabular, with unit (`8%`, `25 bps`, `10`) |
 | Result label | Geist 13/19, `--muted` (`.field-label`) |
 | Key number | Geist 36 to 44px with the Widget's width, line-height 1.13, weight 600, tracking −0.035em, tabular |
@@ -139,11 +139,11 @@ Built so far: `controls`, `result`, `table`, `formula`, `explain`, `barChart`, `
 - Sits in the visual panel (§3) in place of the readout. Terms are live values (26px / 600) each with a 13px `--muted` caption; operators (`÷ × − + =`) in 26px `--muted`, `aria-hidden`. The answer sits right-aligned at key-number size.
 
 ### 5.5 `table`
-- For a short statement or before-and-after comparison (≤ 10 rows) such as an income statement. Geist 14/21, tabular, numbers right-aligned, `<caption>` in 13px `--muted`. Subtotal rows: weight 600 with a 1px `--line` top border. Negative numbers use `−` (U+2212).
+- For a short statement or before-and-after comparison (≤ 10 rows) such as an income statement. Geist Mono 13–14/20, tabular, numbers right-aligned, `<caption>` in 13px `--muted`. Subtotal rows: weight 600 with a 1px `--line` top border. Negative numbers use `−` (U+2212).
 - Width 260–280px, beside the readout in the visual panel (§3); stacks above it below 600px.
 
 ### 5.6 `explain`
-- For concept choices without numbers (the three decisions). Bound to a segmented input; the panel shows the selected option's **question** (Newsreader 24/31) and **rule** (Geist 15/24), each with a 13px `--muted` label, plus an optional small diagram built from `blocks`.
+- For concept choices without numbers (the three decisions). Bound to a segmented input; the panel shows the selected option's **question** (Geist Mono 20/26) and **rule** (Geist Mono 14/22), each with a 13px `--muted` label, plus an optional small diagram built from `blocks`.
 
 ### 5.7 `lineChart`
 For one value responding to one driver, or values over time.

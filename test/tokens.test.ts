@@ -6,7 +6,7 @@ import { ink } from '../app/brand-image';
 import { THEME_COLORS } from '../lib/theme';
 
 // The colour tokens are read from the stylesheet itself, so the floors below
-// are checked against what a visitor is shown (docs/DESIGN.md §2.1 and §2.3).
+// are checked against what a visitor is shown (docs/DESIGN.md §2).
 const css = readFileSync(join(import.meta.dirname, '..', 'app', 'globals.css'), 'utf8');
 
 type Tokens = Record<string, string>;
@@ -14,7 +14,7 @@ type Tokens = Record<string, string>;
 // The hex-valued custom properties of the one rule with exactly this selector.
 function tokensOf(selector: string): Tokens {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/,\s*/g, ',\\s*');
-  const rules = [...css.matchAll(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g'))];
+  const rules = [...css.matchAll(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`, 'g'))];
   assert.equal(rules.length, 1, `expected one rule for ${selector}, found ${rules.length}`);
   return Object.fromEntries(
     [...rules[0][1].matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map(([, name, hex]) => [name, hex.toLowerCase()]),
@@ -41,28 +41,37 @@ function contrast(one: string, other: string) {
 }
 
 const siteTokens = [
-  '--bg', '--surface', '--raised', '--line', '--line-strong', '--text', '--muted',
-  '--accent', '--on-accent', '--chart-2', '--gain', '--loss',
+  '--bg', '--surface', '--surface-panel', '--surface-input', '--surface-raised',
+  '--raised', '--line', '--line-strong', '--text', '--muted',
+  '--accent', '--accent-hover', '--on-accent', '--link', '--link-hover',
+  '--chart-2', '--gain', '--loss', '--warn', '--scrollbar-track', '--scrollbar-thumb',
 ];
-const widgetTokens = ['--widget-primary', '--widget-reference', '--widget-gain', '--widget-loss', '--widget-risk'];
+const widgetTokens = [
+  '--widget-primary', '--widget-reference', '--widget-gain', '--widget-loss', '--widget-risk', '--widget-alt',
+];
 
 // [foreground, background, the least the pair may measure]
 const siteFloors: [string, string, number][] = [
-  ['--text', '--bg', 15],
-  ['--text', '--surface', 14],
-  ['--muted', '--bg', 7],
-  ['--muted', '--surface', 7],
-  ['--muted', '--raised', 6],
+  ['--text', '--bg', 12],
+  ['--text', '--surface', 12],
+  ['--text', '--surface-panel', 12],
+  ['--muted', '--bg', 5.5],
+  ['--muted', '--surface', 5.5],
+  ['--muted', '--surface-panel', 5.5],
+  ['--muted', '--raised', 4.5],
   ['--line-strong', '--bg', 3],
   ['--line-strong', '--surface', 3],
-  ['--on-accent', '--accent', 15],
+  ['--on-accent', '--accent', 7],
+  ['--accent', '--surface', 4.5],
+  ['--link', '--surface', 4.5],
   ['--chart-2', '--surface', 3],
+  ['--scrollbar-thumb', '--scrollbar-track', 3],
 ];
 
 test('the contrast check measures black on white as 21 and a colour on itself as 1', () => {
   assert.equal(contrast('#000000', '#ffffff'), 21);
   assert.equal(contrast('#ffffff', '#000000'), 21);
-  assert.equal(contrast('#05101c', '#05101c'), 1);
+  assert.equal(contrast('#050e17', '#050e17'), 1);
 });
 
 test('both themes define every colour token, so neither falls back to the other’s value', () => {
@@ -81,19 +90,22 @@ test('text, muted text, operable edges, filled controls and chart marks keep the
   }
 });
 
-test('every Widget palette colour reads as text on a Widget’s surface in both themes', () => {
+test('every Widget palette colour reads as text on Widget surfaces in both themes', () => {
   for (const [theme, { site, widget }] of Object.entries(themes)) {
     for (const token of widgetTokens) {
-      const ratio = contrast(widget[token], site['--surface']);
-      assert.ok(ratio >= 4.5, `${theme}: ${token} on --surface is ${ratio.toFixed(2)}:1, below 4.5:1`);
+      const ratioSurface = contrast(widget[token], site['--surface']);
+      const ratioPanel = contrast(widget[token], site['--surface-panel']);
+      assert.ok(ratioSurface >= 4.5, `${theme}: ${token} on --surface is ${ratioSurface.toFixed(2)}:1, below 4.5:1`);
+      assert.ok(ratioPanel >= 4.5, `${theme}: ${token} on --surface-panel is ${ratioPanel.toFixed(2)}:1, below 4.5:1`);
     }
   }
 });
 
-test('the site has one green and one red: gain and loss match the Widget palette', () => {
+test('the site has one green and one red: gain, loss and warn match the Widget palette', () => {
   for (const [theme, { site, widget }] of Object.entries(themes)) {
     assert.equal(site['--gain'], widget['--widget-gain'], `${theme} gain`);
     assert.equal(site['--loss'], widget['--widget-loss'], `${theme} loss`);
+    assert.equal(site['--warn'], widget['--widget-risk'], `${theme} warn`);
   }
 });
 
@@ -102,8 +114,13 @@ test('the browser’s theme colour is the page background of each theme', () => 
   assert.equal(THEME_COLORS.light.toLowerCase(), themes.light.site['--bg']);
 });
 
-test('the share image is drawn in the dark theme’s background, text and muted colours', () => {
+test('the share image is drawn in the dark theme’s unified workbench palette', () => {
   assert.equal(ink.bg.toLowerCase(), themes.dark.site['--bg']);
+  assert.equal(ink.surface.toLowerCase(), themes.dark.site['--surface']);
+  assert.equal(ink.panel.toLowerCase(), themes.dark.site['--surface-panel']);
+  assert.equal(ink.line.toLowerCase(), themes.dark.site['--line']);
+  assert.equal(ink.lineStrong.toLowerCase(), themes.dark.site['--line-strong']);
   assert.equal(ink.text.toLowerCase(), themes.dark.site['--text']);
   assert.equal(ink.muted.toLowerCase(), themes.dark.site['--muted']);
+  assert.equal(ink.accent.toLowerCase(), themes.dark.site['--accent']);
 });

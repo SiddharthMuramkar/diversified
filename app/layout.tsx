@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource-variable/geist';
-import '@fontsource-variable/newsreader/standard.css';
+import '@fontsource-variable/geist-mono';
+import '@fontsource-variable/geist-mono/wght-italic.css';
 import './globals.css';
 import SiteHeader from './_frame/site-header';
 import SkipLink from './_frame/skip-link';
@@ -21,7 +21,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // data-scroll-behavior: in-page links glide (see "Motion on this page" in
     // globals.css), and this keeps Next.js moving between pages instantly.
     <html lang="en-IN" data-theme="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME_RESTORE_SCRIPT }} /></head>
+      <head>
+        <meta name="color-scheme" content="dark light" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_RESTORE_SCRIPT }} />
+      </head>
       <body>
         <SkipLink />
         <SiteHeader />

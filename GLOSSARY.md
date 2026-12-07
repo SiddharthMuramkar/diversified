@@ -1,6 +1,6 @@
 # Glossary
 
-**Diversify**: The product. An app for learning finance step by step, ending with diversification.
+**Diversified**: The product. An app for learning finance step by step, ending with diversification.
 
 **Topic**: A numbered, ordered group of **Lessons** on one subject area (Topic 1 is Numbers and stats). A learner moves through Topics in order. _Avoid:_ class, course, module, unit.
 

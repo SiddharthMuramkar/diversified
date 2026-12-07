@@ -1,23 +1,13 @@
 @layer tokens {
   .panel {
-    --tutor-ui: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    --tutor-panel: #0c1926;
-    --line: #273745;
-    --line-strong: #526a7d;
-    --raised: #172839;
-    --text: #c9dbe6;
-    --muted: #8da3b6;
-    --accent: #93d6e3;
-  }
-
-  :global([data-theme="light"]) .panel {
-    --tutor-panel: #f3f7fa;
-    --line: #c7d6e1;
-    --line-strong: #677b91;
-    --raised: #e3edf3;
-    --text: #172e41;
-    --muted: #4b6073;
-    --accent: #0c6077;
+    --tutor-ui: var(--font-mono, "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+    --tutor-panel: var(--surface-panel, #0c1926);
+    --line: var(--line, #273745);
+    --line-strong: var(--line-strong, #526a7d);
+    --raised: var(--surface-raised, #172839);
+    --text: var(--text, #c9dbe6);
+    --muted: var(--muted, #8da3b6);
+    --accent: var(--accent, #93d6e3);
   }
 }
 
