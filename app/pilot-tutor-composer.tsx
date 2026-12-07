@@ -29,7 +29,7 @@ const FAILURE_NOTICE: Record<string, string> = {
 };
 
 /** Lesson-owned conversation state is shared by the transcript and anchored composer. */
-export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs, lessonId: string = TUTOR_LESSON_ID, captureCoaching?: () => (() => void) | undefined) {
+export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs, lessonId: string = TUTOR_LESSON_ID) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
 
   const coaching = useRef<(() => void) | undefined>(undefined);
@@ -66,9 +66,9 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
     }
   }
 
-  function submit(question: string): boolean {
+  function submit(question: string, onCompletedCoaching?: () => void): boolean {
     if (inFlight.current || !question.trim()) return false;
-    coaching.current = captureCoaching?.();
+    coaching.current = onCompletedCoaching;
     const { state: next, requestToSend } = submitQuestion(state, question, widgetInputs);
     setState(next);
     void send(requestToSend);

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   DMART_LESSON2_SOURCES,
   getLesson2AssessmentItems,
+  canCoachLesson2Item,
   isLesson2Complete,
   lesson2FieldOptions,
   type AccountForBothOrdersSubmission,
@@ -16,6 +17,7 @@ import {
   type PublicMatchCostToSaleItem,
 } from "@/lib/pilot/lesson2-assessment";
 import {
+  AssessmentCoachingControls,
   FeedbackBanner,
   LabeledSelect,
   PilotAssessmentFrame,
@@ -114,19 +116,13 @@ export default function PilotLesson2Assessment({
       )}
     >
       <p>{activeItem.prompt}</p>
-      <p role="status">
-        {progress.outcomes[activeItem.outcomeId].itemEligibility[activeItem.id] === "coached-practice"
-          ? "Practice only — all authored items for this outcome have been coached. No independent credit can be earned on this item."
-          : activeItem.variant === "replacement"
-            ? "Fresh independent item — previous coached items are practice only."
-            : "Independent item"}
-      </p>
-      <p className={styles.metaLine}>A completed Tutor reply during the assessment makes the current item practice and offers a fresh item. Failed replies do not affect credit.</p>
-      {onRequestCoaching && (
-        <button type="button" className={styles.primaryBtn} disabled={!ready} onClick={onRequestCoaching}>
-          Ask Tutor for help on this item
-        </button>
-      )}
+      <AssessmentCoachingControls
+        ready={ready}
+        replacement={activeItem.variant === "replacement"}
+        outcome={progress.outcomes[activeItem.outcomeId]}
+        canCoach={canCoachLesson2Item(progress)}
+        onRequestCoaching={onRequestCoaching}
+      />
       {activeItem.outcomeId === "account-for-both-orders" ? (
         <AccountForBothOrdersForm
           key={activeItem.id}

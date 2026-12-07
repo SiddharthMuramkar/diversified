@@ -6,6 +6,7 @@ import {
   PILOT_LESSON1_PROGRESS_KEY,
   initialLesson1Progress,
   coachLesson1Item,
+  canCoachLesson1Item,
   getLesson1AssessmentItems,
   parseLesson1Progress,
   selectLesson1Outcome,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/pilot/statement-widget";
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
+import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotStatementWidget from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
@@ -45,18 +47,16 @@ export default function PilotLesson1Workspace({
       parseProgress: parseLesson1Progress,
     });
 
-  const conversation = usePilotTutorConversation(widgetInputs, undefined, () => {
-    const current = progressRef.current;
-    if (!ready || !current.assessmentStarted) return;
-    const outcomeId = current.activeOutcomeId;
-    const itemId = current.outcomes[outcomeId].activeItemId;
-    return () => commitProgress(coachLesson1Item(progressRef.current, outcomeId, itemId));
-  });
+  const conversation = usePilotTutorConversation(widgetInputs, undefined);
 
   function requestCoaching() {
     const current = progressRef.current;
-    const item = getLesson1AssessmentItems(current).find((candidate) => candidate.outcomeId === current.activeOutcomeId);
-    if (item) conversation.submit(`Help me understand the concepts for this DMart assessment question without grading my work: ${item.prompt}`);
+    if (!ready || !canCoachLesson1Item(current)) return;
+    const outcomeId = current.activeOutcomeId;
+    const item = getLesson1AssessmentItems(current).find((candidate) => candidate.outcomeId === outcomeId);
+    if (item) conversation.submit(assessmentCoachingQuestion(item.prompt), () =>
+      commitProgress(coachLesson1Item(progressRef.current, outcomeId, item.id)),
+    );
   }
 
   function handleStartAssessment() {

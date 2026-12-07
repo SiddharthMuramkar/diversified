@@ -10,13 +10,18 @@ for (const [slug, firstSelects, secondSelects, wrong, right] of [
  ['when-a-sale-counts', ['note-54','goods-revenue-point-in-time','year-ended-31-march-2026','note-25','trade-receivables','as-at-31-march-2026','note-54','customer-advances','as-at-31-march-2026','consolidated-audited','inr-crore'], ['note-29','inventory-change-adjustment','year-ended-31-march-2026','consolidated-audited','inr-crore'], 'supplier-payment-creates-cost','june-delivery-matches-cost-july-payment-separate-and-rounding']
 ]) {
  const page=await browser.newPage();
+ const failures = [[401, "sign_in_required"], [429, "quota_exhausted"], [503, "retrieval_unavailable"], [503, "tutor_unavailable"], [502, "incomplete_response"]];
  let requests=0;
+ let coachingQuestion;
  await page.route('**/api/tutor', async route=>{
   const body=route.request().postDataJSON();
   assert.equal(body.lessonId,slug);
   assert(!JSON.stringify(body).includes('itemEligibility'));
   requests++;
-  await route.fulfill({status:requests===1?401:200, json:requests===1?{status:'sign_in_required'}:{status:'completed',answer:'Consider when the statement measures the event.',citations:[]}});
+  if (requests === 1) coachingQuestion = body.question;
+  if (requests <= failures.length + 1) assert.equal(body.question, coachingQuestion);
+  const failure = failures[requests - 1];
+  await route.fulfill({status:failure?.[0] ?? 200, json:failure ? {status:failure[1]} : {status:'completed',answer:'Consider when the statement measures the event.',citations:[],widgetStatus:'failed'}});
  });
  await page.goto(new URL('/topics/numbers-and-stats/'+slug, base).href);
  await page.getByRole('button',{name:'Start Final assessment'}).click();
@@ -30,10 +35,15 @@ for (const [slug, firstSelects, secondSelects, wrong, right] of [
  await page.getByText('1 of 2 outcomes earned').waitFor();
  await page.getByRole('tab',{name:/Outcome 2/}).click();
  const initial=await panel.innerText();
+ const storageKey = "diversify-pilot-progress:"+slug+":v1";
+ const beforeCoaching = await page.evaluate(key => localStorage.getItem(key), storageKey);
  await panel.getByRole('button',{name:'Ask Tutor for help on this item'}).click();
- await page.getByRole('button',{name:'Retry same question'}).waitFor();
- assert.equal(await panel.innerText(), initial);
- await page.getByRole('button',{name:'Retry same question'}).click();
+ for (const failure of failures) {
+  await page.getByRole('button',{name:'Retry same question'}).waitFor();
+  assert.equal(await panel.innerText(), initial, failure[1]);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), beforeCoaching);
+  await page.getByRole('button',{name:'Retry same question'}).click();
+ }
  await panel.getByText(/Fresh independent item/).waitFor();
  await page.reload();
  await panel.getByText(/Fresh independent item/).waitFor();
@@ -49,6 +59,11 @@ for (const [slug, firstSelects, secondSelects, wrong, right] of [
  const progress=await page.evaluate(slug=>JSON.parse(localStorage.getItem('diversify-pilot-progress:'+slug+':v1')),slug);
  const outcome=progress.outcomes[progress.activeOutcomeId];
  assert(Object.values(outcome.itemEligibility).includes('coached-practice'));
+ const beforeTeaching = await page.evaluate(key => localStorage.getItem(key), storageKey);
+ await page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'}).fill('Explain the Lesson again');
+ await page.getByRole('button',{name:'Ask Tutor', exact:true}).click();
+ await page.getByText('Consider when the statement measures the event.').waitFor();
+ assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), beforeTeaching);
  console.log(slug,'passed');
  await page.close();
 }

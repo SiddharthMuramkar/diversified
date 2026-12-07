@@ -260,3 +260,24 @@ test('completed coaching replaces the exact active item without recycling coache
   assert.equal(second.outcomes['interpret-and-limits'].activeItemId, 'interpret-and-limits-v1-c');
   assert.deepEqual(parseLesson1Progress(JSON.parse(JSON.stringify(second))), second);
 });
+
+test('repeat coaching reserves a final independent item, whose answer differs from the first replacement', async () => {
+  const { coachLesson1Item, canCoachLesson1Item, selectLesson1Outcome } = await import('../lib/pilot/lesson1-assessment');
+  let progress = selectLesson1Outcome(startLesson1Assessment(initialLesson1Progress()), 'interpret-and-limits');
+  progress = coachLesson1Item(progress, 'interpret-and-limits', 'interpret-and-limits-v1-a');
+  progress = coachLesson1Item(progress, 'interpret-and-limits', 'interpret-and-limits-v1-b');
+  assert.equal(canCoachLesson1Item(progress), false);
+  const response = {
+    kind: 'interpret-and-limits' as const,
+    answer: 'correct-board-briefing',
+    revenueAndProfitStatement: 'profit-and-loss-year',
+    operatingAndReconcilingStatement: 'cash-flow-year',
+    closingCashStatement: 'balance-sheet-and-cash-flow-31-march',
+    scope: 'consolidated-audited',
+    unit: 'inr-crore',
+    measuresReason: 'sales-earnings-and-cash-reconciliation',
+    limitsReason: 'past-figures-not-market-or-forecast',
+  };
+  assert.equal(submitLesson1Assessment(progress, 'interpret-and-limits', { ...response, answer: 'correct-all-three-investor-claims' }).passed, false);
+  assert.equal(submitLesson1Assessment(progress, 'interpret-and-limits', response).earnedCredit, true);
+});

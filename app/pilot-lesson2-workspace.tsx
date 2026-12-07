@@ -6,6 +6,7 @@ import {
   PILOT_LESSON2_PROGRESS_KEY,
   initialLesson2Progress,
   coachLesson2Item,
+  canCoachLesson2Item,
   getLesson2AssessmentItems,
   parseLesson2Progress,
   selectLesson2Outcome,
@@ -23,6 +24,7 @@ import {
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
+import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotLesson2Assessment from "./pilot-lesson2-assessment";
 import PilotSaleTimingWidget from "./pilot-sale-timing-widget";
@@ -49,18 +51,16 @@ export default function PilotLesson2Workspace({
       parseProgress: parseLesson2Progress,
     });
 
-  const conversation = usePilotTutorConversation(widgetInputs, TUTOR_LESSON2_ID, () => {
-    const current = progressRef.current;
-    if (!ready || !current.assessmentStarted) return;
-    const outcomeId = current.activeOutcomeId;
-    const itemId = current.outcomes[outcomeId].activeItemId;
-    return () => commitProgress(coachLesson2Item(progressRef.current, outcomeId, itemId));
-  });
+  const conversation = usePilotTutorConversation(widgetInputs, TUTOR_LESSON2_ID);
 
   function requestCoaching() {
     const current = progressRef.current;
-    const item = getLesson2AssessmentItems(current).find((candidate) => candidate.outcomeId === current.activeOutcomeId);
-    if (item) conversation.submit(`Help me understand the concepts for this DMart assessment question without grading my work: ${item.prompt}`);
+    if (!ready || !canCoachLesson2Item(current)) return;
+    const outcomeId = current.activeOutcomeId;
+    const item = getLesson2AssessmentItems(current).find((candidate) => candidate.outcomeId === outcomeId);
+    if (item) conversation.submit(assessmentCoachingQuestion(item.prompt), () =>
+      commitProgress(coachLesson2Item(progressRef.current, outcomeId, item.id)),
+    );
   }
 
   function handleStartAssessment() {

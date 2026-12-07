@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
-import type { ChoiceOption } from "@/lib/pilot/assessment-core";
+import type { ChoiceOption, PilotOutcomeProgress } from "@/lib/pilot/assessment-core";
 import styles from "./pilot-workbench.module.css";
 
 export type FeedbackState = {
@@ -247,5 +247,41 @@ export function PilotAssessmentFrame<OutcomeId extends string>({
         </>
       )}
     </section>
+  );
+}
+
+export function AssessmentCoachingControls({
+  ready, replacement, outcome, canCoach, onRequestCoaching,
+}: {
+  ready: boolean;
+  replacement: boolean;
+  outcome: PilotOutcomeProgress;
+  canCoach: boolean;
+  onRequestCoaching?: () => void;
+}) {
+  return (
+    <>
+      <p role="status">
+        {outcome.itemEligibility[outcome.activeItemId] === "coached-practice"
+          ? "Practice only — this item cannot earn independent credit."
+          : outcome.independentCredit
+            ? "Independent credit earned."
+            : replacement
+              ? "Fresh independent item — previous coached items are practice only."
+              : "Independent item"}
+      </p>
+      {canCoach ? (
+        <>
+          <p className={styles.metaLine}>A completed reply to item coaching makes this item practice and offers a fresh item. Failed replies do not affect credit.</p>
+          {onRequestCoaching && (
+            <button type="button" className={styles.outcomeTab} disabled={!ready} onClick={onRequestCoaching}>
+              Ask Tutor for help on this item
+            </button>
+          )}
+        </>
+      ) : !outcome.independentCredit && (
+        <p className={styles.metaLine}>This is the last authored independent item for this outcome. Review the Lesson and filing before answering; item coaching is paused so you can still earn credit.</p>
+      )}
+    </>
   );
 }

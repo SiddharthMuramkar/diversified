@@ -131,19 +131,30 @@ export function applyCompletedCoaching<
   if (!progress.assessmentStarted || current.activeItemId !== itemId ||
       current.itemEligibility[itemId] !== 'eligible') return progress;
   const replacement = authoredIds.find((id) => !(id in current.itemEligibility));
+  if (!replacement) return progress;
   return {
     ...progress,
     outcomes: {
       ...progress.outcomes,
       [outcomeId]: {
         ...current,
-        activeItemId: replacement ?? itemId,
+        activeItemId: replacement,
         itemEligibility: {
           ...current.itemEligibility,
           [itemId]: 'coached-practice',
-          ...(replacement ? { [replacement]: 'eligible' as const } : {}),
+          [replacement]: 'eligible' as const,
         },
       },
     },
   };
+}
+
+export function canCoachOutcome(progress: PilotOutcomeProgress, authoredIds: readonly string[]): boolean {
+  return !progress.independentCredit &&
+    progress.itemEligibility[progress.activeItemId] === 'eligible' &&
+    authoredIds.some((id) => !(id in progress.itemEligibility));
+}
+
+export function assessmentCoachingQuestion(prompt: string): string {
+  return `Help me understand the concepts for this DMart assessment question without grading my work: ${prompt}`;
 }

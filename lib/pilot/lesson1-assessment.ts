@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   applyOutcomeSubmission,
   applyCompletedCoaching,
+  canCoachOutcome,
   buildOutcomeProgressSchema,
   commonPilotScopes,
   commonPilotUnits,
@@ -211,19 +212,19 @@ const itemCatalog: Readonly<{
       reasonLegend: '5. Why does the dashboard confuse balances and flows?',
       reasons: [
         {
-          id: 'correct-captions-and-stock-vs-flow',
-          label:
-            'Inventories are merchandise still held on 31 March 2026 (not goods bought during the year), net operating cash flow is cash generated over the year (not cash held on 31 March), and total profit measures period earnings.',
-        },
-        {
           id: 'all-year-flows',
           label:
-            'Only ‘profit’ needs changing because inventories and cash on hand are both period flows from the year ended 31 March 2026.',
+            'Annual purchases and merchandise held are both full-year flows, so the dashboard needs no correction.',
         },
         {
           id: 'cash-and-profit-identical',
           label:
-            '‘Cash on hand’ and ‘profit’ mean the same cash earned during the year, while inventories measure purchases over the year.',
+            'Earnings and operating cash are both cash on hand at year-end, and merchandise held measures how much was purchased.',
+        },
+        {
+          id: 'dashboard-snapshot-and-flows',
+          label:
+            'Inventories are merchandise still held on 31 March 2026 (not goods bought during the year), net operating cash flow is cash generated over the year (not cash held on 31 March), and total profit measures period earnings.',
         },
       ],
     },
@@ -358,11 +359,6 @@ const itemCatalog: Readonly<{
       answerLegend: '1. Which correction addresses all three claims?',
       answers: [
         {
-          id: 'correct-all-three-investor-claims',
-          label:
-            'All three claims fail: sales come before expenses, operating cash omits investing/financing/other reconciling cash flows, and historical profit alone gives neither market value nor a forecast.',
-        },
-        {
           id: 'profit-equals-operating-cash',
           label:
             'Sales differ from earnings, but operating cash is the whole change in cash and historical profit values the company.',
@@ -372,31 +368,36 @@ const itemCatalog: Readonly<{
           label:
             'Sales and operating cash differ from total cash change, yet last year’s profit establishes today’s valuation and next year’s earnings.',
         },
+        {
+          id: 'correct-board-briefing',
+          label:
+            'All three claims fail: sales come before expenses, operating cash omits investing/financing/other reconciling cash flows, and historical profit alone gives neither market value nor a forecast.',
+        },
       ],
       measuresLegend: '3. How do sales, operating cash, and the total change in cash differ in DMart’s filing?',
       measuresReasons: [
-        {
-          id: 'sales-operating-cash-and-reconciling-flows-differ',
-          label:
-            'Revenue precedes related expenses and profit measures period earnings, while operating cash covers operating receipts and payments only—investing, financing, and other reconciling flows also affect closing cash.',
-        },
         {
           id: 'operating-cash-is-total-change',
           label:
             'Sales equal profit after expenses, and operating cash equals the whole change in closing cash.',
         },
+        {
+          id: 'sales-earnings-and-cash-reconciliation',
+          label:
+            'Revenue precedes related expenses and profit measures period earnings, while operating cash covers operating receipts and payments only—investing, financing, and other reconciling flows also affect closing cash.',
+        },
       ],
       limitsLegend: '4. Why can’t last year’s profit serve as a valuation and forecast?',
       limitsReasons: [
         {
-          id: 'last-year-profit-neither-values-nor-forecasts',
-          label:
-            'Audited consolidated results report historical aggregates; alone they establish neither today’s market value nor future earnings.',
-        },
-        {
           id: 'market-value-equals-equity',
           label:
             'Audited profit multiplied by ten directly gives market value and next year’s guaranteed earnings.',
+        },
+        {
+          id: 'past-figures-not-market-or-forecast',
+          label:
+            'Audited consolidated results report historical aggregates; alone they establish neither today’s market value nor future earnings.',
         },
       ],
     },
@@ -491,4 +492,10 @@ export function coachLesson1Item(
   itemId: string,
 ): Lesson1Progress {
   return applyCompletedCoaching(progress, outcomeId, itemId, itemCatalog[outcomeId].map((item) => item.id));
+}
+
+export function canCoachLesson1Item(progress: Lesson1Progress): boolean {
+  const outcomeId = progress.activeOutcomeId;
+  return progress.assessmentStarted &&
+    canCoachOutcome(progress.outcomes[outcomeId], itemCatalog[outcomeId].map((item) => item.id));
 }
