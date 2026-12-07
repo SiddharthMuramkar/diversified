@@ -90,8 +90,10 @@ const interpretAndLimitsReplacementKey: InterpretAndLimitsSubmission = {
 const keysByItemId: Readonly<Record<string, Lesson1Submission>> = {
   'select-and-read-v1-a': selectAndReadInitialKey,
   'select-and-read-v1-b': selectAndReadReplacementKey,
+  'select-and-read-v1-c': selectAndReadReplacementKey,
   'interpret-and-limits-v1-a': interpretAndLimitsInitialKey,
   'interpret-and-limits-v1-b': interpretAndLimitsReplacementKey,
+  'interpret-and-limits-v1-c': interpretAndLimitsReplacementKey,
 };
 
 export type GradingResult = {

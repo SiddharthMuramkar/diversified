@@ -247,3 +247,16 @@ test('versioned browser progress restores valid state, isolates legacy keys, omi
   assert.equal(attemptOnCoached.earnedCredit, false);
   assert.equal(attemptOnCoached.progress.outcomes['interpret-and-limits'].independentCredit, false);
 });
+
+test('completed coaching replaces the exact active item without recycling coached items', async () => {
+  const { coachLesson1Item } = await import('../lib/pilot/lesson1-assessment');
+  const initial = startLesson1Assessment(initialLesson1Progress());
+  const first = coachLesson1Item(initial, 'interpret-and-limits', 'interpret-and-limits-v1-a');
+  assert.equal(first.outcomes['interpret-and-limits'].activeItemId, 'interpret-and-limits-v1-b');
+  assert.equal(first.outcomes['interpret-and-limits'].itemEligibility['interpret-and-limits-v1-a'], 'coached-practice');
+  assert.deepEqual(first.outcomes['select-and-read'], initial.outcomes['select-and-read']);
+  assert.deepEqual(coachLesson1Item(first, 'interpret-and-limits', 'interpret-and-limits-v1-a'), first);
+  const second = coachLesson1Item(first, 'interpret-and-limits', 'interpret-and-limits-v1-b');
+  assert.equal(second.outcomes['interpret-and-limits'].activeItemId, 'interpret-and-limits-v1-c');
+  assert.deepEqual(parseLesson1Progress(JSON.parse(JSON.stringify(second))), second);
+});

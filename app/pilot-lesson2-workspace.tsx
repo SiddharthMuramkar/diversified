@@ -5,6 +5,8 @@ import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import {
   PILOT_LESSON2_PROGRESS_KEY,
   initialLesson2Progress,
+  coachLesson2Item,
+  getLesson2AssessmentItems,
   parseLesson2Progress,
   selectLesson2Outcome,
   startLesson2Assessment,
@@ -38,7 +40,6 @@ export default function PilotLesson2Workspace({
   const [widgetInputs, setWidgetInputs] = useState<SaleTimingWidgetInputs>(
     DEFAULT_SALE_TIMING_WIDGET_INPUTS,
   );
-  const conversation = usePilotTutorConversation(widgetInputs, TUTOR_LESSON2_ID);
   // Transient workbench state: in memory only, never written to assessment progress.
   const [pinnedInputs, setPinnedInputs] = useState<Readonly<SaleTimingWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
@@ -47,6 +48,20 @@ export default function PilotLesson2Workspace({
       initialProgress: initialLesson2Progress,
       parseProgress: parseLesson2Progress,
     });
+
+  const conversation = usePilotTutorConversation(widgetInputs, TUTOR_LESSON2_ID, () => {
+    const current = progressRef.current;
+    if (!ready || !current.assessmentStarted) return;
+    const outcomeId = current.activeOutcomeId;
+    const itemId = current.outcomes[outcomeId].activeItemId;
+    return () => commitProgress(coachLesson2Item(progressRef.current, outcomeId, itemId));
+  });
+
+  function requestCoaching() {
+    const current = progressRef.current;
+    const item = getLesson2AssessmentItems(current).find((candidate) => candidate.outcomeId === current.activeOutcomeId);
+    if (item) conversation.submit(`Help me understand the concepts for this DMart assessment question without grading my work: ${item.prompt}`);
+  }
 
   function handleStartAssessment() {
     if (!ready) return;
@@ -217,7 +232,8 @@ export default function PilotLesson2Workspace({
       assessment={(
         <PilotLesson2Assessment
           progress={progress}
-          ready={ready}
+          ready={ready && !conversation.state.sending}
+          onRequestCoaching={requestCoaching}
           nextLessonHref={nextLessonHref}
           onStart={handleStartAssessment}
           onSelectOutcome={handleSelectOutcome}

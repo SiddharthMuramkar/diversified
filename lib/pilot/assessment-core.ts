@@ -115,3 +115,35 @@ export function applyOutcomeSubmission<
     progress: nextProgress,
   };
 }
+
+/** Only the Lesson can retire an item, after a completed coaching turn. */
+export function applyCompletedCoaching<
+  OutcomeId extends string,
+  Version extends number,
+  Progress extends PilotAssessmentProgress<OutcomeId, Version>,
+>(
+  progress: Progress,
+  outcomeId: OutcomeId,
+  itemId: string,
+  authoredIds: readonly string[],
+): Progress {
+  const current = progress.outcomes[outcomeId];
+  if (!progress.assessmentStarted || current.activeItemId !== itemId ||
+      current.itemEligibility[itemId] !== 'eligible') return progress;
+  const replacement = authoredIds.find((id) => !(id in current.itemEligibility));
+  return {
+    ...progress,
+    outcomes: {
+      ...progress.outcomes,
+      [outcomeId]: {
+        ...current,
+        activeItemId: replacement ?? itemId,
+        itemEligibility: {
+          ...current.itemEligibility,
+          [itemId]: 'coached-practice',
+          ...(replacement ? { [replacement]: 'eligible' as const } : {}),
+        },
+      },
+    },
+  };
+}

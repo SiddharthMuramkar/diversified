@@ -86,8 +86,10 @@ const matchCostToSaleReplacementKey: MatchCostToSaleSubmission = {
 const keysByItemId: Readonly<Record<string, Lesson2Submission>> = {
   'account-for-both-orders-v1-a': accountForBothOrdersInitialKey,
   'account-for-both-orders-v1-b': accountForBothOrdersReplacementKey,
+  'account-for-both-orders-v1-c': accountForBothOrdersReplacementKey,
   'match-cost-to-sale-v1-a': matchCostToSaleInitialKey,
   'match-cost-to-sale-v1-b': matchCostToSaleReplacementKey,
+  'match-cost-to-sale-v1-c': matchCostToSaleReplacementKey,
 };
 
 export type Lesson2GradingResult = {

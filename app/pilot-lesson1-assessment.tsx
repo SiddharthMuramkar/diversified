@@ -52,6 +52,7 @@ export default function PilotLesson1Assessment({
   ready,
   nextLessonHref,
   onStart,
+  onRequestCoaching,
   onSelectOutcome,
   onSubmitOutcome,
 }: {
@@ -59,24 +60,22 @@ export default function PilotLesson1Assessment({
   ready: boolean;
   nextLessonHref?: string;
   onStart: () => void;
+  onRequestCoaching?: () => void;
   onSelectOutcome: (outcomeId: Lesson1OutcomeId) => void;
   onSubmitOutcome: (
     outcomeId: Lesson1OutcomeId,
     submission: Lesson1Submission,
   ) => { passed: boolean; feedback: string };
 }) {
-  const [feedbackByOutcome, setFeedbackByOutcome] = useState<Record<Lesson1OutcomeId, FeedbackState>>({
-    "select-and-read": null,
-    "interpret-and-limits": null,
-  });
+  const [feedbackByItem, setFeedbackByItem] = useState<Record<string, FeedbackState>>({});
   const items = getLesson1AssessmentItems(progress);
   const activeItem = items.find((item) => item.outcomeId === progress.activeOutcomeId) ?? items[0];
 
   function recordSubmission(outcomeId: Lesson1OutcomeId, submission: Lesson1Submission) {
     const res = onSubmitOutcome(outcomeId, submission);
-    setFeedbackByOutcome((prev) => ({
+    setFeedbackByItem((prev) => ({
       ...prev,
-      [outcomeId]: { passed: res.passed, text: res.feedback },
+      [activeItem.id]: { passed: res.passed, text: res.feedback },
     }));
   }
 
@@ -110,12 +109,25 @@ export default function PilotLesson1Assessment({
       )}
     >
       <p>{activeItem.prompt}</p>
+      <p role="status">
+        {progress.outcomes[activeItem.outcomeId].itemEligibility[activeItem.id] === "coached-practice"
+          ? "Practice only — all authored items for this outcome have been coached. No independent credit can be earned on this item."
+          : activeItem.variant === "replacement"
+            ? "Fresh independent item — previous coached items are practice only."
+            : "Independent item"}
+      </p>
+      <p className={styles.metaLine}>A completed Tutor reply during the assessment makes the current item practice and offers a fresh item. Failed replies do not affect credit.</p>
+      {onRequestCoaching && (
+        <button type="button" className={styles.primaryBtn} disabled={!ready} onClick={onRequestCoaching}>
+          Ask Tutor for help on this item
+        </button>
+      )}
       {activeItem.outcomeId === "select-and-read" ? (
         <SelectAndReadForm
           key={activeItem.id}
           item={activeItem}
           disabled={!ready}
-          feedback={feedbackByOutcome["select-and-read"]}
+          feedback={feedbackByItem[activeItem.id] ?? null}
           onSubmit={(submission) => recordSubmission("select-and-read", submission)}
         />
       ) : (
@@ -123,7 +135,7 @@ export default function PilotLesson1Assessment({
           key={activeItem.id}
           item={activeItem}
           disabled={!ready}
-          feedback={feedbackByOutcome["interpret-and-limits"]}
+          feedback={feedbackByItem[activeItem.id] ?? null}
           onSubmit={(submission) => recordSubmission("interpret-and-limits", submission)}
         />
       )}
