@@ -7,8 +7,7 @@ import {
   MAX_HISTORY_TURNS,
   type TutorHistoryTurn,
 } from './history';
-import type { SaleTimingWidgetInputs } from '../pilot/sale-timing-widget';
-import type { StatementWidgetInputs } from '../pilot/statement-widget';
+import type { PaneSummary, QuestionContext, WorkbenchMark } from '../pilot/workbench-state';
 import type { ResolvedCitation } from './citations';
 
 export type ConfirmedTurn = TutorHistoryTurn & {
@@ -18,8 +17,16 @@ export type ConfirmedTurn = TutorHistoryTurn & {
 export type TutorRequest = {
   readonly question: string;
   readonly history: readonly TutorHistoryTurn[];
-  readonly widgetInputs?: Readonly<StatementWidgetInputs | SaleTimingWidgetInputs>;
+  /** What the Widget panes showed when the question was sent; posted with it. */
+  readonly paneSummary?: PaneSummary;
+  /** The workbench's mark for when the question was sent; kept in the browser to judge a late reply. */
+  readonly askedAt?: WorkbenchMark;
 };
+
+/** The JSON body posted to the Tutor: never the browser-only mark. */
+export function tutorRequestBody(lessonId: string, { question, history, paneSummary }: TutorRequest) {
+  return { lessonId, question, history, ...(paneSummary ? { paneSummary } : {}) };
+}
 
 function boundedText(text: string, limit: number): string {
   if (text.length <= limit) return text;
@@ -45,15 +52,16 @@ export function initialTutorState(): TutorClientState {
   return { confirmed: [], pending: null, sending: false, notice: null };
 }
 
+/** The pane summary and mark come from an immutable workbench state, so the request keeps them as they were. */
 export function submitQuestion(
   state: TutorClientState,
   question: string,
-  widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs,
+  context?: QuestionContext,
 ): { state: TutorClientState; requestToSend: TutorRequest } {
   const request: TutorRequest = {
     question: question.trim(),
     history: boundedHistory(state.confirmed),
-    widgetInputs: widgetInputs && { ...widgetInputs },
+    ...(context ? { paneSummary: context.paneSummary, askedAt: context.askedAt } : {}),
   };
   return {
     state: { ...state, pending: request, sending: true, notice: null },

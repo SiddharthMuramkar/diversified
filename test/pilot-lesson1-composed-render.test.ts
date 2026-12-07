@@ -30,10 +30,10 @@ const cashFlowPage = 'https://docs.trent-tata.com/Annual_Report_FY_2025-26.pdf#p
 
 async function render(blocks: unknown[], inputs: { year: '2025' | '2026' | null }, variant?: 'live' | 'pinned') {
   const { PilotComposedStatementWidget } = await import('../app/pilot-statement-widget');
-  const { parsePreparedRequest } = await import('../lib/pilot/prepared-request');
+  const { parseSelection } = await import("../lib/pilot/prepared-request");
   const { isStatementComposition } = await import('../lib/pilot/statement-composition');
   const { TUTOR_LESSON_ID } = await import('../lib/tutor/corpus');
-  const selection = parsePreparedRequest(TUTOR_LESSON_ID, {
+  const selection = parseSelection(TUTOR_LESSON_ID, {
     kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25',
     ...(inputs.year ? { year: inputs.year } : {}), blocks,
   });

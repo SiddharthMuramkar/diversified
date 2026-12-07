@@ -21,6 +21,14 @@ const INVENTORY_2026 = {
   permissions: { link: true, index: true, sendToProvider: true, display: true },
 };
 
+const statementSelection = { kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset: 'balance' };
+const saleSelection = { kind: 'prepared', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset: 'delivery-31-mar-payment-2-apr' };
+/** One pane of the summary the browser sends with a question. */
+const statementPane = (pane: string, overrides: Record<string, unknown> = {}) => ({
+  pane, view: 'live', selection: statementSelection, inputs: { statement: 'balance', compareYears: false }, changed: false, annotation: null, ...overrides,
+});
+const summaryOf = (...panes: unknown[]) => ({ panes, closed: [] });
+
 function fakeDeps(overrides: Partial<TutorTurnDeps> = {}) {
   const calls: string[] = [];
   const deps: TutorTurnDeps = {
@@ -116,11 +124,39 @@ test('no eligible passage explains the limit without calling the provider', asyn
   assert.ok(!calls.includes('generate'));
 });
 
-test('validated Widget inputs reach the model; invalid inputs stop before paid work', async () => {
-  let seenWidget: unknown;
+test('the pane summary carries a Lesson 1 Composed Widget with its year, and inputs must fit their Widget', async () => {
+  const walk = {
+    kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', year: '2026',
+    blocks: [{ kind: 'cash-walk' }],
+  };
+  const compare = { kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', blocks: [{ kind: 'year-compare', statement: 'cash', lines: ['opening-cash'] }] };
+  let seen: unknown;
+  const { deps } = fakeDeps({ generate: async (request) => { seen = request.workspace; return fakeDeps().deps.generate(request); } });
+  const composedPane = statementPane('bottom', { selection: walk, inputs: { year: '2025' }, changed: true });
+  const accepted = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary: summaryOf(statementPane('top'), composedPane) });
+  assert.equal(accepted.status, 'completed');
+  assert.deepEqual((seen as { panes: unknown[] }).panes[1], composedPane);
+
+  for (const pane of [
+    statementPane('top', { selection: walk }),
+    statementPane('top', { inputs: { year: '2026' } }),
+    statementPane('top', { selection: walk, inputs: { year: null } }),
+    statementPane('top', { selection: compare, inputs: { year: '2026' } }),
+    statementPane('top', { selection: walk, inputs: { year: '2024' } }),
+    statementPane('top', { selection: walk, inputs: { year: '2026' }, annotation: { statement: 'cash', line: 'closing-cash', year: '2026' } }),
+  ]) {
+    const rejected = await runTutorTurn(fakeDeps().deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary: summaryOf(pane) });
+    assert.equal(rejected.status, 'invalid_request', JSON.stringify(pane));
+  }
+  const compared = await runTutorTurn(fakeDeps().deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary: summaryOf(statementPane('top', { selection: compare, inputs: { year: null } })) });
+  assert.equal(compared.status, 'completed', 'a composition with no year to switch sends a null year');
+});
+
+test('a validated pane summary reaches the model; an invalid one stops before paid work', async () => {
+  let seen: unknown;
   const ok = fakeDeps({
     generate: async (request) => {
-      seenWidget = request.widgetInputs;
+      seen = request.workspace;
       return {
         status: 'completed',
         id: 'resp_w',
@@ -133,19 +169,55 @@ test('validated Widget inputs reach the model; invalid inputs stop before paid w
   const completed = await runTutorTurn(ok.deps, {
     lessonId: 'company-accounts',
     question: 'What stock did Trent hold on 31 March?',
-    widgetInputs: { statement: 'balance', compareYears: false },
+    paneSummary: summaryOf(statementPane('top')),
   });
   assert.equal(completed.status, 'completed');
-  assert.deepEqual(seenWidget, { statement: 'balance', compareYears: false });
+  assert.deepEqual(seen, { panes: [statementPane('top')], closed: [] });
 
   const bad = fakeDeps();
   const invalid = await runTutorTurn(bad.deps, {
     lessonId: 'company-accounts',
     question: 'What stock did Trent hold on 31 March?',
-    widgetInputs: { statement: 'balance', compareYears: 'yes' },
+    paneSummary: summaryOf(statementPane('top', { inputs: { statement: 'balance', compareYears: 'yes' } })),
   });
   assert.equal(invalid.status, 'invalid_request');
   assert.deepEqual(bad.calls.filter((c) => c === 'embed' || c === 'generate'), []);
+});
+
+test('the pane summary is strict and scoped to its Lesson', async () => {
+  const salePane = { ...statementPane('top'), selection: saleSelection, inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' } };
+  const inventory = { statement: 'balance', line: 'inventory', year: '2026' };
+  const rejected = [
+    { ...summaryOf(statementPane('top')), notes: [{ caption: 'my note' }] },
+    summaryOf(statementPane('top'), statementPane('bottom'), statementPane('bottom')),
+    summaryOf(statementPane('bottom')),
+    summaryOf(statementPane('bottom'), statementPane('top')),
+    summaryOf({ ...statementPane('top'), comment: 'extra' }),
+    summaryOf(statementPane('top', { view: 'floating' })),
+    summaryOf(statementPane('top', { changed: 'yes' })),
+    summaryOf(statementPane('top', { selection: { ...statementSelection, preset: 'profit' } })),
+    summaryOf(statementPane('top', { selection: { ...statementSelection, scenarioId: 'trent-fy25-fy24' } })),
+    summaryOf(salePane),
+    summaryOf(statementPane('top', { annotation: { ...inventory, year: '2025' } })),
+    summaryOf(statementPane('top', { view: 'pinned', annotation: inventory })),
+    { panes: [], closed: Array(11).fill(statementSelection) },
+    { panes: [] },
+    [],
+  ];
+  for (const paneSummary of rejected) {
+    const { deps, calls } = fakeDeps();
+    const result = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary });
+    assert.equal(result.status, 'invalid_request', JSON.stringify(paneSummary));
+    assert.ok(!calls.includes('auth') && !calls.includes('generate'));
+  }
+  const { deps } = fakeDeps();
+  const annotated = await runTutorTurn(deps, {
+    lessonId: 'company-accounts', question: 'What stock did Trent hold?',
+    paneSummary: { panes: [statementPane('top', { annotation: inventory }), statementPane('bottom', { view: 'pinned' })], closed: [statementSelection] },
+  });
+  assert.equal(annotated.status, 'completed');
+  const lesson2 = await runTutorTurn(fakeDeps().deps, { lessonId: 'when-a-sale-counts', question: 'What if the customer pays first?', paneSummary: summaryOf(statementPane('top')) });
+  assert.equal(lesson2.status, 'invalid_request');
 });
 
 test('oversized or off-Lesson requests are rejected before paid work', async () => {
@@ -312,6 +384,7 @@ test('a Responses adapter turn sends bounded context without creating hosted cha
         kind: 'teaching',
         answer: 'At 31 March 2026, Trent held inventories of ₹2,289.01 crore in its consolidated balance sheet.',
         citedPassageIds: ['trent-inventories-2026'],
+        workspaceRequest: JSON.stringify({ action: 'open', pane: 'bottom', selection: { ...statementSelection, preset: 'cash' } }),
       }),
     });
   });
@@ -320,14 +393,20 @@ test('a Responses adapter turn sends bounded context without creating hosted cha
     lessonId: 'company-accounts',
     question: 'Can you explain that again?',
     history: [{ question: 'What was Trent inventory?', answer: 'A photograph of unsold goods.' }],
+    paneSummary: summaryOf(statementPane('top', { changed: true })),
   });
   assert.equal(result.status, 'completed');
   assert.equal(requestBody?.store, false);
   assert.deepEqual(requestBody?.reasoning, { effort: 'xhigh' });
   assert.match(String(requestBody?.input), /A photograph of unsold goods/);
+  assert.match(String(requestBody?.input), /Widget panes \(data[^)]*\): \{"panes":\[\{"pane":"top","view":"live",.*"changed":true/);
+  const format = (requestBody?.text as { format: { schema: { required: string[] } } }).format;
+  assert.ok(format.schema.required.includes('workspaceRequest'));
+  assert.match(String(requestBody?.instructions), /Never claim that a pane opened, changed or closed/);
   if (result.status === 'completed') {
     assert.equal(result.evidence.providerResponseId, 'resp_adapter_fixture');
     assert.ok(!('support' in result.citations[0]));
+    assert.deepEqual(result.workspaceRequest, { action: 'open', pane: 'bottom', selection: { ...statementSelection, preset: 'cash' } });
   }
 });
 
@@ -377,14 +456,17 @@ test('Lesson 2 sends only its own evidence and server-resolved cutoff scenario',
     retrieve: async () => [INVENTORY_2026, note],
     generate: async (request) => {
       assert.deepEqual(request.passages.map(p => p.id), [note.id]);
-      assert.equal(request.saleScenario?.advanceAtCutoffRupees, 100);
-      assert.equal(request.saleScenario?.revenueAtCutoffRupees, 0);
+      const [top, bottom] = request.workspace?.panes ?? [];
+      assert.equal(top.appComputedScenario?.advanceAtCutoffRupees, 100);
+      assert.equal(top.appComputedScenario?.revenueAtCutoffRupees, 0);
+      assert.equal(bottom.appComputedScenario?.revenueAtCutoffRupees, 100, 'each pane is computed from its own inputs');
       return { status: 'completed', id: 'resp_sale', model: 'gpt-6.2-sol', answer: 'Trent’s consolidated income received in advance at 31 March 2026 was ₹6.69 crore. Delivery releases the advance into revenue.', citedPassageIds: [note.id] };
     },
   });
+  const salePane = (pane: string, scenarioId: string, view = 'live') => ({ ...statementPane(pane), view, selection: saleSelection, inputs: { scenarioId } });
   const result = await runTutorTurn(deps, {
     lessonId: 'when-a-sale-counts', question: 'What if the customer pays first?',
-    widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar' },
+    paneSummary: summaryOf(salePane('top', 'delivery-2-apr-payment-30-mar'), salePane('bottom', 'delivery-31-mar-payment-2-apr', 'pinned')),
   });
   assert.equal(result.status, 'completed');
 });
@@ -413,20 +495,112 @@ test('Lesson 2 supplier-first turn teaches cost and keeps denied turns out of pa
     assert.deepEqual(result.evidence.passageIdsSent, [note.id]);
     assert.equal(result.evidence.providerResponseId, 'resp_cost');
   }
-  const tampered = await runTutorTurn(completed.deps, { ...input, widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar', revenueAtCutoffRupees: 999 } });
+  const tamperedPane = { ...statementPane('top'), selection: saleSelection, inputs: { scenarioId: 'delivery-2-apr-payment-30-mar', revenueAtCutoffRupees: 999 } };
+  const tampered = await runTutorTurn(completed.deps, { ...input, paneSummary: summaryOf(tamperedPane) });
   assert.equal(tampered.status, 'invalid_request');
 });
 
-test('invalid model Widget request does not discard grounded teaching or enter logs', async () => {
-  let observed: unknown;
-  const {deps} = fakeDeps({
-    generate: async () => ({ status:'completed',id:'resp_test',model:'gpt-6.2-sol',answer:'Trent held ₹2,289.01 crore of inventories at 31 March 2026.',citedPassageIds:['trent-inventories-2026'],widgetRequest:{kind:'prepared',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',preset:'balance',amount:987654321}}),
-    logEvidence: (e)=>{observed=e;},
+/** One completed turn whose stubbed model sends `workspaceRequest`, with the evidence it logged. */
+async function turnWith(lessonId: string, workspaceRequest: unknown, paneSummary: unknown) {
+  const { TUTOR_CORPUS } = await import('../lib/tutor/corpus');
+  const note = TUTOR_CORPUS.find(p => p.id === 'trent-advances-2026')!;
+  const lesson2 = lessonId === 'when-a-sale-counts';
+  let logged: Record<string, unknown> | undefined;
+  const { deps } = fakeDeps({
+    retrieve: async () => [lesson2 ? note : INVENTORY_2026],
+    generate: async () => ({
+      status: 'completed', id: 'resp_ws', model: 'gpt-6.2-sol',
+      answer: lesson2
+        ? 'Trent’s consolidated income received in advance at 31 March 2026 was ₹6.69 crore. Delivery releases the advance into revenue.'
+        : 'Trent held ₹2,289.01 crore of inventories at 31 March 2026.',
+      citedPassageIds: [lesson2 ? note.id : INVENTORY_2026.id],
+      workspaceRequest,
+    }),
+    logEvidence: (entry) => { logged = entry as Record<string, unknown>; },
   });
-  const result = await runTutorTurn(deps,{lessonId:'company-accounts',question:'What inventory did Trent hold in 2026?'});
-  assert.equal(result.status,'completed');
-  if(result.status!=='completed')return;
-  assert.equal(result.widgetRequest,null);
-  assert.equal(result.evidence.widgetValidation,'invalid');
-  assert.ok(!JSON.stringify(observed).includes('987654321'));
+  const result = await runTutorTurn(deps, { lessonId, question: lesson2 ? 'What if the customer pays first?' : 'What inventory did Trent hold in 2026?', paneSummary });
+  assert.equal(result.status, 'completed');
+  if (result.status !== 'completed') throw new Error('not completed');
+  return { result, logged };
+}
+
+const cash = { ...statementSelection, preset: 'cash' };
+const inventoryTarget = { statement: 'balance', line: 'inventory', year: '2026' };
+const breakdown = {
+  ...saleSelection, kind: 'composed',
+  blocks: [{ kind: 'event-order', input: 'scenarioId', action: 'select-scenario' }, { kind: 'group', children: [{ kind: 'timeline' }, { kind: 'readout', output: 'receivable', unit: '₹' }] }],
+};
+
+test('each workspace action is accepted against its Lesson schema and recorded with its pane', async () => {
+  const onePane = summaryOf(statementPane('top'));
+  const twoPanes = summaryOf(statementPane('top'), statementPane('bottom', { view: 'pinned' }));
+  const salePane = { ...statementPane('top'), selection: saleSelection, inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' } };
+  const accepted: [string, unknown, unknown, unknown][] = [
+    ['company-accounts', { action: 'open', selection: cash }, onePane, { action: 'open', pane: 'bottom', selection: cash }],
+    ['company-accounts', { action: 'open', pane: 'top', selection: cash }, { panes: [], closed: [] }, { action: 'open', pane: 'top', selection: cash }],
+    ['company-accounts', { action: 'replace', pane: 'bottom', selection: cash }, twoPanes, { action: 'replace', pane: 'bottom', selection: cash }],
+    ['company-accounts', { action: 'annotate', pane: 'top', target: inventoryTarget }, onePane, { action: 'annotate', pane: 'top', target: inventoryTarget }],
+    ['when-a-sale-counts', { action: 'open', pane: 'bottom', selection: breakdown }, summaryOf(salePane), { action: 'open', pane: 'bottom', selection: breakdown }],
+    ['when-a-sale-counts', { action: 'replace', pane: 'top', selection: breakdown }, summaryOf(salePane), { action: 'replace', pane: 'top', selection: breakdown }],
+  ];
+  for (const [lessonId, request, paneSummary, validated] of accepted) {
+    const { result, logged } = await turnWith(lessonId, request, paneSummary);
+    assert.deepEqual(result.workspaceRequest, validated, JSON.stringify(request));
+    assert.equal(result.evidence.workspaceValidation, 'accepted');
+    assert.deepEqual(logged?.workspaceRequest, validated, 'the evidence names the action and the pane');
+  }
+});
+
+test('a rejected workspace request keeps the grounded teaching, becomes invalid, and stays out of the logs', async () => {
+  const onePane = summaryOf(statementPane('top'));
+  const salePane = summaryOf({ ...statementPane('top'), selection: saleSelection, inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' } });
+  const rejected: [string, unknown, unknown][] = [
+    ['company-accounts', { action: 'open', selection: cash, amount: 987654321 }, onePane],
+    ['company-accounts', { action: 'open', selection: { ...cash, amount: 987654321 } }, onePane],
+    ['company-accounts', { action: 'open', selection: { ...cash, widgetId: 'trent-dupont-987654321' } }, onePane],
+    ['company-accounts', { action: 'open', selection: { ...cash, preset: 'profit-987654321' } }, onePane],
+    ['company-accounts', { action: 'open', selection: { ...cash, scenarioId: 'trent-fy25-fy24' } }, onePane],
+    ['company-accounts', { action: 'open', pane: 'middle', selection: cash }, onePane],
+    ['company-accounts', { action: 'replace', pane: 'bottom', selection: cash }, onePane],
+    ['company-accounts', { action: 'replace', selection: cash }, onePane],
+    ['company-accounts', { action: 'annotate', pane: 'bottom', target: inventoryTarget }, onePane],
+    ['company-accounts', { action: 'annotate', pane: 'top', target: { ...inventoryTarget, line: 'revenue' } }, onePane],
+    ['company-accounts', { action: 'annotate', pane: 'top', target: { ...inventoryTarget, year: '2024' } }, onePane],
+    ['company-accounts', { action: 'annotate', pane: 'top', target: { ...inventoryTarget, line: 'goodwill-987654321' } }, onePane],
+    ['company-accounts', { action: 'fold-away', pane: 'top' }, onePane],
+    ['company-accounts', [{ action: 'open', selection: cash }, { action: 'replace', pane: 'top', selection: cash }], onePane],
+    ['company-accounts', { kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset: 'cash' }, onePane],
+    ['company-accounts', false, onePane],
+    ['company-accounts', { action: 'open', selection: breakdown }, onePane],
+    ['when-a-sale-counts', { action: 'open', selection: cash }, salePane],
+    ['when-a-sale-counts', { action: 'annotate', pane: 'top', target: inventoryTarget }, salePane],
+    ['when-a-sale-counts', { action: 'open', selection: { ...breakdown, blocks: [breakdown.blocks[0]] } }, salePane],
+    ['when-a-sale-counts', { action: 'open', selection: { ...breakdown, preset: 'delivery-1-apr-payment-1-apr' } }, salePane],
+  ];
+  for (const [lessonId, request, paneSummary] of rejected) {
+    const { result, logged } = await turnWith(lessonId, request, paneSummary);
+    assert.match(result.answer, /₹/, 'the teaching is kept');
+    assert.equal(result.workspaceRequest, null, JSON.stringify(request));
+    assert.equal(result.evidence.workspaceValidation, 'invalid');
+    assert.equal(logged?.workspaceValidation, 'invalid');
+    assert.ok(!JSON.stringify(logged).includes('987654321'), 'the raw request is never logged');
+  }
+});
+
+test('a reply with no workspace request carries no action', async () => {
+  const { result, logged } = await turnWith('company-accounts', undefined, summaryOf(statementPane('top')));
+  assert.ok(!('workspaceRequest' in result) || result.workspaceRequest === undefined);
+  assert.equal(logged?.workspaceValidation, undefined);
+});
+
+test('the Tutor is told what it may do with the panes and never to claim a pane changed', async () => {
+  const { workspaceRequestInstructions } = await import('../lib/pilot/widget-contract');
+  for (const saleLesson of [false, true]) {
+    const text = workspaceRequestInstructions(saleLesson);
+    assert.match(text, /workspaceRequest/);
+    assert.match(text, /confused[^.]*open a pane below[^.]*break[^.]*down[^.]*zoom[^.]*out/i);
+    assert.match(text, /new main idea[^.]*replace a pane/i);
+    assert.match(text, /Never claim that a pane opened, changed or closed/);
+    assert.equal(/"action":"annotate"/.test(text), !saleLesson, 'only Lesson 1 annotates');
+  }
 });

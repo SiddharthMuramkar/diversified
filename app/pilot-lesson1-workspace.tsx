@@ -18,19 +18,17 @@ import {
   type Lesson1Progress,
   type Lesson1Submission,
 } from "@/lib/pilot/lesson1-assessment";
-import {
-  DEFAULT_STATEMENT_WIDGET_INPUTS,
-  describeStatementComparison,
-  type StatementWidgetInputs,
-} from "@/lib/pilot/statement-widget";
-import { composedStatementInputs, isStatementComposition, type ComposedStatementInputs } from "@/lib/pilot/statement-composition";
+import { describeStatementComparison, type StatementWidgetInputs } from "@/lib/pilot/statement-widget";
+import { isStatementComposition, type ComposedStatementInputs } from "@/lib/pilot/statement-composition";
+import { PILOT_LESSON1 } from "@/lib/pilot/lesson-data";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotStatementWidget, { PilotComposedStatementWidget } from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
-  PilotPinnedComparison,
+  PinnedViewComparison,
   usePilotAssessmentProgress,
+  type ShellWidgetPane,
 } from "./pilot-workbench-shell";
 import styles from "./pilot-workbench.module.css";
 
@@ -39,11 +37,8 @@ export default function PilotLesson1Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const workbench = usePreparedWidget<StatementWidgetInputs | ComposedStatementInputs>(TUTOR_LESSON_ID);
-  const { inputs: widgetInputs, selection } = workbench.pane;
-  // Transient workbench state: in memory only, never written to assessment progress.
-  const pinnedView = workbench.pinnedView;
-  const pinnedInputs = pinnedView?.inputs ?? null;
+  // Widget panes and Pinned views are in memory only, never written to assessment progress.
+  const workbench = usePreparedWidget<StatementWidgetInputs | ComposedStatementInputs>(PILOT_LESSON1);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -51,7 +46,7 @@ export default function PilotLesson1Workspace({
       parseProgress: parseLesson1Progress,
     });
 
-  const conversation = usePilotTutorConversation(workbench.tutorWidgetInputs, TUTOR_LESSON_ID, workbench.receive);
+  const conversation = usePilotTutorConversation(workbench.questionContext, TUTOR_LESSON_ID, workbench.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -79,10 +74,74 @@ export default function PilotLesson1Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  // The live-versus-pinned comparison reads two statement views; a Composed Widget on either side has none.
-  const comparison = pinnedInputs && "statement" in pinnedInputs && "statement" in widgetInputs
-    ? describeStatementComparison(widgetInputs, pinnedInputs)
-    : null;
+  const { sending } = conversation.state;
+  type Pane = (typeof workbench.panes)[number];
+
+  /** A Composed Widget or the Prepared statements Widget, live or as a Pinned view. */
+  function widgetFor(pane: Pane) {
+    const { key, inputs, selection } = pane;
+    const live = pane.view === "live";
+    if (isStatementComposition(selection) && "year" in inputs) {
+      return live ? (
+        <PilotComposedStatementWidget
+          selection={selection}
+          inputs={inputs}
+          onYearChange={(year) => workbench.edit(key, { year })}
+          pinActionLabel={pane.pinActionLabel}
+          onPin={() => workbench.pin(key)}
+          onReset={() => workbench.edit(key, pane.resetInputs)}
+        />
+      ) : <PilotComposedStatementWidget selection={selection} inputs={inputs} variant="pinned" />;
+    }
+    if (!("statement" in inputs)) return null;
+    return live ? (
+      <PilotStatementWidget
+        annotation={pane.annotation}
+        inputs={inputs}
+        onPatch={(patch) => workbench.edit(key, { ...inputs, ...patch })}
+        pinActionLabel={pane.pinActionLabel}
+        onPin={() => workbench.pin(key)}
+        onReset={() => workbench.edit(key, pane.resetInputs)}
+      />
+    ) : <PilotStatementWidget inputs={inputs} variant="pinned" />;
+  }
+
+  const panes = workbench.panes.map((pane): ShellWidgetPane => {
+    const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
+    // The live-versus-pinned comparison reads two statement views; a Composed Widget on either side has none.
+    const comparison = pane.view === "pinned" && other?.view === "live" && "statement" in pane.inputs && "statement" in other.inputs
+      ? describeStatementComparison(other.inputs, pane.inputs)
+      : null;
+    const composed = isStatementComposition(pane.selection);
+    return {
+      key: pane.key,
+      position: pane.position,
+      view: pane.view,
+      regionLabel: pane.view === "pinned" ? "Pinned financial statement view"
+        : composed ? "Composed financial statement Widget" : "Prepared financial statement Widget",
+      feedback: workbench.feedback(pane.position, conversation.submit, sending),
+      renderKey: pane.renderKey,
+      onClose: () => workbench.close(pane.key),
+      onRendered: () => workbench.rendered(pane.key),
+      onRenderFailure: () => workbench.renderFailed(pane.key),
+      children: pane.view === "live" ? widgetFor(pane) : (
+        <div className={styles.pinnedStack}>
+          {widgetFor(pane)}
+          {comparison && (
+            <PinnedViewComparison
+              comparison={{
+                direction: comparison.direction,
+                summary: comparison.summary,
+                deltaLabel: comparison.deltaFormatted
+                  ? `Change: ${comparison.deltaFormatted}`
+                  : `Live: ${comparison.liveFigure.formatted} · Pinned: ${comparison.pinnedFigure.formatted}`,
+              }}
+            />
+          )}
+        </div>
+      ),
+    };
+  });
 
   return (
     <PilotWorkbenchShell
@@ -91,13 +150,10 @@ export default function PilotLesson1Workspace({
       storageStatus={storageStatus}
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
-      controlledWidgetClosed={workbench.pane.closed}
-      onWidgetClosed={workbench.setClosed}
-      widgetFeedback={workbench.feedback(conversation.submit, conversation.state.sending)}
-      widgetRenderKey={workbench.pane.renderKey}
-      onWidgetRenderFailure={workbench.renderFailed}
-      onWidgetRendered={workbench.rendered}
-      widgetAriaLabel={isStatementComposition(selection) ? "Composed financial statement Widget" : "Prepared financial statement Widget"}
+      panes={panes}
+      closedFeedback={workbench.feedback("top", conversation.submit, sending)}
+      onReopen={workbench.reopen}
+      announcement={workbench.announcement}
       tutorReading={(
         <>
           <article className={styles.tutorTurn}>
@@ -184,48 +240,6 @@ export default function PilotLesson1Workspace({
           onSelectOutcome={handleSelectOutcome}
           onSubmitOutcome={handleSubmitOutcome}
         />
-      )}
-      widget={isStatementComposition(selection) && "year" in widgetInputs ? (
-        <PilotComposedStatementWidget
-          selection={selection}
-          inputs={widgetInputs}
-          onYearChange={(year) => workbench.edit({ year })}
-          pinActionLabel={workbench.pinActionLabel}
-          onPin={workbench.pin}
-          onReset={() => workbench.edit(composedStatementInputs(selection))}
-        />
-      ) : "statement" in widgetInputs && (
-        <PilotStatementWidget
-          annotation={workbench.pane.annotation}
-          inputs={widgetInputs}
-          onPatch={(patch) => workbench.edit({ ...widgetInputs, ...patch })}
-          pinActionLabel={workbench.pinActionLabel}
-          onPin={workbench.pin}
-          onReset={() => workbench.edit(DEFAULT_STATEMENT_WIDGET_INPUTS)}
-        />
-      )}
-      pinned={(
-        <PilotPinnedComparison
-          emptyTitle="No pinned statement"
-          emptyHint="Use Pin this view on the live Widget to fix a statement here. Pin Cash flow, then switch the live statement — this snapshot will stay fixed for comparison."
-          hasPin={pinnedInputs !== null}
-          comparison={
-            comparison
-              ? {
-                  direction: comparison.direction,
-                  summary: comparison.summary,
-                  deltaLabel: comparison.deltaFormatted
-                    ? `Change: ${comparison.deltaFormatted}`
-                    : `Live: ${comparison.liveFigure.formatted} · Pinned: ${comparison.pinnedFigure.formatted}`,
-                }
-              : null
-          }
-          onRemove={workbench.removePinnedView}
-        >
-          {pinnedView && isStatementComposition(pinnedView.selection) && "year" in pinnedView.inputs
-            ? <PilotComposedStatementWidget selection={pinnedView.selection} inputs={pinnedView.inputs} variant="pinned" />
-            : pinnedInputs && "statement" in pinnedInputs && <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />}
-        </PilotPinnedComparison>
       )}
     />
   );

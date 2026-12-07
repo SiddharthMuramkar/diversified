@@ -23,7 +23,7 @@ registerHooks({
   },
 });
 
-test('PilotLesson2Workspace renders Always visible shell, heading order, Trent policy/disclosures, over-time note, and empty Pinned frame', async () => {
+test('PilotLesson2Workspace opens with one Widget pane on the default scenario and no Pinned comparison pane', async () => {
   const { default: PilotLesson2Workspace } = await import('../app/pilot-lesson2-workspace');
   const html = renderToStaticMarkup(
     createElement(PilotLesson2Workspace, {
@@ -50,9 +50,12 @@ test('PilotLesson2Workspace renders Always visible shell, heading order, Trent p
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=225/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=228/);
   assert.match(html, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=213/);
-  assert.match(html, /Empty frame/);
+  assert.equal(html.match(/<section[^>]*id="widget-pane/g)?.length, 1);
+  assert.match(html, /aria-pressed="true">31 March delivery \/ 2 April payment/);
+  assert.doesNotMatch(html, /Pinned comparison|No pinned scenario|Empty frame|pinned-pane/);
   assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
-  assert.match(html, /role="separator"[^>]*aria-orientation="horizontal"/);
+  assert.doesNotMatch(html, /aria-orientation="horizontal"/);
+  assert.match(html, /id="widget-pane-announcements"/);
   assert.match(html, /aria-label="Close Widget"/);
   assert.match(html, /Pin this view/);
   assert.match(html, /Reset live view/);
@@ -159,9 +162,9 @@ test('PilotLesson2Assessment renders all three DMart filing links and both outco
 
 test('composed event order, timeline and receivable readout render app-owned results for the three reviewed scenarios',async()=>{
   const {default:PilotSaleTimingWidget}=await import('../app/pilot-sale-timing-widget');
-  const {parsePreparedRequest}=await import('../lib/pilot/prepared-request');
+  const {parseSelection}=await import("../lib/pilot/prepared-request");
   const {TUTOR_LESSON2_ID}=await import('../lib/tutor/corpus');
-  const composition=parsePreparedRequest(TUTOR_LESSON2_ID,{
+  const composition=parseSelection(TUTOR_LESSON2_ID,{
     kind:'composed',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',
     preset:'delivery-31-mar-payment-2-apr',
     blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},

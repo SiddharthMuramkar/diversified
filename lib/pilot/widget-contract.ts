@@ -32,12 +32,21 @@ function statementCompositionInstructions(): string {
     ` Simpler means fewer real Trent figures, never an invented company.`;
 }
 
-export function widgetRequestInstructions(saleLesson: boolean): string {
+/** How the Tutor may change the Widget panes: at most one workspace request per turn. */
+export function workspaceRequestInstructions(saleLesson: boolean): string {
   const prepared = (widgetId:string,scenarioId:string,presets:readonly string[]) =>
     `Use kind prepared, widgetId ${widgetId}, scenarioId ${scenarioId}, preset one of ${presets.join(', ')}.`;
   const example = [eventOrderBlock,{kind:'group',children:[{kind:'timeline'},{kind:'readout',output:'receivable',unit:saleReadoutUnit}]}];
-  const scoped = saleLesson
+  const selections = saleLesson
     ? prepared(saleWidgetId,saleScenarioId,salePresets) + ` For payment versus delivery prefer kind composed with the same widgetId, scenarioId and preset plus blocks, e.g. ${JSON.stringify(example)}. Readout outputs: ${saleReadouts.join(', ')}. At most ${maxCompositionLeaves} leaves, no duplicates, one level of grouping, must include event-order and a readout. App computes all results.`
-    : prepared(statementWidgetId,statementScenarioId,statementPresets) + ` Or use kind annotation with statement, line and year targeting a visible value. Allowed line keys: ${statementLines.join(', ')}. Years are strings ${statementYears.join(' or ')}.` + statementCompositionInstructions();
-  return 'Optionally use a JSON string for widgetRequest. ' + scoped + ' Otherwise use null. Never assert a Widget is displayed or changed as a result of your request; the app decides.';
+    : prepared(statementWidgetId,statementScenarioId,statementPresets) + statementCompositionInstructions();
+  const annotate = saleLesson ? ''
+    : ` {"action":"annotate","pane":"top" or "bottom","target":{"statement":…,"line":…,"year":…}} points at a value visible in that pane's statement Widget. Allowed line keys: ${statementLines.join(', ')}. Years are strings ${statementYears.join(' or ')}.`;
+  return 'Optionally put one workspace request in workspaceRequest as a JSON string; otherwise use null. ' +
+    'The Lesson workspace shows one or two Widget panes, top and bottom, listed in the Widget panes data with the Widgets the learner closed. ' +
+    'Actions: {"action":"open","pane":"bottom","selection":S} opens a pane below (with two panes open it replaces the pane you name, bottom by default);' +
+    ' {"action":"replace","pane":"top" or "bottom","selection":S} replaces an open pane;' + annotate +
+    ' When the learner is confused, open a pane below with a Widget that breaks the idea down or zooms out to how the parts relate. When the Lesson moves to a new main idea, replace a pane. ' +
+    'Selections S: ' + selections +
+    ' Never claim that a pane opened, changed or closed: the app decides, and may ask the learner first.';
 }

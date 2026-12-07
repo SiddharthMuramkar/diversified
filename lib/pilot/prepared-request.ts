@@ -29,56 +29,48 @@ const composedRequest = z.strictObject({
     identities.includes('event-order') && leaves.some(b=>b.kind==='readout');
 });
 export type ComposedSelection = z.infer<typeof composedRequest>;
-const annotationRequest = z.strictObject({kind:z.literal('annotation'),statement,line,year:z.enum(statementYears)});
-export type Annotation = z.infer<typeof annotationRequest>;
+/** What a Widget pane shows: a Prepared Widget view or a Composed Widget of either Lesson. */
 export type PreparedSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection | StatementComposedSelection;
-export type PreparedRequest = PreparedSelection | Annotation;
+
+/** The figure the Tutor points at: one reviewed statement line in one year. */
+export const annotationTarget = z.strictObject({statement,line,year:z.enum(statementYears)});
+export type AnnotationTarget = z.infer<typeof annotationTarget>;
+export type Annotation = AnnotationTarget;
 type Inputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
 
-export function annotationVisible(inputs: Inputs, annotation: Annotation): boolean {
+/** The selections a Widget pane may show in each pilot Lesson, one strict schema per Lesson.
+ * A Lesson's new kind of selection is one more member of its union here. */
+export function selectionSchema(lesson: string): z.ZodType<PreparedSelection> {
+  return lesson===TUTOR_LESSON_ID ? z.union([statementRequest,statementCompositionRequest])
+    : lesson===TUTOR_LESSON2_ID ? z.union([saleRequest,composedRequest])
+    : z.never();
+}
+
+export function parseSelection(lesson: string, raw: unknown): PreparedSelection | null {
+  const parsed = selectionSchema(lesson).safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Whether the target figure is on screen in a statement Widget showing these inputs. */
+export function annotationVisible(inputs: Inputs, annotation: AnnotationTarget): boolean {
   if (!('statement' in inputs) || inputs.statement !== annotation.statement) return false;
   const rows = reviewedStatements[inputs.statement].rows;
   return (inputs.compareYears || annotation.year==='2026') && rows.some(row=>row.key===annotation.line && row.values[annotation.year]!==null);
 }
 
-export function parsePreparedRequest(lesson: string, raw: unknown): PreparedRequest | null {
-  const parsed = (lesson===TUTOR_LESSON_ID ? z.union([statementRequest,annotationRequest,statementCompositionRequest]) : lesson===TUTOR_LESSON2_ID ? z.union([saleRequest,composedRequest]) : z.never()).safeParse(raw);
-  if (!parsed.success) return null;
-  if (parsed.data.kind==='annotation' && !annotationVisible({statement:parsed.data.statement,compareYears:true}, parsed.data)) return null;
-  return parsed.data;
+/** Whether the statement reports that line with a value in that year. */
+export function annotationTargetExists(target: AnnotationTarget): boolean {
+  return annotationVisible({statement:target.statement,compareYears:true}, target);
 }
 
-function selectInputs(selection: PreparedSelection): Inputs {
+/** The inputs a Widget opens with for a selection. */
+export function selectionInputs(selection: PreparedSelection): Inputs {
   if (isStatementComposition(selection)) return composedStatementInputs(selection);
   return selection.widgetId===statementWidgetId
     ? {statement:selection.preset,compareYears:false}
     : {scenarioId:selection.preset};
 }
 
-export type PreparedView<T extends Inputs = Inputs> = {
-  inputs:T; closed:boolean; edited:boolean; selection:PreparedSelection; offer:PreparedSelection|null;
-  annotation:Annotation|null; status:'idle'|'displayed'|'offered'|'invalid'|'ignored';
-};
-export function initialPreparedView(lesson: string): PreparedView {
-  const selection:PreparedSelection = lesson===TUTOR_LESSON_ID
-    ? {kind:'prepared',widgetId:statementWidgetId,scenarioId:statementScenarioId,preset:'balance'}
-    : {kind:'prepared',widgetId:saleWidgetId,scenarioId:saleScenarioId,preset:'delivery-31-mar-payment-2-apr'};
-  return {inputs:selectInputs(selection),closed:false,edited:false,selection,offer:null,annotation:null,status:'idle'};
-}
-export function editPreparedView<T extends Inputs>(view:PreparedView<T>, inputs:T):PreparedView<T> {
-  return {...view,inputs,edited:true,annotation:view.annotation && annotationVisible(inputs,view.annotation)?view.annotation:null};
-}
-export function applyPreparedRequest(view:PreparedView, request:PreparedRequest|null):PreparedView {
-  if (!request) return {...view,status:'invalid'};
-  if(request.kind==='annotation') {
-    return !view.closed && annotationVisible(view.inputs,request) ? {...view,annotation:request,status:'displayed'} : {...view,status:'ignored'};
-  }
-  if (request.widgetId!==view.selection.widgetId) return {...view,status:'invalid'};
-  const equivalent = selectionsEqual(request,view.selection);
-  if (!view.closed && equivalent) return {...view,status:'displayed',offer:null};
-  if(view.closed || view.edited) return {...view,offer:request,status:'offered'};
-  return {...view,selection:request,inputs:selectInputs(request),annotation:null,offer:null,status:'displayed'};
-}
 export function selectionKey(selection: PreparedSelection): string {
   if (isStatementComposition(selection)) return statementCompositionKey(selection);
   const key = (block: CompositionBlock): string => block.kind === 'group' ? `group(${block.children.map(key).join(',')})` : block.kind === 'readout' ? `readout:${block.output}` : block.kind;
@@ -86,8 +78,4 @@ export function selectionKey(selection: PreparedSelection): string {
 }
 export function selectionsEqual(a: PreparedSelection, b: PreparedSelection): boolean {
   return selectionKey(a) === selectionKey(b);
-}
-export function acceptPreparedOffer(view:PreparedView):PreparedView {
-  if(!view.offer)return view;
-  return {...view,inputs:selectionsEqual(view.offer,view.selection)?view.inputs:selectInputs(view.offer),selection:view.offer,closed:false,edited:selectionsEqual(view.offer,view.selection) && view.edited,offer:null,annotation:null,status:'displayed'};
 }

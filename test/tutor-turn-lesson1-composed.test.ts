@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EMBEDDING_DIMENSIONS, TUTOR_CORPUS_REVISION } from '../lib/tutor/corpus';
 import { runTutorTurn, type GenerateResult, type TutorTurnDeps } from '../lib/tutor/tutor-turn';
-import { widgetRequestInstructions } from '../lib/pilot/widget-contract';
+import { workspaceRequestInstructions } from '../lib/pilot/widget-contract';
 
 const CASH_2026 = {
   id: 'trent-cash-2026',
@@ -37,14 +37,16 @@ function deps(generate: TutorTurnDeps['generate'], logged: unknown[] = []): Tuto
     logEvidence: (evidence) => { logged.push(evidence); },
   };
 }
-const stubbed = (widgetRequest: unknown) => async (): Promise<GenerateResult> => ({
-  status: 'completed', id: 'resp_composed', model: 'gpt-6.2-sol', answer, citedPassageIds: [CASH_2026.id], widgetRequest,
+/** The model asks to open a pane below holding `selection`. */
+const stubbed = (selection: unknown) => async (): Promise<GenerateResult> => ({
+  status: 'completed', id: 'resp_composed', model: 'gpt-6.2-sol', answer, citedPassageIds: [CASH_2026.id], workspaceRequest: { action: 'open', selection },
 });
 const question = { lessonId: 'company-accounts', question: 'I have no idea why cash fell. Can you make it simpler?' };
 const walk = {
   kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', year: '2026',
   blocks: [{ kind: 'cash-walk' }, { kind: 'statement-lines', statement: 'balance', lines: ['cash-and-equivalents'], years: ['2026'] }],
 };
+const openWalk = { action: 'open', pane: 'bottom', selection: walk };
 
 test('the Tutor is told the Lesson 1 blocks, when to zoom in or out, and that simpler means fewer real figures', async (t) => {
   const { generateAnswer } = await import('../lib/tutor/provider');
@@ -59,7 +61,7 @@ test('the Tutor is told the Lesson 1 blocks, when to zoom in or out, and that si
     instructions = String(JSON.parse(String(options.body)).instructions);
     return Response.json({
       status: 'completed', id: 'resp_composed', model: 'gpt-6.2-sol',
-      output_text: JSON.stringify({ kind: 'teaching', answer, citedPassageIds: [CASH_2026.id], widgetRequest: JSON.stringify(walk) }),
+      output_text: JSON.stringify({ kind: 'teaching', answer, citedPassageIds: [CASH_2026.id], workspaceRequest: JSON.stringify({ action: 'open', selection: walk }) }),
     });
   });
   const logged: unknown[] = [];
@@ -74,10 +76,10 @@ test('the Tutor is told the Lesson 1 blocks, when to zoom in or out, and that si
 
   assert.equal(result.status, 'completed');
   if (result.status !== 'completed') return;
-  assert.deepEqual(result.widgetRequest, walk);
-  assert.equal(result.evidence.widgetValidation, 'accepted');
-  assert.deepEqual(result.evidence.widgetRequest, walk);
-  assert.deepEqual((logged.at(-1) as { widgetRequest?: unknown }).widgetRequest, walk);
+  assert.deepEqual(result.workspaceRequest, openWalk);
+  assert.equal(result.evidence.workspaceValidation, 'accepted');
+  assert.deepEqual(result.evidence.workspaceRequest, openWalk);
+  assert.deepEqual((logged.at(-1) as { workspaceRequest?: unknown }).workspaceRequest, openWalk);
 });
 
 test('a Lesson 1 composition with an unknown block, line or year, or a model number, is invalid and the teaching stands', async () => {
@@ -93,20 +95,20 @@ test('a Lesson 1 composition with an unknown block, line or year, or a model num
     assert.equal(result.status, 'completed', reason);
     if (result.status !== 'completed') continue;
     assert.equal(result.answer, answer, reason);
-    assert.equal(result.widgetRequest, null, reason);
-    assert.equal(result.evidence.widgetValidation, 'invalid', reason);
+    assert.equal(result.workspaceRequest, null, reason);
+    assert.equal(result.evidence.workspaceValidation, 'invalid', reason);
     assert.ok(!JSON.stringify(logged).includes('987654321'), reason);
   }
 });
 
 test('the example composition the Tutor is shown is itself a valid Lesson 1 request', async () => {
-  const { parsePreparedRequest } = await import('../lib/pilot/prepared-request');
-  const example = widgetRequestInstructions(false).match(/use kind composed with the same widgetId and scenarioId plus blocks, e\.g\. (\{.*?\})\. Blocks:/)?.[1];
+  const { parseSelection } = await import('../lib/pilot/prepared-request');
+  const example = workspaceRequestInstructions(false).match(/use kind composed with the same widgetId and scenarioId plus blocks, e\.g\. (\{.*?\})\. Blocks:/)?.[1];
   assert.ok(example);
-  assert.ok(parsePreparedRequest('company-accounts', JSON.parse(example)));
+  assert.ok(parseSelection('company-accounts', JSON.parse(example)));
 });
 
 test('Lesson 2 is not told about Lesson 1 blocks', () => {
-  const sale = widgetRequestInstructions(true);
+  const sale = workspaceRequestInstructions(true);
   for (const block of ['statement-lines', 'balance-check', 'cash-walk', 'year-compare']) assert.ok(!sale.includes(block), block);
 });

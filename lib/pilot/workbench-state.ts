@@ -1,47 +1,55 @@
 /** The pilot Lesson workspace's Widget pane rules, as one pure state module.
  *
- * - `initialWorkbenchState(lessonId)` is the state a pilot Lesson opens with.
- * - `tutorRequestEvent(lessonId, reply)` validates a Tutor reply into an event.
+ * - `initialWorkbenchState(lesson)` opens the Widget panes the Lesson data names.
+ * - `tutorRequestEvent(lessonId, reply, asked)` validates a Tutor reply's
+ *   workspace request into an event.
  * - `applyWorkbenchEvent(state, event)` returns the next state, or the same
  *   state when the event changes nothing.
  * - The `select…` functions are the only way to read a state.
  *
+ * The Lesson workspace holds one or two Widget panes, top then bottom. A pane
+ * shows a live Prepared or Composed Widget, or a Pinned view. The rules here
+ * never silently discard a Widget the learner changed or a Pinned view: such a
+ * change arrives as an offer the learner accepts or declines.
+ *
  * React keeps the side effects: it commits the returned state, writes each
- * `selectEvidence` record to the console, mounts the Widget and reports
- * `rendered` or `renderFailed`. Resizing is not part of this state.
+ * `selectEvidence` record to the console, mounts each pane's Widget and reports
+ * `rendered` or `renderFailed` for that pane. Resizing is not part of this state.
  *
  * A new rule is one event in the union, one handler and one `case`. */
 
+import type { PilotLessonData } from './lesson-data';
 import {
-  acceptPreparedOffer,
   annotationVisible,
-  applyPreparedRequest,
-  editPreparedView,
-  initialPreparedView,
-  parsePreparedRequest,
+  selectionInputs,
   selectionKey,
   selectionsEqual,
-  type Annotation,
-  type PreparedRequest,
+  type AnnotationTarget,
   type PreparedSelection,
-  type PreparedView,
 } from './prepared-request';
-import { buildComposedSaleTimingSpec, type SaleTimingWidgetInputs } from './sale-timing-widget';
+import { buildComposedSaleTimingSpec } from './sale-timing-widget';
 import {
   buildComposedStatementSpec,
   composedStatementInputs,
   describeStatementComposition,
   isStatementComposition,
-  type ComposedStatementInputs,
 } from './statement-composition';
-import type { StatementWidgetInputs } from './statement-widget';
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from './workbench';
+import {
+  EMPTY_PANE_SUMMARY,
+  MAX_CLOSED_IN_SUMMARY,
+  panePositions,
+  parseWorkspaceRequest,
+  type PanePosition,
+  type PaneSummary,
+  type WidgetInputs,
+  type WorkspaceAction,
+  type WorkspaceRequest,
+} from './workspace-request';
 
-export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
-/** The Widget inputs the Tutor request context accepts. */
-export type TutorWidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs;
+export type { PanePosition, PaneSummary, WidgetInputs, WorkspaceRequest };
 
-/** A frozen copy of a Widget's view, kept beside the live one. */
+/** A frozen copy of a Widget's view. Pinned views are kept in a list for the session. */
 export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: PreparedSelection }>;
 
 /** What became of a Tutor request or a learner action, as written to the console. */
@@ -49,56 +57,118 @@ export type WorkbenchOutcome =
   | 'displayed' | 'offered' | 'invalid' | 'ignored' | 'render_failed'
   | 'accepted' | 'declined'
   | 'interaction' | 'closed' | 'reopened';
+/** One console record. Tutor requests carry their action and the pane they reached. */
 export type WorkbenchEvidence = {
   readonly turnId: string;
-  readonly request?: PreparedRequest | null;
+  readonly action?: WorkspaceAction;
+  readonly pane?: PanePosition;
+  readonly request?: WorkspaceRequest | null;
   readonly outcome: WorkbenchOutcome;
 };
 
-type TutorTurn = { readonly turnId: string; readonly question: string };
+/** What the browser keeps of the workbench when a question is sent: how many
+ * learner actions had happened and which pane was where. Opaque on purpose. */
+declare const markOf: unique symbol;
+export type WorkbenchMark = { readonly [markOf]: true };
+type Mark = { readonly clock: number; readonly paneIds: readonly number[] };
 
-/** From the Tutor. `annotate` carries the Widget inputs that were sent with the learner's question. */
+type TutorTurn = { readonly turnId: string; readonly question: string; readonly askedAt: Mark | null };
+
+/** A selection for the pane the Tutor named by its position when the question was sent. */
+type Placement = { readonly pane: PanePosition; readonly selection: PreparedSelection; readonly request: WorkspaceRequest };
+
+/** From the Tutor. */
 export type TutorEvent = TutorTurn & (
-  | { readonly type: 'replace'; readonly selection: PreparedSelection }
-  | { readonly type: 'annotate'; readonly annotation: Annotation; readonly sentWidgetInputs: WidgetInputs | undefined }
+  | ({ readonly type: 'open' } & Placement)
+  | ({ readonly type: 'replace' } & Placement)
+  | { readonly type: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget; readonly request: WorkspaceRequest; readonly seenWhenAsked: boolean }
   | { readonly type: 'invalid' }
 );
 
+/** A pane as events name it: `selectPanes(state)[n].key`. A key stays with its pane when it moves up. */
+export type PaneKey = string;
+
 /** From the learner. "Reset live view" is an `edit` like any other. */
 export type LearnerEvent<T extends WidgetInputs = WidgetInputs> =
-  | { readonly type: 'edit'; readonly inputs: T }
-  | { readonly type: 'close' }
+  | { readonly type: 'edit'; readonly pane: PaneKey; readonly inputs: T }
+  | { readonly type: 'close'; readonly pane: PaneKey }
   | { readonly type: 'reopen' }
-  | { readonly type: 'pin' }
-  | { readonly type: 'removePinnedView' }
+  | { readonly type: 'pin'; readonly pane: PaneKey }
   | { readonly type: 'acceptOffer' }
   | { readonly type: 'declineOffer' };
 
-/** From rendering. */
-export type RenderEvent = { readonly type: 'rendered' } | { readonly type: 'renderFailed' };
+/** From rendering, for one pane. */
+export type RenderEvent = { readonly type: 'rendered'; readonly pane: PaneKey } | { readonly type: 'renderFailed'; readonly pane: PaneKey };
 
 export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent;
 type EventOf<Type extends WorkbenchEvent['type']> = Extract<WorkbenchEvent, { readonly type: Type }>;
 
+type Live = {
+  readonly view: 'live';
+  readonly selection: PreparedSelection;
+  readonly inputs: WidgetInputs;
+  /** Edited, reset, or closed and reopened by the learner. Pinning is not a change. */
+  readonly changed: boolean;
+  readonly annotation: AnnotationTarget | null;
+};
+type Pinned = { readonly view: 'pinned'; readonly pinned: PinnedView };
+type Content = Live | Pinned;
+
+type Pane = {
+  readonly id: number;
+  readonly content: Content;
+  /** The learner clock at the learner's last action on this pane. */
+  readonly actedAt: number;
+  /** The Tutor turn whose request this pane shows; learner actions here are recorded against it. */
+  readonly sourceTurnId: string | null;
+  /** Raised to mount the pane's Widget afresh. */
+  readonly renderRevision: number;
+};
+
+/** One offer at a time: a newer offer replaces the one before it. */
+type Offer = {
+  /** The Tutor turn that made it, or null for the learner's own Pinned view. */
+  readonly turnId: string | null;
+  /** The pane it would change, or null when accepting opens a new pane. */
+  readonly target: number | null;
+  readonly content: Content;
+  readonly request: WorkspaceRequest | null;
+};
+
+/** A change shown but not yet confirmed by the pane's renderer, and what to go back to if it fails. */
+type Pending = {
+  readonly paneId: number;
+  /** The pane before the change, or null when the change opened it. */
+  readonly prior: Pane | null;
+  readonly turnId: string | null;
+  readonly request: WorkspaceRequest | null;
+};
+
 type Data = {
-  readonly view: PreparedView;
-  readonly pinnedView: PinnedView | null;
+  /** Top first; never more than two. */
+  readonly panes: readonly Pane[];
+  readonly nextId: number;
+  /** Counts learner actions, so a late Tutor reply can tell what happened after its question. */
+  readonly clock: number;
+  /** Every Pinned view of the session, oldest first. Closing a pane never removes one. */
+  readonly pinnedViews: readonly PinnedView[];
+  /** Live panes the learner closed, most recent last, one per selection. */
+  readonly closed: readonly Pane[];
+  readonly offer: Offer | null;
+  readonly pending: readonly Pending[];
+  /** What became of the most recent Tutor request. */
+  readonly outcome: RequestOutcome;
   /** The question behind the most recent Tutor request, kept so the learner can ask it again. */
   readonly retryQuestion: string | null;
-  /** The turn whose request last rendered; learner actions are recorded against it. */
-  readonly sourceTurnId: string | null;
-  /** The turn whose request is on offer. */
-  readonly offeredTurnId: string | null;
-  /** A change shown but not yet confirmed by the renderer, and the view to go back to if it fails. */
-  readonly pendingRender: { readonly prior: PreparedView; readonly turnId: string; readonly request: PreparedRequest } | null;
-  /** Raised to mount the Widget afresh. */
-  readonly renderRevision: number;
   readonly hasRendered: boolean;
-  /** Whether the latest failure happened before any Widget had rendered. */
-  readonly failure: 'first' | 'update' | null;
+  /** Whether the latest failure happened before any Widget had rendered, and the pane it concerns. */
+  readonly failure: { readonly kind: 'first' | 'update'; readonly paneId: number | null } | null;
+  /** The latest open, replace or close, for a polite live region. */
+  readonly announcement: { readonly text: string; readonly seq: number } | null;
   /** What the event that produced this state recorded. */
   readonly evidence: readonly WorkbenchEvidence[];
 };
+export type RequestOutcome = 'idle' | 'displayed' | 'offered' | 'invalid' | 'ignored';
 
 declare const inputsOf: unique symbol;
 /** Opaque on purpose: React code and tests read it only through the selectors. */
@@ -107,54 +177,139 @@ export type WorkbenchState<T extends WidgetInputs = WidgetInputs> = { readonly [
 const read = (state: WorkbenchState): Data => state as unknown as Data;
 const seal = <T extends WidgetInputs>(data: Data) => data as unknown as WorkbenchState<T>;
 
-/** The Lesson names its opening Widget; the pane starts open and untouched. */
-export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(lessonId: string): WorkbenchState<T> {
+const live = (selection: PreparedSelection): Live => ({ view: 'live', selection, inputs: selectionInputs(selection), changed: false, annotation: null });
+
+/** The Lesson names its opening Widget panes; each starts open and untouched. */
+export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(lesson: PilotLessonData): WorkbenchState<T> {
+  const panes = lesson.openingPanes.map((selection, index): Pane => ({
+    id: index + 1, content: live(selection), actedAt: 0, sourceTurnId: null, renderRevision: 0,
+  }));
   return seal<T>({
-    view: initialPreparedView(lessonId),
-    pinnedView: null,
+    panes,
+    nextId: panes.length + 1,
+    clock: 0,
+    pinnedViews: [],
+    closed: [],
+    offer: null,
+    pending: [],
+    outcome: 'idle',
     retryQuestion: null,
-    sourceTurnId: null,
-    offeredTurnId: null,
-    pendingRender: null,
-    renderRevision: 0,
     hasRendered: false,
     failure: null,
+    announcement: null,
     evidence: [],
   });
 }
 
 /** The parts of a completed Tutor reply, and of the question it answers, that the workbench reads. */
-export type TutorReply = { readonly widgetRequest?: unknown; readonly evidence: { readonly turnId: string } };
-export type TutorQuestion = { readonly question: string; readonly widgetInputs?: WidgetInputs };
+export type TutorReply = { readonly workspaceRequest?: unknown; readonly evidence: { readonly turnId: string } };
+export type TutorQuestion = { readonly question: string; readonly paneSummary?: PaneSummary; readonly askedAt?: WorkbenchMark };
 
-/** Turn a completed Tutor reply into the event to apply. A reply with no Widget
- * request is not an event, and nothing else in it is read. */
-export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: TutorQuestion): TutorEvent | null {
-  if (reply.widgetRequest === undefined) return null;
-  const turn = { turnId: reply.evidence.turnId, question: asked.question };
-  const request = parsePreparedRequest(lessonId, reply.widgetRequest);
-  if (!request) return { type: 'invalid', ...turn };
-  if (request.kind === 'annotation') {
-    return { type: 'annotate', ...turn, annotation: request, sentWidgetInputs: asked.widgetInputs };
-  }
+/** Every selection a pane shows must compile to a Widget. */
+function compiles(selection: PreparedSelection): boolean {
   try {
-    if (isStatementComposition(request)) buildComposedStatementSpec(request, composedStatementInputs(request));
-    else if (request.kind === 'composed') buildComposedSaleTimingSpec(request);
+    if (isStatementComposition(selection)) buildComposedStatementSpec(selection, composedStatementInputs(selection));
+    else if (selection.kind === 'composed') buildComposedSaleTimingSpec(selection);
+    return true;
   } catch {
-    return { type: 'invalid', ...turn };
+    return false;
   }
-  return { type: 'replace', ...turn, selection: request };
 }
+
+/** Turn a completed Tutor reply into the event to apply. A reply with no workspace
+ * request is not an event, and nothing else in it is read. The request is checked
+ * against the pane summary that was sent with the question. */
+export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: TutorQuestion): TutorEvent | null {
+  if (reply.workspaceRequest === undefined) return null;
+  const summary = asked.paneSummary ?? EMPTY_PANE_SUMMARY;
+  const turn: TutorTurn = { turnId: reply.evidence.turnId, question: asked.question, askedAt: asked.askedAt ? asked.askedAt as unknown as Mark : null };
+  const request = parseWorkspaceRequest(lessonId, reply.workspaceRequest, summary);
+  if (!request) return { type: 'invalid', ...turn };
+  if (request.action === 'annotate') {
+    const entry = summary.panes.find((candidate) => candidate.pane === request.pane);
+    const seenWhenAsked = !!entry && entry.view === 'live' && entry.selection.kind === 'prepared' && annotationVisible(entry.inputs, request.target);
+    return { type: 'annotate', ...turn, pane: request.pane, target: request.target, request, seenWhenAsked };
+  }
+  if (!compiles(request.selection)) return { type: 'invalid', ...turn };
+  const placement = { ...turn, pane: request.pane, selection: request.selection, request };
+  return request.action === 'open' ? { type: 'open', ...placement } : { type: 'replace', ...placement };
+}
+
+// ---- Helpers ----
 
 /** Every change goes through here, so each new state carries only its own evidence. */
 function advance(state: Data, change: Partial<Omit<Data, 'evidence'>>, ...evidence: WorkbenchEvidence[]): Data {
   return { ...state, ...change, evidence };
 }
 
-/** Show a change and wait for the renderer to confirm it. Until a Widget has rendered, each change mounts afresh. */
-function stageRender(state: Data, view: PreparedView, turnId: string, request: PreparedRequest, ...evidence: WorkbenchEvidence[]): Data {
-  const renderRevision = state.hasRendered ? state.renderRevision : state.renderRevision + 1;
-  return advance(state, { view, pendingRender: { prior: state.view, turnId, request }, renderRevision }, ...evidence);
+function announce(state: Data, text: string): Data['announcement'] {
+  return { text, seq: (state.announcement?.seq ?? 0) + 1 };
+}
+
+const keyOf = (pane: Pane): PaneKey => `pane-${pane.id}`;
+const positionAt = (index: number): PanePosition => panePositions[index] ?? 'bottom';
+function indexOf(state: Data, id: number | null): number {
+  return id === null ? -1 : state.panes.findIndex((pane) => pane.id === id);
+}
+function byKey(state: Data, key: PaneKey): { pane: Pane; index: number } | null {
+  const index = state.panes.findIndex((pane) => keyOf(pane) === key);
+  return index < 0 ? null : { pane: state.panes[index], index };
+}
+function withPane(panes: readonly Pane[], pane: Pane): readonly Pane[] {
+  return panes.map((candidate) => (candidate.id === pane.id ? pane : candidate));
+}
+
+/** The same Widget view: a live Widget by its selection, a Pinned view by its selection and inputs. */
+function sameContent(a: Content, b: Content): boolean {
+  if (a.view === 'live') return b.view === 'live' && selectionsEqual(a.selection, b.selection);
+  return b.view === 'pinned' && selectionsEqual(a.pinned.selection, b.pinned.selection) && pinSnapshotsEqual(a.pinned.inputs, b.pinned.inputs);
+}
+function contentKey(content: Content): string {
+  return content.view === 'live'
+    ? selectionKey(content.selection)
+    : `pinned|${selectionKey(content.pinned.selection)}|${JSON.stringify(content.pinned.inputs)}`;
+}
+const selectionOf = (content: Content): PreparedSelection => (content.view === 'live' ? content.selection : content.pinned.selection);
+
+/** Whether the learner closed this Widget earlier in the session. */
+function closedByLearner(state: Data, selection: PreparedSelection): boolean {
+  return state.closed.some((pane) => selectionsEqual(selectionOf(pane.content), selection));
+}
+const withoutClosed = (state: Data, selection: PreparedSelection) =>
+  state.closed.filter((pane) => !selectionsEqual(selectionOf(pane.content), selection));
+
+/** The pane a Tutor request names: the one that held that position when the question was sent. */
+function namedPane(state: Data, position: PanePosition, askedAt: Mark | null): Pane | undefined {
+  const index = panePositions.indexOf(position);
+  const id = askedAt?.paneIds[index];
+  return id === undefined ? state.panes[index] : state.panes.find((pane) => pane.id === id);
+}
+/** A learner action on the pane after the question was sent; without a mark, assume one. */
+const actedSince = (pane: Pane, askedAt: Mark | null) => askedAt === null || pane.actedAt > askedAt.clock;
+
+type Staging = {
+  readonly turnId: string | null;
+  readonly request: WorkspaceRequest | null;
+  /** A closed pane coming back, kept with its identity, instead of a new pane. */
+  readonly reopening?: Pane;
+};
+
+/** Show `content` in a pane and wait for its renderer to confirm it. `index` past
+ * the last pane opens a pane there. Until a Widget has rendered, each change mounts afresh. */
+function stage(state: Data, index: number, content: Content, staging: Staging, change: Partial<Omit<Data, 'panes' | 'pending' | 'nextId'>>, ...evidence: WorkbenchEvidence[]): Data {
+  const prior = state.panes[index] ?? null;
+  const opened: Pane = staging.reopening ?? { id: state.nextId, content, actedAt: state.clock, sourceTurnId: null, renderRevision: 0 };
+  const pane: Pane = prior
+    ? { ...prior, content, renderRevision: state.hasRendered ? prior.renderRevision : prior.renderRevision + 1 }
+    : { ...opened, content };
+  const earlier = state.pending.find((pending) => pending.paneId === pane.id);
+  const pending: Pending = { paneId: pane.id, prior: earlier ? earlier.prior : prior, turnId: staging.turnId, request: staging.request };
+  return advance(state, {
+    panes: prior ? withPane(state.panes, pane) : [...state.panes, pane],
+    nextId: prior || staging.reopening ? state.nextId : state.nextId + 1,
+    pending: [...state.pending.filter((candidate) => candidate.paneId !== pane.id), pending],
+    ...change,
+  }, ...evidence);
 }
 
 function failureKind(state: Data): 'first' | 'update' {
@@ -166,128 +321,267 @@ function asked(state: Data, turn: TutorTurn): Data {
   return { ...state, retryQuestion: turn.question };
 }
 
-/** A request the pane cannot show changes nothing but the message. */
-function refuse(state: Data, turn: TutorTurn, request: PreparedRequest | null): Data {
-  const view: PreparedView = { ...state.view, status: 'invalid' };
-  return advance(asked(state, turn), { view, failure: failureKind(state) }, { turnId: turn.turnId, request, outcome: 'invalid' });
-}
+/** A shown Tutor change withdraws the Tutor's earlier offer; the learner's own Pinned view offer stays. */
+const keepLearnerOffer = (offer: Offer | null) => (offer?.turnId === null ? offer : null);
+
+const describe = (selection: PreparedSelection) =>
+  isStatementComposition(selection) ? `a composed view of ${describeStatementComposition(selection)}`
+  : `${selection.kind === 'composed' ? 'a composed view of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
 
 // ---- From the Tutor ----
 
-/** An untouched Widget is replaced; one the learner changed or closed gets an offer instead. */
-function replace(state: Data, event: EventOf<'replace'>): Data {
-  const { turnId, selection } = event;
-  const view = applyPreparedRequest(state.view, selection);
-  if (view.status === 'displayed') return stageRender(asked(state, event), view, turnId, selection);
-  if (view.status === 'offered') {
-    return advance(asked(state, event), { view, offeredTurnId: turnId }, { turnId, request: selection, outcome: 'offered' });
-  }
-  return refuse(state, event, selection);
-}
-
-/** An annotation needs its figure on screen both when the learner asked and now; otherwise it is ignored. */
-function annotate(state: Data, event: EventOf<'annotate'>): Data {
-  const { turnId, annotation, sentWidgetInputs } = event;
-  const seenWhenAsked = !!sentWidgetInputs && annotationVisible(sentWidgetInputs, annotation);
-  const view = applyPreparedRequest(state.view, annotation);
-  if (seenWhenAsked && view.status === 'displayed') return stageRender(asked(state, event), view, turnId, annotation);
-  return advance(asked(state, event), { view: { ...state.view, status: 'ignored' } }, { turnId, request: annotation, outcome: 'ignored' });
-}
-
+/** A request the panes cannot show changes nothing but the message. */
 function invalid(state: Data, event: EventOf<'invalid'>): Data {
-  return refuse(state, event, null);
+  return advance(asked(state, event), { outcome: 'invalid', failure: { kind: failureKind(state), paneId: null } },
+    { turnId: event.turnId, request: null, outcome: 'invalid' });
+}
+
+function offer(state: Data, event: EventOf<'open' | 'replace'>, target: number | null, at: PanePosition): Data {
+  return advance(asked(state, event), {
+    outcome: 'offered',
+    offer: { turnId: event.turnId, target, content: live(event.selection), request: event.request },
+  }, { turnId: event.turnId, action: event.request.action, pane: at, request: event.request, outcome: 'offered' });
+}
+
+/** The Tutor's change goes on screen now; it is recorded as displayed once the pane renders. */
+function show(state: Data, event: EventOf<'open' | 'replace'>, index: number, content: Content, text: string | null): Data {
+  return stage(asked(state, event), index, content, event, {
+    outcome: 'displayed',
+    offer: keepLearnerOffer(state.offer),
+    announcement: text ? announce(state, text) : state.announcement,
+  });
+}
+
+/** With one pane open, `open` adds the bottom pane; with none, it opens the top pane.
+ * A Widget the learner closed comes back only as an offer. With two panes, `open` is a `replace`. */
+function open(state: Data, event: EventOf<'open'>): Data {
+  if (state.panes.length === panePositions.length) return replace(state, event);
+  const index = state.panes.length;
+  const top = state.panes[0];
+  if (top?.content.view === 'live' && selectionsEqual(top.content.selection, event.selection)) {
+    return show(state, event, 0, top.content, null);
+  }
+  if (closedByLearner(state, event.selection)) return offer(state, event, null, positionAt(index));
+  return show(state, event, index, live(event.selection), index === 0 ? 'The Tutor opened a Widget pane.' : 'The Tutor opened a Widget pane below.');
+}
+
+/** An untouched live Widget is replaced. A changed Widget, a Pinned view, a pane the
+ * learner acted on after the question, or a Widget the learner closed gets an offer.
+ * The view already showing is left alone. A pane that has gone is treated as `open`, as an offer. */
+function replace(state: Data, event: EventOf<'open' | 'replace'>): Data {
+  const pane = namedPane(state, event.pane, event.askedAt);
+  if (!pane) {
+    const atNamed = state.panes.length === panePositions.length ? state.panes[panePositions.indexOf(event.pane)] : undefined;
+    return atNamed ? offer(state, event, atNamed.id, event.pane) : offer(state, event, null, positionAt(state.panes.length));
+  }
+  const index = indexOf(state, pane.id);
+  const { content } = pane;
+  if (content.view === 'live' && selectionsEqual(content.selection, event.selection)) return show(state, event, index, content, null);
+  if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt) || closedByLearner(state, event.selection)) {
+    return offer(state, event, pane.id, positionAt(index));
+  }
+  return show(state, event, index, live(event.selection), `The Tutor replaced the ${positionAt(index)} Widget pane.`);
+}
+
+/** An annotation needs its figure on screen in a live Prepared Widget both when the learner asked and now. */
+function annotate(state: Data, event: EventOf<'annotate'>): Data {
+  const { turnId, target, request } = event;
+  const pane = namedPane(state, event.pane, event.askedAt);
+  const index = pane ? indexOf(state, pane.id) : -1;
+  const content = pane?.content;
+  if (!pane || !event.seenWhenAsked || content?.view !== 'live' || content.selection.kind !== 'prepared' || !annotationVisible(content.inputs, target)) {
+    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'annotate', pane: event.pane, request, outcome: 'ignored' });
+  }
+  return stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
 }
 
 // ---- From the learner ----
 
-/** A learner action, recorded only once a Tutor turn has put a Widget on screen. */
-function learnerAction(state: Data, view: PreparedView, outcome: WorkbenchOutcome): Data {
-  return advance(state, { view }, ...(state.sourceTurnId ? [{ turnId: state.sourceTurnId, outcome }] : []));
+/** A learner action on a pane, recorded only once a Tutor turn has put that pane's Widget on screen. */
+function learnerAction(state: Data, pane: Pane, index: number, outcome: WorkbenchOutcome, change: Partial<Data>): Data {
+  return advance(state, { clock: state.clock + 1, ...change },
+    ...(pane.sourceTurnId ? [{ turnId: pane.sourceTurnId, pane: positionAt(index), outcome }] : []));
 }
 
 function edit(state: Data, event: EventOf<'edit'>): Data {
-  return learnerAction(state, editPreparedView(state.view, event.inputs), 'interaction');
+  const found = byKey(state, event.pane);
+  if (!found || found.pane.content.view !== 'live') return state;
+  const { pane, index } = found;
+  const content = pane.content as Live;
+  const annotation = content.annotation && annotationVisible(event.inputs, content.annotation) ? content.annotation : null;
+  const next: Pane = { ...pane, content: { ...content, inputs: event.inputs, changed: true, annotation }, actedAt: state.clock + 1 };
+  return learnerAction(state, pane, index, 'interaction', { panes: withPane(state.panes, next) });
 }
 
-/** Closing marks the Widget as changed and drops any annotation; reopening undoes neither. */
-function close(state: Data): Data {
-  if (state.view.closed) return state;
-  return learnerAction(state, { ...state.view, closed: true, edited: true, annotation: null }, 'closed');
+/** Closing a pane moves the bottom pane up. A closed live Widget counts as changed and
+ * is remembered; a closed Pinned view stays in the list. */
+function close(state: Data, event: EventOf<'close'>): Data {
+  const found = byKey(state, event.pane);
+  if (!found) return state;
+  const { pane, index } = found;
+  const panes = state.panes.filter((candidate) => candidate.id !== pane.id);
+  const closed = pane.content.view === 'live'
+    ? [...withoutClosed(state, pane.content.selection), { ...pane, content: { ...pane.content, changed: true, annotation: null }, actedAt: state.clock + 1 }]
+    : state.closed;
+  const text = panes.length === 0 ? 'Widget pane closed.'
+    : index === 0 ? 'Top Widget pane closed. The bottom pane moved up.'
+    : 'Bottom Widget pane closed.';
+  return learnerAction(state, pane, index, 'closed', {
+    panes,
+    closed,
+    offer: state.offer?.target === pane.id ? null : state.offer,
+    pending: state.pending.filter((pending) => pending.paneId !== pane.id),
+    announcement: announce(state, text),
+  });
 }
 
+/** With every pane closed, the learner can bring back the last Widget they closed, as they left it. */
 function reopen(state: Data): Data {
-  if (!state.view.closed) return state;
-  return learnerAction(state, { ...state.view, closed: false }, 'reopened');
+  const pane = state.closed.at(-1);
+  if (state.panes.length > 0 || !pane) return state;
+  const reopened: Pane = { ...pane, actedAt: state.clock + 1 };
+  return learnerAction(state, pane, 0, 'reopened', {
+    panes: [reopened],
+    closed: state.closed.slice(0, -1),
+    announcement: announce(state, 'Widget pane reopened.'),
+  });
 }
 
-/** One Pinned view at a time: pinning again replaces it. Pinning is not a change to the Widget. */
-function pin(state: Data): Data {
-  const { inputs, selection } = state.view;
-  return advance(state, { pinnedView: capturePinSnapshot({ inputs, selection }) });
+/** Pinning keeps a Pinned view for the session and is not a change to the Widget.
+ * From the top pane the Pinned view shows in the bottom pane: it replaces an untouched
+ * live Widget or a Pinned view there, and is offered over a changed Widget. Pinning the
+ * bottom pane's Widget only keeps it. */
+function pin(state: Data, event: EventOf<'pin'>): Data {
+  const found = byKey(state, event.pane);
+  if (!found || found.pane.content.view !== 'live') return state;
+  const { pane, index } = found;
+  const { inputs, selection } = found.pane.content;
+  const pinned: PinnedView = capturePinSnapshot({ inputs, selection });
+  const content: Pinned = { view: 'pinned', pinned };
+  const bottom = state.panes[1];
+  if (index === 0 && bottom && sameContent(bottom.content, content)) return state;
+  const known = state.pinnedViews.some((view) => sameContent({ view: 'pinned', pinned: view }, content));
+  const kept: Data = {
+    ...state,
+    clock: state.clock + 1,
+    pinnedViews: known ? state.pinnedViews : [...state.pinnedViews, pinned],
+    panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }),
+  };
+  if (index !== 0) return advance(kept, {});
+  if (bottom?.content.view === 'live' && bottom.content.changed) {
+    return advance(kept, { offer: { turnId: null, target: bottom.id, content, request: null } });
+  }
+  const shownBelow = bottom ? { ...kept, panes: withPane(kept.panes, { ...bottom, actedAt: kept.clock }) } : kept;
+  return stage(shownBelow, 1, content, { turnId: null, request: null }, { announcement: announce(state, 'Pinned view shown in the bottom Widget pane.') });
 }
 
-function removePinnedView(state: Data): Data {
-  return state.pinnedView ? advance(state, { pinnedView: null }) : state;
-}
-
-/** Accepting opens the suggestion; if it is the Widget already in the pane, the learner's inputs are kept. */
+/** Accepting shows the offer in the pane it names, or opens a pane below the open ones
+ * (the bottom pane when two are open). A suggestion for the Widget already in the pane
+ * keeps the learner's inputs; one for a Widget the learner closed brings it back as they left it. */
 function acceptOffer(state: Data): Data {
-  const { view, offeredTurnId } = state;
-  if (!view.offer || !offeredTurnId) return state;
-  return stageRender({ ...state, offeredTurnId: null }, acceptPreparedOffer(view), offeredTurnId, view.offer, { turnId: offeredTurnId, outcome: 'accepted' });
+  const { offer: accepted } = state;
+  if (!accepted) return state;
+  const clock = state.clock + 1;
+  const selection = selectionOf(accepted.content);
+  const targetIndex = indexOf(state, accepted.target);
+  const index = targetIndex >= 0 ? targetIndex : Math.min(state.panes.length, panePositions.length - 1);
+  const current = state.panes[index];
+  const reclosed = accepted.content.view === 'live' && !current
+    ? state.closed.findLast((pane) => selectionsEqual(selectionOf(pane.content), selection))
+    : undefined;
+  const content: Content = reclosed ? reclosed.content
+    : accepted.content.view === 'live' && current?.content.view === 'live' && selectionsEqual(current.content.selection, selection)
+      ? { ...current.content, annotation: null }
+      : accepted.content;
+  const position = positionAt(index);
+  const text = accepted.content.view === 'pinned'
+    ? 'Pinned view shown in the bottom Widget pane.'
+    : `The suggested Widget is now in the ${position} Widget pane.`;
+  const base: Data = {
+    ...state,
+    clock,
+    closed: withoutClosed(state, selection),
+    panes: current ? withPane(state.panes, { ...current, actedAt: clock }) : state.panes,
+  };
+  return stage(base, index, content,
+    { turnId: accepted.turnId, request: accepted.request, reopening: reclosed && { ...reclosed, actedAt: clock } },
+    { offer: null, outcome: accepted.turnId ? 'displayed' : state.outcome, announcement: announce(state, text) },
+    ...(accepted.turnId ? [{ turnId: accepted.turnId, pane: position, outcome: 'accepted' as const }] : []));
 }
 
 function declineOffer(state: Data): Data {
-  const { view, offeredTurnId } = state;
-  if (!view.offer || !offeredTurnId) return state;
-  return advance(state, { view: { ...view, offer: null, status: 'idle' }, offeredTurnId: null }, { turnId: offeredTurnId, outcome: 'declined' });
+  const { offer: declined } = state;
+  if (!declined) return state;
+  const position = positionAt(Math.max(0, indexOf(state, declined.target)));
+  return advance(state, {
+    clock: state.clock + 1,
+    offer: null,
+    outcome: state.outcome === 'offered' ? 'idle' : state.outcome,
+  }, ...(declined.turnId ? [{ turnId: declined.turnId, pane: position, outcome: 'declined' as const }] : []));
 }
 
 // ---- From rendering ----
 
-/** Confirms a staged change. With nothing staged and nothing to retry, a successful render clears an old failure. */
-function rendered(state: Data): Data {
-  const pending = state.pendingRender;
+/** Confirms a staged change in that pane. With nothing staged and nothing to retry,
+ * a successful render clears an old failure. */
+function rendered(state: Data, event: EventOf<'rendered'>): Data {
+  const found = byKey(state, event.pane);
+  if (!found) return state;
+  const { pane, index } = found;
+  const pending = state.pending.find((candidate) => candidate.paneId === pane.id);
   if (pending) {
-    return advance(
-      state,
-      { hasRendered: true, pendingRender: null, sourceTurnId: pending.request.kind === 'annotation' ? state.sourceTurnId : pending.turnId },
-      { turnId: pending.turnId, request: pending.request, outcome: 'displayed' },
-    );
+    const shownTurn = pending.turnId && pending.request?.action !== 'annotate' ? pending.turnId : pane.sourceTurnId;
+    return advance(state, {
+      hasRendered: true,
+      pending: state.pending.filter((candidate) => candidate !== pending),
+      panes: withPane(state.panes, { ...pane, sourceTurnId: shownTurn }),
+    }, ...(pending.turnId && pending.request
+      ? [{ turnId: pending.turnId, action: pending.request.action, pane: positionAt(index), request: pending.request, outcome: 'displayed' as const }]
+      : []));
   }
-  const staleFailure = state.view.status === 'invalid' && !state.retryQuestion;
+  const staleFailure = state.outcome === 'invalid' && !state.retryQuestion;
   if (state.hasRendered && !staleFailure) return state;
-  return advance(state, { hasRendered: true, view: staleFailure ? { ...state.view, status: 'idle' } : state.view });
+  return advance(state, { hasRendered: true, outcome: staleFailure ? 'idle' : state.outcome });
 }
 
-/** A failed render never costs the learner their view: the pane goes back to what it showed before. */
-function renderFailed(state: Data): Data {
-  const failure = failureKind(state);
-  const pending = state.pendingRender;
-  if (!pending) return advance(state, { view: { ...state.view, status: 'invalid' }, failure });
-  return advance(
-    state,
-    { view: { ...pending.prior, offer: null, status: 'invalid' }, pendingRender: null, renderRevision: state.renderRevision + 1, failure },
-    { turnId: pending.turnId, request: pending.request, outcome: 'render_failed' },
-  );
+/** A failed render never costs the learner their view: only that pane goes back to what it showed before. */
+function renderFailed(state: Data, event: EventOf<'renderFailed'>): Data {
+  const found = byKey(state, event.pane);
+  if (!found) return state;
+  const { pane, index } = found;
+  const kind = failureKind(state);
+  const pending = state.pending.find((candidate) => candidate.paneId === pane.id);
+  if (!pending) return advance(state, { outcome: 'invalid', failure: { kind, paneId: pane.id } });
+  const panes = pending.prior
+    ? withPane(state.panes, { ...pending.prior, renderRevision: Math.max(pane.renderRevision, pending.prior.renderRevision) + 1 })
+    : state.panes.filter((candidate) => candidate.id !== pane.id);
+  return advance(state, {
+    panes,
+    pending: state.pending.filter((candidate) => candidate !== pending),
+    offer: null,
+    outcome: 'invalid',
+    failure: { kind, paneId: pending.prior ? pane.id : null },
+  }, ...(pending.turnId && pending.request
+    ? [{ turnId: pending.turnId, action: pending.request.action, pane: positionAt(index), request: pending.request, outcome: 'render_failed' as const }]
+    : []));
 }
 
 // ---- Interface ----
 
 function transition(state: Data, event: WorkbenchEvent): Data {
   switch (event.type) {
+    case 'open': return open(state, event);
     case 'replace': return replace(state, event);
     case 'annotate': return annotate(state, event);
     case 'invalid': return invalid(state, event);
     case 'edit': return edit(state, event);
-    case 'close': return close(state);
+    case 'close': return close(state, event);
     case 'reopen': return reopen(state);
-    case 'pin': return pin(state);
-    case 'removePinnedView': return removePinnedView(state);
+    case 'pin': return pin(state, event);
     case 'acceptOffer': return acceptOffer(state);
     case 'declineOffer': return declineOffer(state);
-    case 'rendered': return rendered(state);
-    case 'renderFailed': return renderFailed(state);
+    case 'rendered': return rendered(state, event);
+    case 'renderFailed': return renderFailed(state, event);
   }
 }
 
@@ -295,80 +589,126 @@ export function applyWorkbenchEvent<T extends WidgetInputs>(state: WorkbenchStat
   return seal<T>(transition(read(state), event));
 }
 
-/** What the Widget pane renders. A new `renderKey` means the Widget must be mounted afresh. */
-export type WidgetPane<T extends WidgetInputs = WidgetInputs> = {
-  readonly closed: boolean;
-  readonly inputs: T;
+/** What one Widget pane renders. A new `renderKey` means its Widget must be mounted afresh. */
+export type WidgetPaneView<T extends WidgetInputs = WidgetInputs> = {
+  readonly key: PaneKey;
+  readonly position: PanePosition;
+  readonly view: 'live' | 'pinned';
   readonly selection: PreparedSelection;
-  readonly annotation: Annotation | null;
+  readonly inputs: T;
+  /** What "Reset live view" restores: the inputs this pane's Widget opened with. */
+  readonly resetInputs: T;
+  readonly changed: boolean;
+  readonly annotation: AnnotationTarget | null;
   readonly renderKey: string;
+  /** For a live top pane, replacing the Pinned view shown below is labelled as such. */
+  readonly pinActionLabel: ReturnType<typeof pinActionLabel>;
 };
 
-export function selectWidgetPane<T extends WidgetInputs>(state: WorkbenchState<T>): WidgetPane<T> {
-  const { view, renderRevision } = read(state);
-  return {
-    closed: view.closed,
-    inputs: view.inputs as T,
-    selection: view.selection,
-    annotation: view.annotation,
-    renderKey: `${selectionKey(view.selection)}:${renderRevision}`,
-  };
+/** The open Widget panes, top first; empty when the learner closed them all. */
+export function selectPanes<T extends WidgetInputs>(state: WorkbenchState<T>): readonly WidgetPaneView<T>[] {
+  const { panes } = read(state);
+  const below = panes[1]?.content;
+  return panes.map((pane, index) => {
+    const { content } = pane;
+    const isLive = content.view === 'live';
+    const shownBelow = index === 0 && isLive && below?.view === 'pinned';
+    const current = shownBelow && sameContent(below, { view: 'pinned', pinned: { inputs: content.inputs, selection: content.selection } });
+    return {
+      key: keyOf(pane),
+      position: positionAt(index),
+      view: content.view,
+      selection: selectionOf(content),
+      inputs: (isLive ? content.inputs : content.pinned.inputs) as T,
+      resetInputs: selectionInputs(selectionOf(content)) as T,
+      changed: isLive ? content.changed : false,
+      annotation: isLive ? content.annotation : null,
+      renderKey: `${keyOf(pane)}:${contentKey(content)}:${pane.renderRevision}`,
+      pinActionLabel: pinActionLabel(shownBelow, current),
+    };
+  });
 }
 
-export function selectPinnedView<T extends WidgetInputs>(state: WorkbenchState<T>): PinnedView<T> | null {
-  return read(state).pinnedView as PinnedView<T> | null;
+/** Every Pinned view of the session, oldest first, whether or not a pane shows it. */
+export function selectPinnedViews<T extends WidgetInputs>(state: WorkbenchState<T>): readonly PinnedView<T>[] {
+  return read(state).pinnedViews as readonly PinnedView<T>[];
 }
 
-/** Pinning over a Pinned view that differs from the live view is labelled as a replacement. */
-export function selectPinActionLabel(state: WorkbenchState): ReturnType<typeof pinActionLabel> {
-  const { pinnedView, view } = read(state);
-  const pinnedIsLive = !!pinnedView && pinSnapshotsEqual(pinnedView.inputs, view.inputs) && selectionsEqual(pinnedView.selection, view.selection);
-  return pinActionLabel(pinnedView !== null, pinnedIsLive);
-}
-
-/** The Tutor's suggestion waiting for the learner to accept or decline. */
-export function selectOffer(state: WorkbenchState): PreparedSelection | null {
-  return read(state).view.offer;
+/** The offer waiting for the learner: the pane it would change, or `new` when accepting opens a pane. */
+export type WorkbenchOffer = { readonly at: PanePosition | 'new'; readonly view: 'live' | 'pinned'; readonly selection: PreparedSelection };
+export function selectOffer(state: WorkbenchState): WorkbenchOffer | null {
+  const data = read(state);
+  const { offer: pending } = data;
+  if (!pending) return null;
+  const index = indexOf(data, pending.target);
+  return { at: index < 0 ? 'new' : positionAt(index), view: pending.content.view, selection: selectionOf(pending.content) };
 }
 
 /** What became of the most recent Tutor request; `idle` when none is outstanding. */
-export function selectRequestOutcome(state: WorkbenchState): PreparedView['status'] {
-  return read(state).view.status;
+export function selectRequestOutcome(state: WorkbenchState): RequestOutcome {
+  return read(state).outcome;
 }
 
-/** The Widget inputs sent with a learner's question; none while the Widget is
- * closed, and none while it shows a Lesson 1 Composed Widget, whose year means
- * nothing to the Tutor without its blocks. */
-export function selectTutorWidgetInputs(state: WorkbenchState): TutorWidgetInputs | undefined {
-  const { view } = read(state);
-  return view.closed || isStatementComposition(view.selection) ? undefined : (view.inputs as TutorWidgetInputs);
+/** What the Widget panes show, sent with a learner's question. */
+export function selectPaneSummary(state: WorkbenchState): PaneSummary {
+  const { panes, closed } = read(state);
+  return {
+    panes: panes.map((pane, index) => {
+      const { content } = pane;
+      return content.view === 'live'
+        ? { pane: positionAt(index), view: 'live', selection: content.selection, inputs: content.inputs, changed: content.changed, annotation: content.annotation }
+        : { pane: positionAt(index), view: 'pinned', selection: content.pinned.selection, inputs: content.pinned.inputs, changed: false, annotation: null };
+    }),
+    closed: closed.slice(-MAX_CLOSED_IN_SUMMARY).map((pane) => selectionOf(pane.content)),
+  };
 }
 
-/** The messages the pane shows about the Tutor's Widget requests. */
+/** What to send with a question, and the mark the browser keeps to judge a late reply. */
+export type QuestionContext = { readonly paneSummary: PaneSummary; readonly askedAt: WorkbenchMark };
+export function selectQuestionContext(state: WorkbenchState): QuestionContext {
+  const data = read(state);
+  const mark: Mark = { clock: data.clock, paneIds: data.panes.map((pane) => pane.id) };
+  return { paneSummary: selectPaneSummary(state), askedAt: mark as unknown as WorkbenchMark };
+}
+
+/** The latest open, replace or close, for a polite live region. A new `key` is a new announcement. */
+export function selectAnnouncement(state: WorkbenchState): { readonly text: string; readonly key: number } | null {
+  const { announcement } = read(state);
+  return announcement && { text: announcement.text, key: announcement.seq };
+}
+
+/** The messages a pane shows about the Tutor's workspace requests. `top` also serves the
+ * "Widget closed" card when no pane is open. */
 export type WorkbenchFeedback = {
   readonly answering: string | null;
   readonly failure: string | null;
   readonly retryQuestion: string | null;
-  readonly offer: string | null;
+  readonly offer: { readonly text: string; readonly of: 'suggestion' | 'pinned-view' } | null;
 };
 
-export function selectFeedback(state: WorkbenchState, tutor: { sending: boolean }): WorkbenchFeedback {
-  const { view, retryQuestion, failure } = read(state);
-  const { offer, closed } = view;
-  const invalid = view.status === 'invalid';
-  const answering = closed
+export function selectFeedback(state: WorkbenchState, tutor: { sending: boolean; pane?: PanePosition }): WorkbenchFeedback {
+  const data = read(state);
+  const { panes, retryQuestion, failure, outcome, offer: pending } = data;
+  const here = panePositions.indexOf(tutor.pane ?? 'top');
+  const spot = (id: number | null) => Math.max(0, indexOf(data, id));
+  const failed = outcome === 'invalid' && spot(failure?.paneId ?? null) === here;
+  const answering = panes.length === 0
     ? 'Tutor is answering. Your Widget remains closed.'
     : 'Tutor is answering. Keep exploring your confirmed Widget.';
+  const offerText = !pending ? null
+    : pending.content.view === 'pinned' ? 'Your Pinned view is kept. Show it here in place of this changed Widget, or keep the Widget.'
+    : pending.target === null && panes.length > 0
+      ? `The Tutor suggests ${describe(selectionOf(pending.content))} in a Widget pane below. Keep your current work or open the suggestion.`
+      : `The Tutor suggests ${describe(selectionOf(pending.content))}. Keep your current work or open the suggestion.`;
   return {
-    answering: tutor.sending ? answering : null,
-    failure: !invalid ? null
-      : failure === 'first' ? 'The first Widget could not be loaded.'
+    answering: tutor.sending && here === 0 ? answering : null,
+    failure: !failed ? null
+      : failure?.kind === 'first' ? 'The first Widget could not be loaded.'
       : 'Widget suggestion could not be loaded. Your existing work is unchanged.',
-    retryQuestion: invalid ? retryQuestion : null,
-    offer: offer && `The Tutor suggests ${
-      isStatementComposition(offer) ? `a composed view of ${describeStatementComposition(offer)}`
-      : `${offer.kind === 'composed' ? 'a composed view of ' : ''}${offer.preset.replaceAll('-', ' ')}`
-    }. Keep your current work or open the suggestion.`,
+    retryQuestion: failed ? retryQuestion : null,
+    offer: pending && offerText && spot(pending.target) === here
+      ? { text: offerText, of: pending.content.view === 'pinned' ? 'pinned-view' : 'suggestion' }
+      : null,
   };
 }
 

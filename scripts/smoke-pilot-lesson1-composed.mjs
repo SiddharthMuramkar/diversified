@@ -19,12 +19,12 @@ const composition = {
     ] },
   ],
 };
-/** The Tutor's Widget request for each turn, in order. */
+/** The Tutor's workspace request for each turn, in order: all aimed at the top Widget pane. */
 const replies = [
-  composition,
-  { kind: 'prepared', widgetId, scenarioId, preset: 'cash' },
-  { ...composition, blocks: [{ kind: 'statement-lines', statement: 'balance', lines: ['borrowings'], years: ['2026'] }], year: undefined },
-  { kind: 'annotation', statement: 'cash', line: 'operating-cash', year: '2026' },
+  { action: 'replace', pane: 'top', selection: composition },
+  { action: 'replace', pane: 'top', selection: { kind: 'prepared', widgetId, scenarioId, preset: 'cash' } },
+  { action: 'replace', pane: 'top', selection: { ...composition, blocks: [{ kind: 'statement-lines', statement: 'balance', lines: ['borrowings'], years: ['2026'] }], year: undefined } },
+  { action: 'annotate', pane: 'top', target: { statement: 'cash', line: 'operating-cash', year: '2026' } },
 ];
 
 /** Text of a region with runs of whitespace folded, for wording checks. */
@@ -49,13 +49,14 @@ try {
     const turn = sent.length;
     await route.fulfill({ json: {
       status: 'completed', answer: `Synthetic teaching reply ${turn}`, citations: [],
-      evidence: { turnId: `fixture-${turn}` }, widgetRequest: JSON.parse(JSON.stringify(replies[turn - 1])),
+      evidence: { turnId: `fixture-${turn}` }, workspaceRequest: JSON.parse(JSON.stringify(replies[turn - 1])),
     } });
   });
   await page.goto(new URL('/topics/numbers-and-stats/company-accounts', base).href);
 
   const widget = page.locator('#widget-pane');
-  const pinned = page.locator('#pinned-pane');
+  // A Pinned view of the top pane shows in the bottom Widget pane.
+  const pinned = page.locator('#widget-pane-bottom');
   const textbox = page.getByRole('textbox', { name: 'Ask the Tutor about this Lesson' });
   async function ask(question, turn) {
     await textbox.fill(question);
@@ -83,7 +84,7 @@ try {
   assert.equal(await widget.getByRole('region', { name: 'Composed financial statement Widget' }).count(), 1);
   assert.equal(await card.getByText('Tutor reference').count(), 0);
   assert.deepEqual(outcome('fixture-1'), ['displayed']);
-  assert.deepEqual(records.find((record) => record.turnId === 'fixture-1').request, composition);
+  assert.deepEqual(records.find((record) => record.turnId === 'fixture-1').request, replies[0]);
   await noHorizontalOverflow(page, 'composed Widget at 1280 × 900');
 
   // 2. Pin it, then switch the year: the live Widget changes, the Pinned view does not.
@@ -103,7 +104,10 @@ try {
 
   // 3. The learner changed the Widget, so the Tutor's Prepared Widget arrives as an offer.
   await ask('Show me the cash flow statement', 2);
-  assert.equal(sent[1].widgetInputs, undefined, 'a Composed Widget sends no statement inputs');
+  assert.deepEqual(sent[1].paneSummary.panes.map((pane) => [pane.pane, pane.view, pane.selection.kind, pane.inputs, pane.changed]), [
+    ['top', 'live', 'composed', { year: '2026' }, true],
+    ['bottom', 'pinned', 'composed', { year: '2026' }, false],
+  ], 'the pane summary carries the composition, its year and the Pinned view');
   assert.match(await textOf(widget), /The Tutor suggests cash\./);
   assert.deepEqual(outcome('fixture-2'), ['offered']);
   await widget.getByRole('button', { name: 'Accept suggested Widget' }).click();
@@ -115,7 +119,7 @@ try {
   await widget.getByText('Widget suggestion could not be loaded. Your existing work is unchanged.').waitFor();
   assert.equal(await widget.locator('select').inputValue(), 'cash');
   assert.deepEqual(outcome('fixture-3'), ['invalid']);
-  assert.deepEqual(sent[2].widgetInputs, { statement: 'cash', compareYears: false });
+  assert.deepEqual(sent[2].paneSummary.panes[0].inputs, { statement: 'cash', compareYears: false });
 
   // 5. Lesson 1 keeps its annotations on the Prepared Widget.
   await ask('Which figure is operating cash?', 4);

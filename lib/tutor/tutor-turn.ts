@@ -1,7 +1,14 @@
-import { parsePreparedRequest, type PreparedRequest } from '../pilot/prepared-request';
-import { parseSaleTimingWidgetInputs } from '../pilot/sale-timing-widget';
+import type { AnnotationTarget, PreparedSelection } from '../pilot/prepared-request';
 import { getHypotheticalSaleScenario, type HypotheticalSaleScenario } from '../pilot/trent-revenue';
-import { parseStatementWidgetInputs, type StatementWidgetInputs } from '../pilot/statement-widget';
+import {
+  EMPTY_PANE_SUMMARY,
+  parsePaneSummary,
+  parseWorkspaceRequest,
+  type PanePosition,
+  type PaneSummary,
+  type WidgetInputs,
+  type WorkspaceRequest,
+} from '../pilot/workspace-request';
 import { checkClaimSupport, publicCitations, resolveCitations, type ResolvedCitation } from './citations';
 import { TUTOR_CORPUS, TUTOR_CORPUS_REVISION, TUTOR_LESSON_ID, TUTOR_LESSON2_ID, TUTOR_MODEL, TUTOR_REASONING_EFFORT, type SentPassage } from './corpus';
 import { TUTOR_LIMITS } from './quota';
@@ -10,14 +17,29 @@ import { MAX_HISTORY_ANSWER_CHARS, parseTutorHistory, type TutorHistoryTurn } fr
 
 export type { SentPassage };
 
+/** One Widget pane as the model sees it, rebuilt by the server from the validated pane summary. */
+export type TutorPaneContext = {
+  readonly pane: PanePosition;
+  readonly view: 'live' | 'pinned';
+  readonly selection: PreparedSelection;
+  readonly inputs: WidgetInputs;
+  readonly changed: boolean;
+  readonly annotation: AnnotationTarget | null;
+  /** Lesson 2 only, computed by the server from the pane's scenario. */
+  readonly appComputedScenario?: HypotheticalSaleScenario;
+};
+export type TutorWorkspaceContext = {
+  readonly panes: readonly TutorPaneContext[];
+  readonly closed: readonly PreparedSelection[];
+};
+
 export type GenerateRequest = {
   readonly lessonId: string;
   readonly question: string;
   readonly passages: readonly SentPassage[];
   readonly history: readonly TutorHistoryTurn[];
-  /** Validated current Widget inputs, relevant to this turn only. */
-  readonly widgetInputs?: StatementWidgetInputs;
-  readonly saleScenario?: HypotheticalSaleScenario;
+  /** What the Widget panes show, validated and recomputed for this turn only. */
+  readonly workspace?: TutorWorkspaceContext;
   readonly model: string;
   readonly reasoningEffort: typeof TUTOR_REASONING_EFFORT;
   readonly maxOutputTokens: number;
@@ -30,7 +52,8 @@ export type GenerateResult = {
   readonly answer: string;
   readonly citedPassageIds: readonly string[];
   readonly kind?: 'teaching' | 'boundary';
-  readonly widgetRequest?: unknown;
+  /** The parsed workspace request JSON, unvalidated. */
+  readonly workspaceRequest?: unknown;
 };
 
 export type TutorEvidence = {
@@ -40,8 +63,10 @@ export type TutorEvidence = {
   readonly providerResponseId: string | null;
   readonly providerStatus: string | null;
   readonly model: string;
-  readonly widgetValidation?: 'accepted' | 'invalid';
-  readonly widgetRequest?: PreparedRequest;
+  /** Whether the model's workspace request passed validation. */
+  readonly workspaceValidation?: 'accepted' | 'invalid';
+  /** The validated request, which names the action and the pane; never the raw invalid one. */
+  readonly workspaceRequest?: WorkspaceRequest;
   readonly requestedEffort: typeof TUTOR_REASONING_EFFORT;
 };
 
@@ -65,7 +90,8 @@ export type TutorTurnDeps = {
 export type TutorTurnInput = {
   readonly lessonId: string;
   readonly question: string;
-  readonly widgetInputs?: unknown;
+  /** What the Widget panes showed when the question was sent. */
+  readonly paneSummary?: unknown;
   readonly history?: unknown;
 };
 
@@ -84,8 +110,20 @@ export type TutorTurnResult =
       answer: string;
       citations: ResolvedCitation[];
       evidence: TutorEvidence;
-      widgetRequest?: PreparedRequest | null;
+      /** The validated workspace request, null when the model's was invalid, absent when it sent none. */
+      workspaceRequest?: WorkspaceRequest | null;
     };
+
+/** The model sees only what the server validated and computed itself, never the browser's own objects. */
+function workspaceContext(summary: PaneSummary, withSaleScenario: boolean): TutorWorkspaceContext {
+  return {
+    panes: summary.panes.map(({ pane, view, selection, inputs, changed, annotation }) => ({
+      pane, view, selection, inputs, changed, annotation,
+      ...(withSaleScenario && 'scenarioId' in inputs ? { appComputedScenario: getHypotheticalSaleScenario(inputs.scenarioId) } : {}),
+    })),
+    closed: summary.closed,
+  };
+}
 
 
 
@@ -184,18 +222,9 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
   const history = parseTutorHistory(input.history);
   if (!history) return finish({ status: 'invalid_request', message: 'Conversation history was not valid.' });
 
-  // Only validated, relevant current Widget inputs may reach the model.
-  let widgetInputs: StatementWidgetInputs | undefined;
-  let saleScenario: HypotheticalSaleScenario | undefined;
-  if (input.widgetInputs !== undefined && input.lessonId === TUTOR_LESSON2_ID) {
-    const parsed = parseSaleTimingWidgetInputs(input.widgetInputs);
-    if (!parsed) return finish({ status: 'invalid_request', message: 'Widget inputs were not valid.' });
-    saleScenario = getHypotheticalSaleScenario(parsed.scenarioId);
-  } else if (input.widgetInputs !== undefined) {
-    const parsed = parseStatementWidgetInputs(input.widgetInputs);
-    if (!parsed) return finish({ status: 'invalid_request', message: 'Widget inputs were not valid.' });
-    widgetInputs = parsed;
-  }
+  // Only a strict pane summary for this Lesson may reach the model; it is checked before any paid work.
+  const paneSummary = input.paneSummary === undefined ? EMPTY_PANE_SUMMARY : parsePaneSummary(input.lessonId, input.paneSummary);
+  if (!paneSummary) return finish({ status: 'invalid_request', message: 'The Widget pane summary was not valid.' });
 
   // Verified WorkOS user id before any search or paid work.
   let userId: string | null;
@@ -263,8 +292,7 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
         question: input.question,
         passages,
         history,
-        widgetInputs,
-        saleScenario: input.lessonId === TUTOR_LESSON2_ID && filters.company === 'Trent' ? saleScenario : undefined,
+        workspace: workspaceContext(paneSummary, input.lessonId === TUTOR_LESSON2_ID && filters.company === 'Trent'),
         model: TUTOR_MODEL,
         reasoningEffort: TUTOR_REASONING_EFFORT,
         maxOutputTokens: TUTOR_LIMITS.maxOutputTokens,
@@ -290,10 +318,14 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
     const support = checkClaimSupport(generated.answer, resolved.citations, { allowUncitedBoundary: generated.kind === 'boundary' });
     if (!support.ok) return finish({ status: 'citation_invalid' }, withProvider);
 
-    const requested = generated.widgetRequest !== undefined && generated.widgetRequest !== null;
-    const widgetRequest = requested ? parsePreparedRequest(input.lessonId, generated.widgetRequest) : undefined;
-    const completedEvidence = requested ? {...withProvider, widgetValidation: widgetRequest ? 'accepted' as const : 'invalid' as const, widgetRequest: widgetRequest ?? undefined} : withProvider;
-    return finish({ status: 'completed', answer: generated.answer, citations: publicCitations(resolved.citations), evidence: completedEvidence, widgetRequest }, completedEvidence);
+    // A workspace request is checked against the Lesson's schemas and the panes sent with the question.
+    // An invalid one never fails the turn and is never logged.
+    const requested = generated.workspaceRequest !== undefined && generated.workspaceRequest !== null;
+    const workspaceRequest = requested ? parseWorkspaceRequest(input.lessonId, generated.workspaceRequest, paneSummary) : undefined;
+    const completedEvidence: TutorEvidence = requested
+      ? { ...withProvider, workspaceValidation: workspaceRequest ? 'accepted' : 'invalid', workspaceRequest: workspaceRequest ?? undefined }
+      : withProvider;
+    return finish({ status: 'completed', answer: generated.answer, citations: publicCitations(resolved.citations), evidence: completedEvidence, workspaceRequest }, completedEvidence);
   } finally {
     await quota.release().catch(() => undefined);
   }
