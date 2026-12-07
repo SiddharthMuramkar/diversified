@@ -149,8 +149,28 @@ function IconButton({
 }) {
   const tooltipId = useId();
   const [dismissed, setDismissed] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  // A tooltip shown by hover is dismissed by Escape wherever focus is.
+  useEffect(() => {
+    if (!hovered) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDismissed(true);
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [hovered]);
+
   return (
-    <span className={styles.iconTip} data-dismissed={dismissed || undefined} onPointerLeave={() => setDismissed(false)}>
+    <span
+      className={styles.iconTip}
+      data-dismissed={dismissed || undefined}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => {
+        setHovered(false);
+        setDismissed(false);
+      }}
+    >
       <button
         type="button"
         className={styles.iconButton}
@@ -537,7 +557,7 @@ export default function PilotWorkbenchShell({
                 </p>
               </div>
               {closedFeedback}
-              <button type="button" className={styles.toggleButton} ref={reopenRef} onClick={onReopen}>
+              <button type="button" className={styles.quietButton} ref={reopenRef} onClick={onReopen}>
                 Reopen Widget
               </button>
             </div>

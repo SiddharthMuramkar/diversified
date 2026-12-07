@@ -115,7 +115,8 @@ test('two Widget panes stack top then bottom with the height divider between the
   }));
   assert.match(closed, /aria-label="Widget closed"/);
   assert.match(closed, /Closed feedback/);
-  assert.match(closed, />Reopen Widget</);
+  // Offers, close questions and the closed card share one quiet button style.
+  assert.match(closed, /<button type="button" class="quietButton">Reopen Widget<\/button>/);
   assert.doesNotMatch(closed, /role="separator"[^>]*aria-orientation="horizontal"/);
 });
 

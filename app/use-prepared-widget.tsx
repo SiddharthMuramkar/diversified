@@ -51,11 +51,11 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
       <div className={styles.widgetActions}>
         {answering && <p role="status">{answering}</p>}
         {failure && <p role="status">{failure}</p>}
-        {retryQuestion && <button type="button" className={styles.toggleButton} disabled={sending} onClick={() => retry(retryQuestion)}>Retry Widget suggestion</button>}
+        {retryQuestion && <button type="button" className={styles.quietButton} disabled={sending} onClick={() => retry(retryQuestion)}>Retry Widget suggestion</button>}
         {offer && <>
           <p role="status">{offer.text}</p>
-          <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "acceptOffer" })}>{pinnedView ? "Show Pinned view" : "Accept suggested Widget"}</button>
-          <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "declineOffer" })}>{pinnedView ? "Keep this Widget" : "Decline suggestion"}</button>
+          <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "acceptOffer" })}>{pinnedView ? "Show Pinned view" : "Accept suggested Widget"}</button>
+          <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "declineOffer" })}>{pinnedView ? "Keep this Widget" : "Decline suggestion"}</button>
         </>}
       </div>
     );
