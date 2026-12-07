@@ -413,7 +413,7 @@ export default function PilotWorkbenchShell({
 
   return (
     <div className={styles.shell}>
-      <header className={styles.lessonRail}>{heading}</header>
+      {heading}
 
       <div
         className={styles.workbench}
