@@ -157,6 +157,9 @@
 
 .paneHeadActions {
   display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   align-items: center;
   gap: 0.35rem;
 }
