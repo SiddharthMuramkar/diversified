@@ -123,10 +123,12 @@ an annotation (Lesson 1), a pin, a pin suggestion, a close question answered
 beside", a delete) and a reload. Each behaved as the scripts assert, with no
 console errors. Seen on screen and not checked by any script:
 
-- A reply is not scrolled into view when it lands (by design since #22), so
-  side by side its marker sits at the foot of the Tutor pane and the answer,
-  and a close question's "Close it" / "Keep it", stay below the composer until
-  the learner scrolls the Tutor pane.
+- A reply was not scrolled into view when it landed, so side by side its
+  marker sat at the foot of the Tutor pane and a close question's "Close it" /
+  "Keep it" stayed below the composer. Since the review fixes, a reply that
+  lands brings the start of its message (and its close question, when it
+  fits) into view inside the Tutor pane, unless the learner scrolled up to
+  read earlier messages; `fold-away` checks both.
 - A pin suggestion or an offer shows at the top of its pane. If the learner
   has scrolled that pane, it is out of sight; the marker link focuses the pane
   but does not scroll it back to the top.

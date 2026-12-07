@@ -80,6 +80,13 @@ try {
       assert.equal(await textbox.inputValue(),draft,`${why}: the draft never moves`);
       assert(await textbox.evaluate(element=>element===document.activeElement),`${why}: focus never moves`);
     };
+    /** Side by side the Tutor pane scrolls on its own; stacked, only the page scrolls. */
+    const tutorScroller = page.locator('#tutor-pane > [role="region"]');
+    const sideBySide = () => tutorScroller.evaluate(element => ['auto','scroll'].includes(getComputedStyle(element).overflowY));
+    const inTutorView = async locator => {
+      const [box, view] = [await locator.boundingBox(), await tutorScroller.boundingBox()];
+      return box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1;
+    };
     const fullHeight = async pane => {
       const box = await column.boundingBox();
       assert(Math.abs((await pane.boundingBox()).height-box.height)<2,'the remaining pane takes the full height');
@@ -117,6 +124,11 @@ try {
     const keepQuestion = message(4).getByRole('group',{name:'Close the bottom Widget pane?'});
     await keepQuestion.waitFor();
     await draftAndFocusKept('Another unsent thought','close question');
+    if (await sideBySide()) {
+      // The reply landed in view: its message from the start, and the question under it.
+      assert(await inTutorView(message(4).getByText('You · That makes sense now')), 'the new message starts in view in the Tutor pane');
+      assert(await inTutorView(keepQuestion), '"Close it" and "Keep it" are in view, not under the composer');
+    }
     assert.equal(await announcement.innerText(),'The Tutor asks whether to close the bottom Widget pane. Answer under its reply.');
     await keepQuestion.getByText('It shows your Pinned view, which is kept either way.').waitFor();
     assert.equal(await bottom.getByRole('heading',{name:'Pinned view'}).count(),1,'the Pinned view stays until the learner answers');
@@ -149,11 +161,14 @@ try {
     await top.getByText(/Tutor is answering/).waitFor();
     await edit(bottom, lesson1 ? 'income' : 2);
     const changedBottom = await selected(bottom);
+    // The learner scrolls up to read earlier messages while the Tutor answers: the reply leaves them there.
+    const readingAt = await tutorScroller.evaluate(element => { element.scrollTop = 0; return element.scrollTop; });
     await releaseWhileTyping('Still typing');
     const lateQuestion = message(7).getByRole('group',{name:'Close the bottom Widget pane?'});
     await lateQuestion.waitFor();
     await lateQuestion.getByText('You have worked in this Widget, so the Tutor asks first.').waitFor();
     await draftAndFocusKept('Still typing','late close question');
+    assert.equal(await tutorScroller.evaluate(element => element.scrollTop), readingAt, 'a learner reading earlier messages is not scrolled away');
     assert.equal(await selected(bottom),changedBottom,'the changed Widget stays');
     await recorded('fixture-7',{action:'fold-away',pane:'bottom',outcome:'asked'});
     await lateQuestion.getByRole('button',{name:'Keep it'}).click();
