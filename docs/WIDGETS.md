@@ -338,6 +338,14 @@ Build the catalog in `@json-render/core` and register React components in `@json
 | `CompanyAssets` | Takes a balance snapshot, asset sorter, carrying amount or goodwill question, its controls and the starting Cast company. Shows sourced balance stacks and reported cost, carrying value and separate valuation where available. |
 | `CarryingDebt` | Takes the debt share, earnings multiple, interest cover or liquidity question and its controls. Uses the ratio formula and sourced company comparer, including explicit unavailable states for banks and unsuitable denominators. |
 | `CompanyLiabilities` | Takes a liability or equity question, its controls and the starting Cast company. Reuses stacked bars for sorting, the maturity schedule and book equity, and the waterfall for the change in equity. |
+| `TrentAccountsStatement` | Lesson 1's Prepared Widget. Takes a statement (Balance sheet, Income statement or Cash flow statement) and One year or Compare years. Shows Trent's reviewed consolidated lines, each tagged Reported or Derived, with the source page and any Tutor annotation. |
+| `StatementLines` | Lesson 1 Composed Widget block. Takes one statement, up to 7 of its reviewed line keys, and one year or both. Shows only those lines, with scope, unit, period and source page. |
+| `BalanceCheck` | Lesson 1 Composed Widget block. Takes the Widget's year. Shows total assets = total liabilities (Derived) + total equity at that close, two bars of equal length, and whether it balances. |
+| `CashWalk` | Lesson 1 Composed Widget block. Takes the Widget's year. Shows the signed waterfall from opening cash through operating, investing and financing cash, the exchange effect and cash taken over on acquisition where reported, to closing cash, and reconciles it to balance-sheet cash. Cites the cash flow statement and the balance sheet. |
+| `YearCompare` | Lesson 1 Composed Widget block. Takes one statement and up to 7 of its reviewed line keys. Shows FY 2024–25 and FY 2025–26 in two columns with the change; a line with no value in a year has no change. |
+| `Group` | Holds Composed Widget blocks, one level deep. Lesson 1 and Lesson 2 each have their own. |
+
+Lesson 1's Composed Widgets come from the Tutor's request, which names only blocks, reviewed line keys and years: at most 7 leaves, one level of grouping, no duplicates (`lib/pilot/statement-composition.ts`). Anything else is an invalid request. The app computes every value from Trent's reviewed FY 2025-26 / FY 2024-25 consolidated figures; the model never supplies a number. A balance check or cash walk opens on the request's year, and the learner switches it with the Widget's year control. "Simpler" means fewer real figures, never an invented company.
 
 Example comparison spec for 10% versus 20%:
 
