@@ -451,10 +451,20 @@ function show(state: Data, event: EventOf<'open' | 'replace'>, index: number, co
   });
 }
 
-/** With one pane open, `open` adds the bottom pane; with none, it opens the top pane.
- * A Widget the learner closed comes back only as an offer. With two panes, `open` is a `replace`. */
+/** `open` is judged against the panes the learner had when they asked. With two
+ * panes then, it is a `replace` of the pane it names. With one or none, it adds a pane
+ * below them, unless the learner has since closed one of those panes or filled the
+ * place it would take: then it arrives as an offer, so a late reply never fills in
+ * again what the learner just closed. A Widget the learner closed comes back only as
+ * an offer. Working in a pane that stays open does not hold the new pane back. */
 function open(state: Data, event: EventOf<'open'>): Data {
-  if (state.panes.length === panePositions.length) return replace(state, event);
+  const askedWith = event.askedAt?.paneIds ?? state.panes.map((pane) => pane.id);
+  if (askedWith.length === panePositions.length) return replace(state, event);
+  if (askedWith.some((id) => indexOf(state, id) < 0)) return offer(state, event, null, positionAt(state.panes.length));
+  if (state.panes.length === panePositions.length) {
+    const below = state.panes[panePositions.length - 1];
+    return offer(state, event, below.id, positionAt(panePositions.length - 1));
+  }
   const index = state.panes.length;
   const top = state.panes[0];
   if (top?.content.view === 'live' && selectionsEqual(top.content.selection, event.selection)) {

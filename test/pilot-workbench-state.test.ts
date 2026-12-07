@@ -373,6 +373,51 @@ test('a late replace whose pane the learner closed is treated as open, as an off
   assert.deepEqual(selectOffer(allClosed), { at: 'new', view: 'live', selection: statement('income') });
 });
 
+test('a late open whose pane the learner closed after asking is offered, never filled in again', () => {
+  const two = renderAll(play(opened1(), lesson1(opened1(), 'turn-1', open(statement('cash')))));
+
+  // The learner closes the bottom pane after asking; the late open names it.
+  const bottomClosed = play(two, close(two, 'bottom'), lesson1(two, 'turn-2', open(statement('income'), 'bottom')));
+  assert.deepEqual(shown(bottomClosed).map((pane) => pane.selection), [statement('balance')], 'the closed pane stays closed');
+  assert.deepEqual(selectOffer(bottomClosed), { at: 'new', view: 'live', selection: statement('income') });
+  assert.equal(selectRequestOutcome(bottomClosed), 'offered');
+  assert.deepEqual(selectEvidence(bottomClosed), [
+    { turnId: 'turn-2', action: 'open', pane: 'bottom', request: { action: 'open', pane: 'bottom', selection: statement('income') }, outcome: 'offered' },
+  ]);
+
+  // The learner closes the top pane after asking: the pane that moved up is not the one the Tutor named.
+  const topClosed = play(two, close(two, 'top'), lesson1(two, 'turn-2', open(statement('income'), 'top')));
+  assert.deepEqual(shown(topClosed).map((pane) => pane.selection), [statement('cash')]);
+  assert.deepEqual(selectOffer(topClosed), { at: 'new', view: 'live', selection: statement('income') });
+
+  // Asked with one pane; the learner closes it: the offer waits in the closed card.
+  const opening = opened1();
+  const allClosed = play(opening, close(opening, 'top'), lesson1(opening, 'turn-2', open(statement('income'))));
+  assert.deepEqual(selectPanes(allClosed), []);
+  assert.deepEqual(selectOffer(allClosed), { at: 'new', view: 'live', selection: statement('income') });
+  assert.deepEqual(selectFeedback(allClosed, { sending: false }).offer?.of, 'suggestion', 'shown in the "Widget closed" card');
+
+  // Asked with two panes; the learner closes both.
+  const bothClosed = play(two, close(two, 'bottom'), close(two, 'top'), lesson1(two, 'turn-2', open(statement('income'))));
+  assert.deepEqual(selectPanes(bothClosed), []);
+  assert.deepEqual(selectOffer(bothClosed), { at: 'new', view: 'live', selection: statement('income') });
+});
+
+test('a late open still folds in below a pane the learner only worked in, and is offered over a pane they opened since', () => {
+  const opening = opened1();
+  const request = lesson1(opening, 'turn-1', open(statement('cash')));
+  const edited = play(opening, edit(opening, 'top', { statement: 'income', compareYears: true }), request);
+  assert.deepEqual(shown(edited).map((pane) => pane.selection), [statement('balance'), statement('cash')],
+    'exploring the Widget while the Tutor answers does not hold the new pane back');
+
+  // Pinning after asking put a Pinned view in the bottom pane: the late open is offered over it.
+  const pinned = play(opening, pin(opening, 'top'), request);
+  assert.deepEqual(shown(pinned).map((pane) => pane.view), ['live', 'pinned']);
+  assert.deepEqual(selectOffer(pinned), { at: 'bottom', view: 'live', selection: statement('cash') });
+  const namedTop = play(opening, pin(opening, 'top'), lesson1(opening, 'turn-1', open(statement('cash'), 'top')));
+  assert.deepEqual(selectOffer(namedTop)?.at, 'bottom', 'with one pane asked about, open always meant the pane below');
+});
+
 test('annotations apply in either pane only when the pane is open and the figure visible', () => {
   const inventory = (year: string) => ({ statement: 'balance', line: 'inventory', year });
   const annotate = (pane: string, year: string) => ({ action: 'annotate', pane, target: inventory(year) });
