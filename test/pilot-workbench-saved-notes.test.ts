@@ -254,6 +254,27 @@ test('the prompt goes when its pane closes or shows another Widget', () => {
   assert.equal(selectPinFeedback(replaced, 'bottom').suggestion, null);
 });
 
+test("a Pinned view's note survives the Tutor folding its pane away and the learner's \"Close it\"", () => {
+  const opening = opened1();
+  const pinned = renderAll(play(opening, pin(opening, 'top')));
+  const notes = selectSavedNotes(pinned);
+  assert.equal(notes.length, 1);
+  const asked = play(pinned, lesson1(pinned, 'turn-2', { action: 'fold-away', pane: 'bottom' }));
+  assert.equal(selectRequestOutcome(asked), 'asked', 'the Tutor never closes a Pinned view silently');
+  const closed = play(asked, { type: 'closeIt', turnId: 'turn-2' });
+  assert.equal(selectPanes(closed).length, 1);
+  assert.equal(selectSavedNotes(closed), notes, 'the note is untouched');
+
+  const suggested = play(pinned, lesson1(pinned, 'turn-3', replace('top', statement('cash'))));
+  const two = renderAll(suggested);
+  const prompted = play(two, lesson1(two, 'turn-4', suggestPin('top')));
+  const folded = play(prompted, lesson1(prompted, 'turn-5', { action: 'fold-away', pane: 'top' }));
+  assert.equal(selectRequestOutcome(folded), 'folded');
+  assert.deepEqual(selectPanes(folded).map((pane) => pane.view), ['pinned'], 'the Pinned view moved up');
+  assert.equal(selectPinFeedback(folded, 'top').suggestion, null, 'a folded pane takes its pin prompt with it');
+  assert.equal(selectSavedNotes(folded), notes);
+});
+
 test('Lesson 2 can suggest pinning too', () => {
   const opening = opened2();
   const suggested = play(opening, lesson2(opening, 'turn-1', suggestPin('top')));

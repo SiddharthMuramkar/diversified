@@ -30,6 +30,7 @@ export type WorkspaceRequest =
   | { readonly action: 'open'; readonly pane: PanePosition; readonly selection: PreparedSelection }
   | { readonly action: 'replace'; readonly pane: PanePosition; readonly selection: PreparedSelection }
   | { readonly action: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget }
+  | { readonly action: 'fold-away'; readonly pane: PanePosition }
   | { readonly action: 'suggest-pin'; readonly pane: PanePosition };
 export type WorkspaceAction = WorkspaceRequest['action'];
 
@@ -59,6 +60,11 @@ const workspaceActions: readonly ActionRule[] = [
     schema: (lessonId) => lessonId === TUTOR_LESSON_ID
       ? z.strictObject({ action: z.literal('annotate'), pane, target: annotationTarget.refine(annotationTargetExists) })
       : null,
+  },
+  {
+    action: 'fold-away',
+    namesOpenPane: true,
+    schema: () => z.strictObject({ action: z.literal('fold-away'), pane }),
   },
   {
     action: 'suggest-pin',

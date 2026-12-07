@@ -7,6 +7,7 @@ import {
   applyWorkbenchEvent,
   initialWorkbenchState,
   selectAnnouncement,
+  selectCloseQuestion,
   selectEvidence,
   selectFeedback,
   selectPanes,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/pilot/workbench-state";
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
+import PilotCloseQuestion from "./pilot-close-question";
 import type { PilotStorageStatus } from "./pilot-workbench-shell";
 import notesStyles from "./pilot-saved-notes.module.css";
 import styles from "./pilot-workbench.module.css";
@@ -125,6 +127,19 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     );
   }
 
+  /** The close question under the Tutor message of `turnId`, if that message asked one. */
+  function closeQuestion(turnId: string | undefined) {
+    const question = selectCloseQuestion(state, turnId);
+    if (!question || turnId === undefined) return null;
+    return (
+      <PilotCloseQuestion
+        question={question}
+        onCloseIt={() => dispatch({ type: "closeIt", turnId })}
+        onKeepIt={() => dispatch({ type: "keepIt", turnId })}
+      />
+    );
+  }
+
   return {
     panes: selectPanes(state),
     /** Sent with each question; the mark stays in the browser. */
@@ -136,6 +151,7 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     notesStorage,
     receive,
     feedback,
+    closeQuestion,
     edit: (pane: PaneKey, inputs: T) => dispatch({ type: "edit", pane, inputs }),
     close: (pane: PaneKey) => dispatch({ type: "close", pane }),
     reopen: () => dispatch({ type: "reopen" }),
