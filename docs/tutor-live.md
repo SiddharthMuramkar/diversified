@@ -5,6 +5,8 @@ using original Diversify notes on Trent's FY 2024–25 and FY 2025–26 consolid
 accounts and Avenue Supermarts (DMart)'s FY 2025–26 consolidated results.
 Reading, Widgets and the Final assessment never need the live Tutor setup.
 
+Production PostgreSQL is self-hosted on the VPS. See [VPS database operations](tutor-postgres-vps.md) for its mutual TLS settings and production seeding procedure.
+
 ## Run it locally
 
 1. Start the pinned database and apply the migration:
