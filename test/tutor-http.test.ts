@@ -82,3 +82,14 @@ test('Tutor POST forwards bounded history and maps quota to HTTP 429 with auth h
   assert.equal(response.headers.get('X-Auth-Fixture'), '1');
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
 });
+
+test('Lesson 2 route requires authentication and enforces quota before retrieval', async () => {
+  const body = JSON.stringify({ lessonId: 'when-a-sale-counts', question: 'What if the customer pays first?', widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar' } });
+  const actual = await POST(new NextRequest('https://not-a-configured-host.invalid/api/tutor', {
+    method: 'POST', body, headers: { host: 'not-a-configured-host.invalid' },
+  }));
+  assert.equal(actual.status, 401);
+  const quota = await handleTutorPost(request(body), fakeHttp());
+  assert.equal(quota.status, 429);
+  assert.equal((await quota.json()).status, 'quota_exhausted');
+});

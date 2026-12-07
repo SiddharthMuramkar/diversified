@@ -388,3 +388,31 @@ test('Lesson 2 sends only its own evidence and server-resolved cutoff scenario',
   });
   assert.equal(result.status, 'completed');
 });
+
+test('Lesson 2 supplier-first turn teaches cost and keeps denied turns out of paid work', async () => {
+  const { TUTOR_CORPUS } = await import('../lib/tutor/corpus');
+  const note = TUTOR_CORPUS.find(p => p.id === 'trent-merchandise-cost-2026')!;
+  const input = { lessonId: 'when-a-sale-counts', question: 'If Trent pays its supplier first, has it incurred cost of sales?' };
+  const denied = fakeDeps({ getUserId: async () => null });
+  assert.equal((await runTutorTurn(denied.deps, input)).status, 'sign_in_required');
+  assert.deepEqual(denied.calls, []);
+  const quota = fakeDeps({ reserveQuota: async () => ({ allowed: false, reason: 'account_daily' }) });
+  assert.equal((await runTutorTurn(quota.deps, input)).status, 'quota_exhausted');
+  assert.deepEqual(quota.calls, ['auth']);
+  const completed = fakeDeps({
+    retrieve: async () => [note],
+    generate: async () => ({
+      status: 'completed', id: 'resp_cost', model: 'gpt-6.2-sol',
+      answer: 'Paying a supplier first does not incur cost of sales. Merchandise stays in inventory until delivery. For the year ended 31 March 2026, Trent’s derived merchandise-cost subtotal was ₹11,264.71 crore.',
+      citedPassageIds: [note.id],
+    }),
+  });
+  const result = await runTutorTurn(completed.deps, input);
+  assert.equal(result.status, 'completed');
+  if (result.status === 'completed') {
+    assert.deepEqual(result.evidence.passageIdsSent, [note.id]);
+    assert.equal(result.evidence.providerResponseId, 'resp_cost');
+  }
+  const tampered = await runTutorTurn(completed.deps, { ...input, widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar', revenueAtCutoffRupees: 999 } });
+  assert.equal(tampered.status, 'invalid_request');
+});

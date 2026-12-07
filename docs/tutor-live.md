@@ -1,8 +1,10 @@
-# Live Tutor: adaptive Lesson 1
+# Live Tutor: adaptive pilot Lessons
 
 Lesson 1 (**What do a company's accounts tell you?**) answers varied questions
 using original Diversify notes on Trent's FY 2024–25 and FY 2025–26 consolidated
 accounts and Avenue Supermarts (DMart)'s FY 2025–26 consolidated results.
+Lesson 2 (**When does a sale count?**) uses separately scoped audited notes
+about sales, advances, receivables and merchandise cost.
 Reading, Widgets and the Final assessment never need the live Tutor setup.
 
 ## Run it locally
@@ -117,3 +119,38 @@ database named `diversify_issue22` using
 does not establish real embedding quality. The live seed and real-vector
 evaluation were attempted locally but stopped because the required credentials
 are absent.
+
+## Lesson 2: When does a sale count?
+
+The same seed activates both Lessons in one complete revision. Run the
+Lesson 2 held-out benchmark with:
+
+```sh
+npx tsx scripts/evaluate-lesson1-retrieval.ts --lesson2
+```
+
+Open `/topics/numbers-and-stats/when-a-sale-counts` and sign in. Verify:
+
+- Select 2 April delivery / 30 March payment. Ask “What if the customer pays
+  first?” The Tutor should distinguish the hypothetical ₹100 receipt and
+  advance liability from Trent's consolidated ₹ crore disclosures.
+- Ask “If Trent pays its supplier first, has it incurred cost of sales?”
+  Expect a distinct explanation of inventory, transfer and merchandise cost,
+  with a filing link; no invented order cost or supplier payment.
+- Ask when a particular receipt arrived, or request standalone, another
+  issuer or unsupported period. Verify no near-match citation.
+- Change the Widget and pin while a turn is pending; interrupt the provider
+  in isolated staging. Retry should retain the original scenario and the
+  current Widget, pin, and assessment should remain unchanged.
+- Record redacted turn IDs, passage IDs, provider completion IDs/status and
+  model for the two distinct follow-ups. Do not record transcripts.
+
+### Verification status (issue #23)
+
+The isolated pgvector regression benchmark with deterministic fixture vectors
+covered all seven required Lesson 2 passages in six supported cases, and
+correctly abstained on five unsupported cases, in both keyword and hybrid
+modes. No reranker was added. This is not a live provider benchmark; genuine
+OpenAI completions and actual-vector retrieval need a configured isolated
+staging environment. Assessment coaching eligibility is tracked separately in
+issue #24.

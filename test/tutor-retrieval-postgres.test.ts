@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Pool } from 'pg';
-import { EMBEDDING_DIMENSIONS, TUTOR_CORPUS_REVISION, TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import { EMBEDDING_DIMENSIONS, TUTOR_CORPUS_REVISION, TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from '../lib/tutor/corpus';
 import { closeTutorDatabase, getActiveRevision, retrievePassages } from '../lib/tutor/db';
-import { evaluateLesson1Retrieval, LESSON1_EXPLORATORY_CASES } from '../lib/tutor/lesson1-retrieval-evaluation';
+import { evaluateLesson1Retrieval, LESSON1_EXPLORATORY_CASES, LESSON2_HELD_OUT_CASES } from '../lib/tutor/lesson1-retrieval-evaluation';
 import { seedTutorCorpus } from '../lib/tutor/seed';
 import { fixtureEmbedding } from './fixtures/tutor-embeddings';
 
@@ -63,6 +63,19 @@ test('isolated Postgres seed, eligibility and held-out rank comparison with fixt
       assert.ok(expected.every((id) => ids.includes(id)));
       walkthrough.push({ expected, actual: ids });
     }
+    const lesson2 = await evaluateLesson1Retrieval(async (question, mode) => {
+      const passages = await retrievePassages({
+        lessonId: TUTOR_LESSON2_ID, revision: TUTOR_CORPUS_REVISION,
+        question, queryEmbedding: fixtureEmbedding(question), mode,
+      });
+      assert.ok(passages.every(p => p.lessonId === TUTOR_LESSON2_ID));
+      return passages.map(p => p.id);
+    }, LESSON2_HELD_OUT_CASES);
+    assert.equal(lesson2.keyword.correctAbstentions, lesson2.unsupportedCaseCount);
+    assert.equal(lesson2.hybrid.correctAbstentions, lesson2.unsupportedCaseCount);
+    assert.equal(lesson2.keyword.coveredPassages, lesson2.requiredPassageCount);
+    assert.equal(lesson2.hybrid.coveredPassages, lesson2.requiredPassageCount);
+    t.diagnostic(JSON.stringify({ lesson2 }));
     t.diagnostic(JSON.stringify({ mode: 'fixture-embedding-postgres', revision: TUTOR_CORPUS_REVISION,
       exploratory: { keyword: exploratory.keyword, hybrid: exploratory.hybrid },
       walkthrough,

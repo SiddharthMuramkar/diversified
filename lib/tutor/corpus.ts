@@ -1,14 +1,15 @@
 import { listTopics } from '../catalogue';
+import { TRENT_REVENUE_FILING } from '../pilot/trent-revenue';
 import { getTrentStatement } from '../pilot/trent-accounts';
 
 /**
- * Approved Tutor corpus for Lesson 1: Trent Limited and Avenue Supermarts.
+ * Approved Tutor corpus for the two pilot Lessons: Trent Limited and Avenue Supermarts.
  * Short original Diversify notes only. Private study material, copied filing
  * excerpts, external textbooks/standards, SEC excerpts and assessment keys
  * never enter this list, the index or model requests.
  */
 
-/** The one Lesson this slice serves, resolved from the catalogue. */
+/** Lesson 1 identity, resolved from the catalogue. */
 export const TUTOR_LESSON_ID = (() => {
   const lesson = listTopics()
     .flatMap((topic) => topic.lessons)
@@ -17,7 +18,11 @@ export const TUTOR_LESSON_ID = (() => {
   return lesson.id;
 })();
 
-export const TUTOR_LESSON2_ID = 'when-a-sale-counts' as const;
+export const TUTOR_LESSON2_ID = (() => {
+  const lesson = listTopics().flatMap(topic => topic.lessons).find(({ slug }) => slug === 'when-a-sale-counts');
+  if (!lesson) throw new Error('Sale timing Lesson is not in the Topic catalogue.');
+  return lesson.id;
+})();
 
 export const EMBEDDING_MODEL = 'text-embedding-3-large' as const;
 export const EMBEDDING_DIMENSIONS = 3072 as const;
@@ -295,6 +300,13 @@ export const TUTOR_CORPUS: readonly (CorpusPassage & { permissions: PassagePermi
     text: 'For the year ended 31 March 2026 Trent’s audited consolidated purchases of stock-in-trade were ₹11,496.89 crore and the inventory adjustment was −₹232.18 crore. The derived merchandise-cost subtotal is ₹11,264.71 crore, not a separately reported line or supplier cash payments. Paying a supplier first does not incur cost of sales: merchandise held remains inventory until goods transfer, when related cost accompanies revenue. Aggregate disclosures do not reveal the cost of a particular order.',
   },
   {
+    ...SALE_BASE, id: 'trent-inventory-adjustment-2026',
+    filingUrl: `${TRENT_AR}#page=228`,
+    filingLocator: 'Note 26 · PDF p. 228 (printed pp. 360–361)',
+    period: 'Year ended 31 March 2026', figureCentiCrore: -23218,
+    text: 'Trent’s audited consolidated inventory adjustment for the year ended 31 March 2026 was −₹232.18 crore. This deduction adjusts merchandise purchases for inventory changes; it does not measure cash paid to suppliers or the cost of an individual order.',
+  },
+  {
     ...SALE_BASE, id: 'trent-inventory-sale-2026',
     filingUrl: `${TRENT_AR}#page=213`,
     filingLocator: 'Balance sheet · PDF p. 213 (printed p. 330)',
@@ -374,6 +386,13 @@ export function validateCorpus(
       }
       if (inputs.reduce((sum, value) => sum + value, 0) !== passage.figureCentiCrore) {
         errors.push(`${passage.id}: inconsistent derived figure`);
+      }
+    }
+    if (passage.id === 'trent-merchandise-cost-2026') {
+      const reviewed = TRENT_REVENUE_FILING.merchandiseCostCalculation;
+      if (passage.figureCentiCrore !== reviewed.derivedSubtotalCentiCrore ||
+          !figures.includes(reviewed.purchasesCentiCrore) || !figures.includes(-reviewed.inventoryAdjustmentCentiCrore)) {
+        errors.push(`${passage.id}: does not match reviewed merchandise calculation`);
       }
     }
     if (passage.id.startsWith('trent-cash-bridge-') && (passage.year === '2025' || passage.year === '2026')) {

@@ -85,14 +85,17 @@ export type TutorTurnResult =
 
 
 function boundaryFor(filters: PassageFilters): string | undefined {
+  const saleLesson = filters.lessonId === TUTOR_LESSON2_ID;
   if (filters.unsupportedRequest === 'transaction') {
-    return 'The historical statements contain group totals, not individual customer payment dates or order details. Let’s look at what the cash flow statement can show instead.';
+    return saleLesson
+      ? 'The disclosures contain group totals, not individual receipt dates or order details. Let’s use the hypothetical order to explore when a sale counts.'
+      : 'The historical statements contain group totals, not individual customer payment dates or order details. Let’s look at what the cash flow statement can show instead.';
   }
   if (filters.unsupportedRequest === 'investment') {
-    return 'This Lesson teaches how to read historical accounts, not whether to buy or sell shares. Past profit and cash flow cannot establish today’s market value or guarantee future returns. Let’s compare what each statement tells us.';
+    return saleLesson ? 'This Lesson teaches sale timing, not whether to buy or sell shares. Historical disclosures cannot guarantee future returns. Let’s explore when revenue and merchandise cost are recognized.' : 'This Lesson teaches how to read historical accounts, not whether to buy or sell shares. Past profit and cash flow cannot establish today’s market value or guarantee future returns. Let’s compare what each statement tells us.';
   }
   if (filters.unsupportedRequest === 'off_topic') {
-    return 'That is outside this Lesson on company accounts. We can explore how the balance sheet, income statement or cash flow statement answers a financial question.';
+    return saleLesson ? 'That is outside this Lesson on sale timing. Let’s explore when delivery, payment and merchandise cost affect the accounts.' : 'That is outside this Lesson on company accounts. We can explore how the balance sheet, income statement or cash flow statement answers a financial question.';
   }
   if (filters.unsupportedCompany) return 'This Lesson has reviewed filing evidence for Trent and Avenue Supermarts (DMart) only. Which of their statements would you like to read?';
   if (filters.unsupportedUnits) return 'The reviewed filing figures are in ₹ crore. I don’t have evidence in the requested units. Would you like to read the original numbers in ₹ crore?';

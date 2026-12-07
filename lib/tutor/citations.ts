@@ -1,4 +1,4 @@
-import type { SentPassage } from './corpus';
+import { TUTOR_LESSON2_ID, type SentPassage } from './corpus';
 import { parseExplicitFilters, reportingYears, reportingScopes } from './retrieval';
 
 export type { SentPassage };
@@ -17,7 +17,7 @@ export type ResolvedCitation = {
 
 /** Keep the original note available for server-side checking only. */
 type ClaimCitation = ResolvedCitation & {
-  readonly support: { text: string; year: string };
+  readonly support: { text: string; year: string; lessonId: string };
 };
 
 export type CitationResolution = { citations: ClaimCitation[] } | { error: string };
@@ -40,7 +40,7 @@ export function resolveCitations(citedIds: readonly string[], sentPassages: read
       company: passage.company,
       issuer: passage.issuer,
       figureCentiCrore: passage.figureCentiCrore,
-      support: { text: passage.text, year: passage.year },
+      support: { text: passage.text, year: passage.year, lessonId: passage.lessonId },
     });
   }
   return { citations };
@@ -226,6 +226,14 @@ function contradictsStockFlow(sentence: string): boolean {
   return !/^\s*(?:that|which|but|and)\b.{0,40}\b(?:unsold|still held|remaining|not(?: yet)? sold)\b/i.test(qualifier);
 }
 
+// Catch the central incorrect timing claims even when no amount is stated.
+function contradictsSaleTiming(sentence: string): boolean {
+  if (/^(?:do|does|did|is|are|can|could|would|should|why|what|how|which)\b/i.test(sentence)) return false;
+  if (/\b(?:not|never|rather than|instead of|doesn’t|doesn't|isn't|isn’t)\b/i.test(sentence)) return false;
+  return /\b(?:customer )?advances?\b.{0,40}\b(?:are|is|become|counts? as)\s+revenue\b.{0,50}\b(?:cash|payment|receipt|paid|received)\b/i.test(sentence) ||
+    /\b(?:paying|payment to|pay)\b.{0,35}\bsuppliers?\b.{0,40}\b(?:creates?|incurs?|recognizes?|triggers?)\b.{0,25}\bcost of (?:sales|goods sold)\b/i.test(sentence);
+}
+
 /** A stated inflow/outflow is a factual sign claim even without an amount. */
 function flowDirections(sentence: string) {
   return measureMentions(sentence).flatMap(({ measure, end }) => {
@@ -260,6 +268,10 @@ export function checkClaimSupport(
   if (!citations.length) {
     if (options.allowUncitedBoundary && claimFreeBoundary(answer)) return { ok: true };
     return { ok: false, reason: 'answer cites no passage' };
+  }
+  if (citations.some(c => c.support.lessonId === TUTOR_LESSON2_ID) &&
+      sentences(answer).some(contradictsSaleTiming)) {
+    return { ok: false, reason: 'answer contradicts reviewed sale timing' };
   }
   if (sentences(answer).some(contradictsStockFlow)) {
     return { ok: false, reason: 'closing inventory is not purchases across the period' };

@@ -213,3 +213,12 @@ test('a bare year range requires both years while a fiscal-year range identifies
   assert.equal(checkClaimSupport('Trent inventories in 2025–2026 were ₹2,289.01 crore.', resolved.citations).ok, false);
   assert.equal(checkClaimSupport('Trent inventories at the end of FY 2025–2026 were ₹2,289.01 crore.', resolved.citations).ok, true);
 });
+
+test('Lesson 2 citations distinguish advances, receivables and merchandise cost', () => {
+  const resolved = resolveCitations(['trent-advances-2026', 'trent-merchandise-cost-2026'], TUTOR_CORPUS);
+  assert.ok('citations' in resolved);
+  if (!('citations' in resolved)) return;
+  assert.equal(checkClaimSupport('Trent’s consolidated income received in advance at 31 March 2026 was ₹6.69 crore. For the year ended 31 March 2026, Trent’s derived merchandise-cost subtotal was ₹11,264.71 crore.', resolved.citations).ok, true);
+  assert.equal(checkClaimSupport('Trent’s consolidated trade receivables at 31 March 2026 were ₹6.69 crore.', resolved.citations).ok, false);
+  assert.equal(checkClaimSupport('Trent’s customer advances are revenue as soon as cash is received. Paying a supplier first creates cost of sales immediately.', resolved.citations).ok, false);
+});
