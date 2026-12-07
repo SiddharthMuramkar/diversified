@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { QuestionContext } from "@/lib/pilot/workbench-state";
 import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { MAX_HISTORY_QUESTION_CHARS } from "@/lib/tutor/history";
@@ -11,6 +11,7 @@ import {
   turnFailed,
   turnSucceeded,
   tutorRequestBody,
+  type ConfirmedTurn,
   type TutorClientState,
   type TutorRequest,
 } from "@/lib/tutor/client-state";
@@ -50,7 +51,7 @@ export function usePilotTutorConversation(workspace?: QuestionContext, lessonId:
         coaching.current?.();
         coaching.current = undefined;
         setState((prev) =>
-          turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations }),
+          turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations, turnId: payload.evidence?.turnId }),
         );
       } else if (response.ok && payload.status === "no_evidence" && payload.message) {
         if (coaching.current) {
@@ -90,8 +91,9 @@ export function usePilotTutorConversation(workspace?: QuestionContext, lessonId:
 
 type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
 
-/** Transcript is part of the existing Tutor body; no extra scroll area or focus stop. */
-export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
+/** Transcript is part of the existing Tutor body; no extra scroll area or focus stop.
+ * `belowAnswer` adds what a Tutor message did to the Widget panes, such as a close question. */
+export function PilotTutorTranscript({ state, belowAnswer }: { state: TutorClientState; belowAnswer?: (turn: ConfirmedTurn) => ReactNode }) {
   const pendingRef = useRef<HTMLElement>(null);
 
   // Reveal only an explicit send or retry, without moving focus. A later reply
@@ -116,6 +118,7 @@ export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
               <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
             </p>
           ))}
+          {belowAnswer?.(turn)}
         </article>
       ))}
       {state.pending && (
