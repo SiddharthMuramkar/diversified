@@ -2,20 +2,26 @@
 // only: the "Saved notes · N" button in the pilot Lessons' Lesson bar, the non-modal
 // panel over the Widget column while the Tutor stays usable, editing a note's line,
 // "Open beside", "Delete", Escape back to the button, a reload, two tabs, and no
-// button in other Lessons. Runs side by side (1512 × 860, dark) and stacked (390 × 844, light).
+// button in other Lessons. Runs side by side (1512 × 860, dark) and stacked (390 × 844, light),
+// with reduced motion, or in the one cell its flags name.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { assertCell, cellContext, cellFromArgv, cellName, stacked } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
-assert(['localhost','127.0.0.1'].includes(base.hostname), 'Usage: node scripts/smoke-pilot-saved-notes-panel.mjs http://127.0.0.1:<port>');
+assert(['localhost','127.0.0.1'].includes(base.hostname), 'Usage: node scripts/smoke-pilot-saved-notes-panel.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]');
+const cell = cellFromArgv();
 
 const notesKey = slug => `diversify-pilot-notes:${slug}:v1`;
 const lessons = [
   {slug:'company-accounts', change:pane => pane.locator('select').first().selectOption('cash')},
   {slug:'when-a-sale-counts', change:pane => pane.getByRole('group',{name:'Delivery and payment combinations'}).getByRole('button').nth(2).click()},
 ];
-const layouts = [
-  {name:'side by side', viewport:{width:1512,height:860}, theme:'dark'},
-  {name:'stacked', viewport:{width:390,height:844}, theme:'light'},
+const layouts = cell.viewport || cell.theme || cell.motion ? [{
+  name: stacked(cell.viewport ?? {width:1280,height:720}) ? 'stacked' : 'side by side',
+  viewport: cell.viewport ?? {width:1280,height:720}, theme: cell.theme ?? 'dark', motion: cell.motion ?? 'reduce',
+}] : [
+  {name:'side by side', viewport:{width:1512,height:860}, theme:'dark', motion:'reduce'},
+  {name:'stacked', viewport:{width:390,height:844}, theme:'light', motion:'reduce'},
 ];
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
@@ -27,6 +33,7 @@ async function lessonPage(context, slug) {
   let turns = 0;
   await page.route('**/api/tutor', route => route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+(++turns),citations:[],evidence:{turnId:'fixture-'+turns}}}));
   await page.goto(new URL('/topics/numbers-and-stats/'+slug, base).href);
+  await assertCell(page, cell);
   await page.locator('#widget-pane').waitFor();
   await page.waitForFunction(() => document.readyState === 'complete');
   await settle(page);
@@ -49,8 +56,7 @@ const browser = await chromium.launch({headless:true});
 try {
   for (const layout of layouts) {
     for (const {slug, change} of lessons) {
-      const context = await browser.newContext({viewport:layout.viewport, reducedMotion:'reduce'});
-      await context.addInitScript(theme => localStorage.setItem('diversify-theme', theme), layout.theme);
+      const context = await cellContext(browser, {viewport:layout.viewport, theme:layout.theme, motion:layout.motion});
       const t = await lessonPage(context, slug);
       const {page, button, panel} = t;
 
@@ -79,12 +85,17 @@ try {
       assert.equal(await button.getAttribute('aria-expanded'), 'false');
       assert.equal(await t.top.getAttribute('inert'), null);
       if (box.x > column.x + 40) {
-        // Side by side, a click on the dimmed Widget column beside the panel closes it without scrolling.
+        // Where the panel is narrower than the Widget column (side by side, or stacked in a wide window),
+        // a click on the dimmed column beside it closes it without scrolling. Stacked, opening the panel
+        // has already scrolled it into view.
         await button.click();
         await panel.waitFor();
-        await page.mouse.click(column.x + 20, column.y + 200);
+        await page.waitForFunction(() => new Promise(resolve => { const y = scrollY; requestAnimationFrame(() => requestAnimationFrame(() => resolve(scrollY === y))); }));
+        const scrolled = await page.evaluate(() => window.scrollY);
+        const sheet = await panel.locator(':scope > div').boundingBox();
+        await page.mouse.click(column.x + 20, sheet.y + 200);
         await panel.waitFor({state:'hidden'});
-        assert.equal(await page.evaluate(() => window.scrollY), 0);
+        assert.equal(await page.evaluate(() => window.scrollY), scrolled, 'closing by a click beside the panel does not scroll');
         assert.equal(await t.focused(), 'saved-notes');
       }
 
@@ -157,13 +168,13 @@ try {
       assert.notDeepEqual(oldest, newest);
       assert.deepEqual(t.errors, [], 'no console errors');
       await context.close();
-      console.log(slug, layout.name, 'Saved notes panel passed');
+      console.log(slug, layout.name, 'Saved notes panel passed', `(${cellName({viewport:layout.viewport, theme:layout.theme, motion:layout.motion})})`);
     }
   }
 
   // Two tabs of one Lesson: a note deleted in one stays deleted in the other, and a
   // note pinned in the other a moment earlier is kept.
-  const shared = await browser.newContext();
+  const shared = await cellContext(browser, cell);
   const a = await lessonPage(shared, 'company-accounts');
   const b = await lessonPage(shared, 'company-accounts');
   await a.top.getByRole('button',{name:'Pin this view'}).click();
@@ -188,10 +199,10 @@ try {
   assert.equal(await a.count(), 2);
   assert.equal((await b.stored()).length, 2);
   await shared.close();
-  console.log('two tabs passed');
+  console.log('two tabs passed', `(${cellName(cell)})`);
 
   // At fifty notes, deleting one lets the learner pin again.
-  const full = await browser.newContext();
+  const full = await cellContext(browser, cell);
   const keys = ['inventory','cash-and-equivalents','other-assets','total-assets','total-liabilities','total-equity','total-liabilities-and-equity'];
   const fifty = keys.flatMap((first,index) => keys.slice(index+1).flatMap(second => [['2026'],['2025'],['2025','2026']].map(years => ({
     selection:{kind:'composed',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',blocks:[{kind:'statement-lines',statement:'balance',lines:[first,second],years}]},
@@ -212,10 +223,10 @@ try {
   await f.bottom.getByRole('heading',{name:'Pinned view'}).waitFor();
   assert.equal(await f.count(), 50);
   await full.close();
-  console.log('company-accounts fifty notes passed');
+  console.log('company-accounts fifty notes passed', `(${cellName(cell)})`);
 
   // Other Lessons have no Saved notes button.
-  const other = await browser.newContext();
+  const other = await cellContext(browser, cell);
   const page = await other.newPage();
   for (const path of ['/topics/numbers-and-stats/reading-profit', '/topics/basics-of-finance/present-value']) {
     await page.goto(new URL(path, base).href);
@@ -223,5 +234,5 @@ try {
     assert.equal(await page.getByRole('button',{name:/Saved notes/}).count(), 0, `${path} has no Saved notes button`);
   }
   await other.close();
-  console.log('other Lessons passed');
+  console.log('other Lessons passed', `(${cellName(cell)})`);
 } finally { await browser.close(); }

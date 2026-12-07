@@ -93,7 +93,7 @@ async function worker() {
   while (next < runs.length) {
     const result = await runOne(runs[next++]);
     results.push(result);
-    console.log(`${result.passed ? 'PASS' : 'FAIL'}  ${result.name.padEnd(26)}  ${result.label.padEnd(18)}  ${result.seconds.toFixed(1)}s`);
+    console.log(`${result.passed ? 'PASS' : 'FAIL'}  ${result.name.padEnd(29)}  ${result.label.padEnd(18)}  ${result.seconds.toFixed(1)}s`);
     if (!result.passed) console.log(result.output.split('\n').slice(-OUTPUT_TAIL_LINES).map((line) => `      ${line}`).join('\n'));
   }
 }
