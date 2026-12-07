@@ -28,17 +28,26 @@
   color: var(--wb-muted);
 }
 
-/* Balance check: the equation in figures, then two bars of equal length. */
-.equation {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.35rem 0.75rem;
+/* Block tables keep each figure on one line; the table region scrolls instead. */
+.figures {
+  overflow-wrap: normal;
 }
 
-.figure {
+.figures td {
+  white-space: nowrap;
+}
+
+/* Balance check: the equation as a sum, then two bars of equal length. */
+.sum {
   display: grid;
-  gap: 0.1rem;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  gap: 0.35rem 0.5rem;
+  align-items: baseline;
+  max-inline-size: 32rem;
+}
+
+.sumLine {
+  display: contents;
 }
 
 .figureLabel {
@@ -50,16 +59,46 @@
   color: var(--wb-muted);
 }
 
+.swatch {
+  display: inline-block;
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  margin-inline-end: 0.3rem;
+  border-radius: 2px;
+  background: var(--part);
+}
+
+.sumLine[data-part="assets"],
+.assets {
+  --part: var(--wb-accent);
+}
+
+.sumLine[data-part="liabilities"],
+.liabilities {
+  --part: var(--wb-edge);
+}
+
+.sumLine[data-part="equity"],
+.equity {
+  --part: var(--chart-2, var(--wb-accent));
+}
+
 .figureValue,
 .operator {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--wb-ink);
+}
+
+.figureValue {
+  text-align: end;
 }
 
 .operator {
   color: var(--wb-muted);
+  text-align: center;
 }
 
 .balanceBars {
@@ -78,19 +117,15 @@
   border-radius: 2px;
 }
 
-.assets {
+.assets,
+.equity {
   flex: 1;
-  background: var(--wb-accent);
+  background: var(--part);
 }
 
 .liabilities {
   flex: 0 0 var(--liabilities-share);
-  background: var(--wb-edge);
-}
-
-.equity {
-  flex: 1;
-  background: var(--chart-2, var(--wb-accent));
+  background: var(--part);
 }
 
 .checkLine {
@@ -111,6 +146,7 @@
 }
 
 @media (forced-colors: active) {
+  .swatch,
   .bar > span,
   .walk [data-tone] span:empty {
     background: CanvasText;

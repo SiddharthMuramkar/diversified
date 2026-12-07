@@ -62,7 +62,7 @@ function LinesTable({ caption, columns, children }: { caption: string; columns: 
   const captionId = useId();
   return (
     <div className={styles.tableWrap} role="region" aria-labelledby={captionId} tabIndex={0}>
-      <table className={styles.statementTable}>
+      <table className={`${styles.statementTable} ${blockStyles.figures}`}>
         <caption id={captionId}>{caption}</caption>
         <thead>
           <tr>
@@ -117,11 +117,13 @@ export function YearCompareBlock(block: { statement: TrentStatementKey; lines: r
   );
 }
 
-function Figure({ figure }: { figure: BlockFigure }) {
+/** One line of the sum: its operator, its label keyed to its bar, and its figure. */
+function SumLine({ operator, part, figure }: { operator: "" | "=" | "+"; part: "assets" | "liabilities" | "equity"; figure: BlockFigure }) {
   return (
-    <div className={blockStyles.figure}>
+    <div className={blockStyles.sumLine} data-part={part}>
+      <span className={blockStyles.operator} aria-hidden="true">{operator}</span>
       <span className={blockStyles.figureLabel}>
-        <span>{figure.label}</span>
+        <span><span className={blockStyles.swatch} aria-hidden="true" />{figure.label}</span>
         <span className={styles.kindTag} data-kind={figure.kind}>{figure.kind === "reported" ? "Reported" : "Derived"}</span>
       </span>
       <span className={blockStyles.figureValue}>{figure.display}</span>
@@ -135,12 +137,10 @@ export function BalanceCheckBlock({ year }: { year: TrentYear }) {
   const liabilitiesShare = (100 * view.liabilities.valueCentiCrore) / view.liabilitiesPlusEquity.valueCentiCrore;
   return (
     <Block title="Balance check" meta={`${view.periodLabel} · ${view.scope} · ${view.unit}`} sources={[view.source]}>
-      <div className={blockStyles.equation}>
-        <Figure figure={view.assets} />
-        <span className={blockStyles.operator} aria-hidden="true">=</span>
-        <Figure figure={view.liabilities} />
-        <span className={blockStyles.operator} aria-hidden="true">+</span>
-        <Figure figure={view.equity} />
+      <div className={blockStyles.sum}>
+        <SumLine operator="" part="assets" figure={view.assets} />
+        <SumLine operator="=" part="liabilities" figure={view.liabilities} />
+        <SumLine operator="+" part="equity" figure={view.equity} />
       </div>
       <div className={blockStyles.balanceBars} aria-hidden="true">
         <span className={blockStyles.bar}><span className={blockStyles.assets} /></span>
@@ -163,7 +163,7 @@ export function CashWalkBlock({ year }: { year: TrentYear }) {
     <Block title="Cash walk" sources={[view.sources.cashFlow, view.sources.balanceSheet]}>
       <div className={blockStyles.walk}>
         <Waterfall
-          caption={`Cash walk · ${view.periodLabel} · ${view.unit}`}
+          caption={`${view.periodLabel} · ${view.scope} · ${view.unit}`}
           steps={view.steps.map(({ label, valueCentiCrore, kind }) => ({ label, value: valueCentiCrore, kind }))}
           format={(value) => formatCroreNumber(value)}
         />

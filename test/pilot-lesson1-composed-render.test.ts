@@ -72,7 +72,7 @@ test('the balance check shows assets = liabilities + equity for the Widget year'
 test('the cash walk steps from opening to closing cash and reconciles to balance-sheet cash', async () => {
   const html2025 = await render([{ kind: 'cash-walk' }], { year: '2025' });
   const words2025 = text(html2025);
-  assert.match(words2025, /Cash walk · Year ended 31 March 2025 · ₹ crore/);
+  assert.match(words2025, /Cash walk Year ended 31 March 2025 · Consolidated · Audited · ₹ crore/);
   for (const [label, amount] of [
     ['Opening cash', '294.55'], ['Operating activities', '\\+1,660.90'], ['Investing activities', '−923.67'],
     ['Financing activities', '−693.67'], ['Exchange effect', '−0.04'], ['Cash taken over on acquisition', '\\+0.40'], ['Closing cash', '338.47'],
