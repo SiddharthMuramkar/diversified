@@ -183,7 +183,16 @@ export default function PilotTutorComposer({ state, submit, retry, lessonId }: T
           required
           rows={2}
         />
-        <button type="submit" className={styles.ask} disabled={state.sending || !draft.trim()}>
+        {/* Unavailable while the Tutor answers or the draft is empty, but never `disabled`:
+            a disabled button drops the keyboard focus it holds to the page. */}
+        <button
+          type="submit"
+          className={styles.ask}
+          aria-disabled={state.sending || !draft.trim()}
+          onClick={(event) => {
+            if (state.sending || !draft.trim()) event.preventDefault();
+          }}
+        >
           {state.notice && state.pending ? "Ask new question" : "Ask Tutor"}
         </button>
       </form>

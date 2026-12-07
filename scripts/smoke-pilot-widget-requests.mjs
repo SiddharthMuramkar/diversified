@@ -97,10 +97,17 @@ try {
     const opening = await selected(top);
 
     // 1. Fold-in: the Tutor opens a pane below while the learner types. Focus and the draft stay put.
-    await ask('I have no idea what this means');
+    // Sent by keyboard: "Ask Tutor" cannot send again while the Tutor answers, but keeps focus.
+    await textbox.fill('I have no idea what this means');
+    await textbox.press('Tab');
+    await page.keyboard.press('Enter');
+    await top.getByText(/Tutor is answering/).waitFor();
     assert.deepEqual(sent[0].paneSummary.panes.map(pane=>[pane.pane,pane.view,pane.changed]),[['top','live',false]]);
     assert(!('askedAt' in sent[0]),'the browser-only mark is never posted');
-    await top.getByText(/Tutor is answering/).waitFor();
+    assert.deepEqual(await page.evaluate(()=>[document.activeElement?.textContent,document.activeElement?.getAttribute('aria-disabled')]),['Ask Tutor','true'],
+      'focus stays on "Ask Tutor" while the Tutor answers');
+    await page.keyboard.press('Enter');
+    assert.equal(sent.length,1,'pressing it again sends nothing');
     await textbox.fill('An unsent follow-up');
     await textbox.focus();
     await released();
