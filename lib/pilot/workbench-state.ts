@@ -96,9 +96,10 @@ export type TutorEvent = TutorTurn & (
   | { readonly type: 'foldAway'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
   | { readonly type: 'invalid' }
   | { readonly type: 'suggestPin'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
+) | {
   /** A completed reply that asked for no change to the panes. */
-  | { readonly type: 'answered' }
-);
+  readonly type: 'answered';
+};
 
 /** A pane as events name it: `selectPanes(state)[n].key`. A key stays with its pane when it moves up. */
 export type PaneKey = string;
@@ -304,8 +305,8 @@ function compiles(selection: PreparedSelection): boolean {
  * workspace request (nothing else in it is read), else its request, checked against the
  * pane summary that was sent with the question. */
 export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: TutorQuestion): TutorEvent {
+  if (reply.workspaceRequest === undefined) return { type: 'answered' };
   const turn: TutorTurn = { turnId: reply.evidence.turnId, question: asked.question, askedAt: asked.askedAt ? asked.askedAt as unknown as Mark : null };
-  if (reply.workspaceRequest === undefined) return { type: 'answered', ...turn };
   const summary = asked.paneSummary ?? EMPTY_PANE_SUMMARY;
   const request = parseWorkspaceRequest(lessonId, reply.workspaceRequest, summary);
   if (!request) return { type: 'invalid', ...turn };

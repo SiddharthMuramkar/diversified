@@ -722,6 +722,8 @@ test('a reply that carries no workspace request changes no pane', () => {
   const answered = tutorRequestEvent(TUTOR_LESSON_ID, { evidence }, asked);
   assert.equal(answered?.type, 'answered');
   assert.equal(play(opening, answered!), opening, 'nothing changes');
+  const answerOnly = { answer: 'Consider when the statement measures the event.' } as unknown as Parameters<typeof tutorRequestEvent>[1];
+  assert.deepEqual(tutorRequestEvent(TUTOR_LESSON_ID, answerOnly, asked), { type: 'answered' }, 'nothing else in the reply is read');
   assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest: null, evidence }, asked)?.type, 'invalid', 'a request the server could not accept');
 });
 
