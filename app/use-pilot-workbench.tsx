@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { PilotLessonData } from "@/lib/pilot/lesson-data";
 import { motionView, planPaneMotion } from "@/lib/pilot/pane-motion";
@@ -23,9 +23,11 @@ import {
   type PanePosition,
   type SavedNote,
   type WidgetInputs,
+  type WidgetPaneView,
   type WorkbenchEvent,
   type WorkbenchState,
 } from "@/lib/pilot/workbench-state";
+import { widgetTitle } from "@/lib/pilot/pane-titles";
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import PilotCloseQuestion from "./pilot-close-question";
@@ -33,7 +35,8 @@ import { WIDGET_WORKSPACE_ID } from "./pilot-pane-ids";
 import PilotPaneFeedback from "./pilot-pane-feedback";
 import PilotPaneMarker from "./pilot-pane-marker";
 import type { SavedNotesPanelProps } from "./pilot-saved-notes-panel";
-import type { PilotStorageStatus } from "./pilot-workbench-shell";
+import type { PilotStorageStatus, ShellWidgetPane } from "./pilot-workbench-shell";
+import styles from "./pilot-workbench.module.css";
 import { focusPane, markPaneMotionFallback, paneTransitionsAvailable, paneUpdatePending, runPaneTransition, swapInPlace } from "./widget-pane-motion";
 
 const browserStorage = (): NotesStorage => window.localStorage;
@@ -191,6 +194,41 @@ export function usePilotWorkbench<T extends WidgetInputs>(lesson: PilotLessonDat
     );
   }
 
+  /** The open panes as the shell renders them. Each Lesson says how a pane's region is
+   * named, which Widget draws a pane, and what shows under a Pinned view beside a live
+   * pane (the live-versus-pinned comparison, when the two can be compared). */
+  function shellPanes({ retry, sending, regionLabel, widget, comparison }: {
+    retry: (question: string) => boolean;
+    sending: boolean;
+    regionLabel: (pane: WidgetPaneView<T>) => string;
+    widget: (pane: WidgetPaneView<T>) => ReactNode;
+    comparison: (pinned: WidgetPaneView<T>, live: WidgetPaneView<T>) => ReactNode;
+  }): ShellWidgetPane[] {
+    const panes = selectPanes(state);
+    return panes.map((pane) => {
+      const other = panes.find((candidate) => candidate.key !== pane.key);
+      return {
+        key: pane.key,
+        position: pane.position,
+        view: pane.view,
+        widgetTitle: widgetTitle(pane.selection),
+        regionLabel: regionLabel(pane),
+        feedback: feedback(pane.position, retry, sending),
+        renderKey: pane.renderKey,
+        ...(pane.view === "live" && { onPin: () => dispatch({ type: "pin", pane: pane.key }), pinLabel: pane.pinActionLabel }),
+        onClose: () => dispatch({ type: "close", pane: pane.key }),
+        onRendered: () => dispatch({ type: "rendered", pane: pane.key }),
+        onRenderFailure: () => dispatch({ type: "renderFailed", pane: pane.key }),
+        children: pane.view === "live" ? widget(pane) : (
+          <div className={styles.pinnedStack}>
+            {widget(pane)}
+            {other?.view === "live" && comparison(pane, other)}
+          </div>
+        ),
+      };
+    });
+  }
+
   /** The marker beside the Tutor message of `turnId`, if that message changed a pane or
    * asked about one, with Undo when it replaced or folded away a pane by itself. */
   function marker(turnId: string | undefined) {
@@ -232,6 +270,7 @@ export function usePilotWorkbench<T extends WidgetInputs>(lesson: PilotLessonDat
     } satisfies SavedNotesPanelProps,
     receive,
     feedback,
+    shellPanes,
     marker,
     closeQuestion,
     edit: (pane: PaneKey, inputs: T) => dispatch({ type: "edit", pane, inputs }),

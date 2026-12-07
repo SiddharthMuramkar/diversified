@@ -21,7 +21,6 @@ import {
 import { describeStatementComparison, type StatementWidgetInputs } from "@/lib/pilot/statement-widget";
 import { isStatementComposition, type ComposedStatementInputs } from "@/lib/pilot/statement-composition";
 import { PILOT_LESSON1 } from "@/lib/pilot/lesson-data";
-import { widgetTitle } from "@/lib/pilot/pane-titles";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
@@ -29,7 +28,6 @@ import PilotStatementWidget, { PilotComposedStatementWidget } from "./pilot-stat
 import PilotWorkbenchShell, {
   PinnedViewComparison,
   usePilotAssessmentProgress,
-  type ShellWidgetPane,
 } from "./pilot-workbench-shell";
 import styles from "./pilot-workbench.module.css";
 
@@ -103,43 +101,28 @@ export default function PilotLesson1Workspace({
     ) : <PilotStatementWidget inputs={inputs} variant="pinned" />;
   }
 
-  const panes = workbench.panes.map((pane): ShellWidgetPane => {
-    const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
+  const panes = workbench.shellPanes({
+    retry: conversation.submit,
+    sending,
+    regionLabel: (pane) => pane.view === "pinned" ? "Pinned financial statement view"
+      : isStatementComposition(pane.selection) ? "Composed financial statement Widget" : "Prepared financial statement Widget",
+    widget: widgetFor,
     // The live-versus-pinned comparison reads two statement views; a Composed Widget on either side has none.
-    const comparison = pane.view === "pinned" && other?.view === "live" && "statement" in pane.inputs && "statement" in other.inputs
-      ? describeStatementComparison(other.inputs, pane.inputs)
-      : null;
-    const composed = isStatementComposition(pane.selection);
-    return {
-      key: pane.key,
-      position: pane.position,
-      view: pane.view,
-      widgetTitle: widgetTitle(pane.selection),
-      regionLabel: pane.view === "pinned" ? "Pinned financial statement view"
-        : composed ? "Composed financial statement Widget" : "Prepared financial statement Widget",
-      feedback: workbench.feedback(pane.position, conversation.submit, sending),
-      renderKey: pane.renderKey,
-      ...(pane.view === "live" && { onPin: () => workbench.pin(pane.key), pinLabel: pane.pinActionLabel }),
-      onClose: () => workbench.close(pane.key),
-      onRendered: () => workbench.rendered(pane.key),
-      onRenderFailure: () => workbench.renderFailed(pane.key),
-      children: pane.view === "live" ? widgetFor(pane) : (
-        <div className={styles.pinnedStack}>
-          {widgetFor(pane)}
-          {comparison && (
-            <PinnedViewComparison
-              comparison={{
-                direction: comparison.direction,
-                summary: comparison.summary,
-                deltaLabel: comparison.deltaFormatted
-                  ? `Change: ${comparison.deltaFormatted}`
-                  : `Live: ${comparison.liveFigure.formatted} · Pinned: ${comparison.pinnedFigure.formatted}`,
-              }}
-            />
-          )}
-        </div>
-      ),
-    };
+    comparison: (pinned, live) => {
+      if (!("statement" in pinned.inputs) || !("statement" in live.inputs)) return null;
+      const comparison = describeStatementComparison(live.inputs, pinned.inputs);
+      return (
+        <PinnedViewComparison
+          comparison={{
+            direction: comparison.direction,
+            summary: comparison.summary,
+            deltaLabel: comparison.deltaFormatted
+              ? `Change: ${comparison.deltaFormatted}`
+              : `Live: ${comparison.liveFigure.formatted} · Pinned: ${comparison.pinnedFigure.formatted}`,
+          }}
+        />
+      );
+    },
   });
 
   return (
