@@ -17,7 +17,11 @@ import {
   type Lesson2Progress,
   type Lesson2Submission,
 } from "@/lib/pilot/lesson2-assessment";
-import { describeSaleTimingComparison, type SaleTimingWidgetInputs } from "@/lib/pilot/sale-timing-widget";
+import {
+  PREPARED_SALE_TIMING_WIDGET_ID,
+  describeSaleTimingComparison,
+  type SaleTimingWidgetInputs,
+} from "@/lib/pilot/sale-timing-widget";
 import { PILOT_LESSON2 } from "@/lib/pilot/lesson-data";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
@@ -78,7 +82,8 @@ export default function PilotLesson2Workspace({
   const panes = workbench.panes.map((pane): ShellWidgetPane => {
     const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
     const comparison = pane.view === "pinned" && other?.view === "live" ? describeSaleTimingComparison(other.inputs, pane.inputs) : null;
-    const composition = pane.selection.kind === "composed" ? pane.selection : undefined;
+    const { selection } = pane;
+    const composition = selection.kind === "composed" && selection.widgetId === PREPARED_SALE_TIMING_WIDGET_ID ? selection : undefined;
     return {
       key: pane.key,
       position: pane.position,

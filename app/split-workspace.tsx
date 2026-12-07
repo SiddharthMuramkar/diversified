@@ -141,9 +141,7 @@ export default function SplitWorkspace({
 
   return (
     <>
-      <header className="lesson-rail">
-        <div className="lesson-rail-title">{heading}</div>
-      </header>
+      {heading}
       <div className="lesson-frame">
         <div ref={layout} className="lesson-layout" style={sizeStyle}>
           <section className="lesson-pane" id="tutor-pane" aria-labelledby="tutor-pane-title">

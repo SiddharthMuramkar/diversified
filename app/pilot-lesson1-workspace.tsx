@@ -19,11 +19,12 @@ import {
   type Lesson1Submission,
 } from "@/lib/pilot/lesson1-assessment";
 import { describeStatementComparison, type StatementWidgetInputs } from "@/lib/pilot/statement-widget";
+import { isStatementComposition, type ComposedStatementInputs } from "@/lib/pilot/statement-composition";
 import { PILOT_LESSON1 } from "@/lib/pilot/lesson-data";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
-import PilotStatementWidget from "./pilot-statement-widget";
+import PilotStatementWidget, { PilotComposedStatementWidget } from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
   PinnedViewComparison,
   usePilotAssessmentProgress,
@@ -37,7 +38,7 @@ export default function PilotLesson1Workspace({
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   // Widget panes and Pinned views are in memory only, never written to assessment progress.
-  const workbench = usePreparedWidget<StatementWidgetInputs>(PILOT_LESSON1);
+  const workbench = usePreparedWidget<StatementWidgetInputs | ComposedStatementInputs>(PILOT_LESSON1);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -74,31 +75,58 @@ export default function PilotLesson1Workspace({
   }
 
   const { sending } = conversation.state;
+  type Pane = (typeof workbench.panes)[number];
+
+  /** A Composed Widget or the Prepared statements Widget, live or as a Pinned view. */
+  function widgetFor(pane: Pane) {
+    const { key, inputs, selection } = pane;
+    const live = pane.view === "live";
+    if (isStatementComposition(selection) && "year" in inputs) {
+      return live ? (
+        <PilotComposedStatementWidget
+          selection={selection}
+          inputs={inputs}
+          onYearChange={(year) => workbench.edit(key, { year })}
+          pinActionLabel={pane.pinActionLabel}
+          onPin={() => workbench.pin(key)}
+          onReset={() => workbench.edit(key, pane.resetInputs)}
+        />
+      ) : <PilotComposedStatementWidget selection={selection} inputs={inputs} variant="pinned" />;
+    }
+    if (!("statement" in inputs)) return null;
+    return live ? (
+      <PilotStatementWidget
+        annotation={pane.annotation}
+        inputs={inputs}
+        onPatch={(patch) => workbench.edit(key, { ...inputs, ...patch })}
+        pinActionLabel={pane.pinActionLabel}
+        onPin={() => workbench.pin(key)}
+        onReset={() => workbench.edit(key, pane.resetInputs)}
+      />
+    ) : <PilotStatementWidget inputs={inputs} variant="pinned" />;
+  }
+
   const panes = workbench.panes.map((pane): ShellWidgetPane => {
     const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
-    const comparison = pane.view === "pinned" && other?.view === "live" ? describeStatementComparison(other.inputs, pane.inputs) : null;
+    // The live-versus-pinned comparison reads two statement views; a Composed Widget on either side has none.
+    const comparison = pane.view === "pinned" && other?.view === "live" && "statement" in pane.inputs && "statement" in other.inputs
+      ? describeStatementComparison(other.inputs, pane.inputs)
+      : null;
+    const composed = isStatementComposition(pane.selection);
     return {
       key: pane.key,
       position: pane.position,
       view: pane.view,
-      regionLabel: pane.view === "pinned" ? "Pinned financial statement view" : "Prepared financial statement Widget",
+      regionLabel: pane.view === "pinned" ? "Pinned financial statement view"
+        : composed ? "Composed financial statement Widget" : "Prepared financial statement Widget",
       feedback: workbench.feedback(pane.position, conversation.submit, sending),
       renderKey: pane.renderKey,
       onClose: () => workbench.close(pane.key),
       onRendered: () => workbench.rendered(pane.key),
       onRenderFailure: () => workbench.renderFailed(pane.key),
-      children: pane.view === "live" ? (
-        <PilotStatementWidget
-          annotation={pane.annotation}
-          inputs={pane.inputs}
-          onPatch={(patch) => workbench.edit(pane.key, { ...pane.inputs, ...patch })}
-          pinActionLabel={pane.pinActionLabel}
-          onPin={() => workbench.pin(pane.key)}
-          onReset={() => workbench.edit(pane.key, pane.resetInputs)}
-        />
-      ) : (
+      children: pane.view === "live" ? widgetFor(pane) : (
         <div className={styles.pinnedStack}>
-          <PilotStatementWidget inputs={pane.inputs} variant="pinned" />
+          {widgetFor(pane)}
           {comparison && (
             <PinnedViewComparison
               comparison={{

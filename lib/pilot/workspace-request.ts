@@ -14,14 +14,16 @@ import {
   type PreparedSelection,
 } from './prepared-request';
 import { saleTimingWidgetInputsSchema, type SaleTimingWidgetInputs } from './sale-timing-widget';
+import { compositionShowsYear, isStatementComposition, type ComposedStatementInputs } from './statement-composition';
 import { statementWidgetInputsSchema, type StatementWidgetInputs } from './statement-widget';
+import { statementYears } from './widget-contract';
 
 /** The Lesson workspace has at most two Widget panes, top then bottom. */
 export const panePositions = ['top', 'bottom'] as const;
 export type PanePosition = (typeof panePositions)[number];
 const pane = z.enum(panePositions);
 
-export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs;
+export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
 
 /** One action per turn. `open` defaults to the bottom pane. */
 export type WorkspaceRequest =
@@ -90,10 +92,19 @@ export function parseWorkspaceRequest(lessonId: string, raw: unknown, summary: P
   return parsed.data;
 }
 
+/** A Lesson 1 Composed Widget's committed input: the year its balance check and cash walk show. */
+const composedStatementInputsSchema = z.strictObject({ year: z.enum(statementYears).nullable() });
+
 function inputsSchema(lessonId: string): z.ZodType<WidgetInputs> {
-  return lessonId === TUTOR_LESSON_ID ? statementWidgetInputsSchema
+  return lessonId === TUTOR_LESSON_ID ? z.union([statementWidgetInputsSchema, composedStatementInputsSchema])
     : lessonId === TUTOR_LESSON2_ID ? saleTimingWidgetInputsSchema
     : z.never();
+}
+
+/** The inputs belong to the selection's Widget: a year exactly where a Lesson 1 composition shows one. */
+function inputsFit(selection: PreparedSelection, inputs: WidgetInputs): boolean {
+  if (!isStatementComposition(selection)) return !('year' in inputs);
+  return 'year' in inputs && (inputs.year !== null) === compositionShowsYear(selection);
 }
 
 /** A strict pane summary for this Lesson, or null. Panes are top then bottom;
@@ -106,8 +117,9 @@ export function parsePaneSummary(lessonId: string, raw: unknown): PaneSummary | 
     inputs: inputsSchema(lessonId),
     changed: z.boolean(),
     annotation: annotationTarget.nullable(),
-  }).refine(({ view, selection, inputs, annotation }) => annotation === null ||
-    (lessonId === TUTOR_LESSON_ID && view === 'live' && selection.kind === 'prepared' && annotationVisible(inputs, annotation)));
+  }).refine(({ selection, inputs }) => inputsFit(selection, inputs))
+    .refine(({ view, selection, inputs, annotation }) => annotation === null ||
+      (lessonId === TUTOR_LESSON_ID && view === 'live' && selection.kind === 'prepared' && annotationVisible(inputs, annotation)));
   const schema = z.strictObject({
     panes: z.array(entry).max(panePositions.length),
     closed: z.array(selectionSchema(lessonId)).max(MAX_CLOSED_IN_SUMMARY),

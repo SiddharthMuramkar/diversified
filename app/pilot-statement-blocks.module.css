@@ -1,0 +1,160 @@
+/* Lesson 1 Composed Widget blocks. They sit inside the pilot Widget card and
+   use its --wb-* tokens; tables, tags and buttons come from
+   pilot-workbench.module.css. */
+
+.block {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid var(--wb-line);
+}
+
+.blockHeader {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--wb-ink);
+}
+
+.blockSource {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--wb-muted);
+}
+
+/* Block tables keep each figure on one line; the table region scrolls instead. */
+.figures {
+  overflow-wrap: normal;
+}
+
+.figures td {
+  white-space: nowrap;
+}
+
+/* Balance check: the equation as a sum, then two bars of equal length. */
+.sum {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  gap: 0.35rem 0.5rem;
+  align-items: baseline;
+  max-inline-size: 32rem;
+}
+
+.sumLine {
+  display: contents;
+}
+
+.figureLabel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+  color: var(--wb-muted);
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  margin-inline-end: 0.3rem;
+  border-radius: 2px;
+  background: var(--part);
+}
+
+.sumLine[data-part="assets"],
+.assets {
+  --part: var(--wb-accent);
+}
+
+.sumLine[data-part="liabilities"],
+.liabilities {
+  --part: var(--wb-edge);
+}
+
+.sumLine[data-part="equity"],
+.equity {
+  --part: var(--chart-2, var(--wb-accent));
+}
+
+.figureValue,
+.operator {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--wb-ink);
+}
+
+.figureValue {
+  text-align: end;
+}
+
+.operator {
+  color: var(--wb-muted);
+  text-align: center;
+}
+
+.balanceBars {
+  display: grid;
+  gap: 0.3rem;
+  max-inline-size: 32rem;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  block-size: 0.6rem;
+}
+
+.bar > span {
+  border-radius: 2px;
+}
+
+.assets,
+.equity {
+  flex: 1;
+  background: var(--part);
+}
+
+.liabilities {
+  flex: 0 0 var(--liabilities-share);
+  background: var(--part);
+}
+
+.checkLine {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-ink);
+}
+
+/* Cash walk: the shared signed waterfall, coloured from the workbench tokens
+   because pilot panes have no .widget-shell to supply its palette. */
+.walk {
+  --widget-primary: var(--wb-accent);
+  --widget-reference: var(--chart-2, var(--wb-edge));
+  --widget-gain: var(--wb-gain);
+  --widget-loss: var(--wb-loss);
+  min-inline-size: 0;
+}
+
+@media (forced-colors: active) {
+  .swatch,
+  .bar > span,
+  .walk [data-tone] span:empty {
+    background: CanvasText;
+  }
+
+  .bar > span + span {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}

@@ -170,7 +170,7 @@ test('composed event order, timeline and receivable readout render app-owned res
     blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},
       {kind:'group',children:[{kind:'timeline'},{kind:'readout',output:'receivable',unit:'₹'}]}],
   });
-  assert.ok(composition?.kind==='composed');
+  assert.ok(composition?.kind==='composed' && composition.widgetId==='trent-sale-cutoff-order');
   for (const [scenarioId,expected] of [
     ['delivery-31-mar-payment-2-apr','₹100'],
     ['delivery-31-mar-payment-30-mar','₹0'],

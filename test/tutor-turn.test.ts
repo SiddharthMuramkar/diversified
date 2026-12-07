@@ -124,6 +124,34 @@ test('no eligible passage explains the limit without calling the provider', asyn
   assert.ok(!calls.includes('generate'));
 });
 
+test('the pane summary carries a Lesson 1 Composed Widget with its year, and inputs must fit their Widget', async () => {
+  const walk = {
+    kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', year: '2026',
+    blocks: [{ kind: 'cash-walk' }],
+  };
+  const compare = { kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', blocks: [{ kind: 'year-compare', statement: 'cash', lines: ['opening-cash'] }] };
+  let seen: unknown;
+  const { deps } = fakeDeps({ generate: async (request) => { seen = request.workspace; return fakeDeps().deps.generate(request); } });
+  const composedPane = statementPane('bottom', { selection: walk, inputs: { year: '2025' }, changed: true });
+  const accepted = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary: summaryOf(statementPane('top'), composedPane) });
+  assert.equal(accepted.status, 'completed');
+  assert.deepEqual((seen as { panes: unknown[] }).panes[1], composedPane);
+
+  for (const pane of [
+    statementPane('top', { selection: walk }),
+    statementPane('top', { inputs: { year: '2026' } }),
+    statementPane('top', { selection: walk, inputs: { year: null } }),
+    statementPane('top', { selection: compare, inputs: { year: '2026' } }),
+    statementPane('top', { selection: walk, inputs: { year: '2024' } }),
+    statementPane('top', { selection: walk, inputs: { year: '2026' }, annotation: { statement: 'cash', line: 'closing-cash', year: '2026' } }),
+  ]) {
+    const rejected = await runTutorTurn(fakeDeps().deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary: summaryOf(pane) });
+    assert.equal(rejected.status, 'invalid_request', JSON.stringify(pane));
+  }
+  const compared = await runTutorTurn(fakeDeps().deps, { lessonId: 'company-accounts', question: 'What stock did Trent hold?', paneSummary: summaryOf(statementPane('top', { selection: compare, inputs: { year: null } })) });
+  assert.equal(compared.status, 'completed', 'a composition with no year to switch sends a null year');
+});
+
 test('a validated pane summary reaches the model; an invalid one stops before paid work', async () => {
   let seen: unknown;
   const ok = fakeDeps({

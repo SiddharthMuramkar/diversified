@@ -28,6 +28,12 @@ import {
   type PreparedSelection,
 } from './prepared-request';
 import { buildComposedSaleTimingSpec } from './sale-timing-widget';
+import {
+  buildComposedStatementSpec,
+  composedStatementInputs,
+  describeStatementComposition,
+  isStatementComposition,
+} from './statement-composition';
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from './workbench';
 import {
   EMPTY_PANE_SUMMARY,
@@ -202,7 +208,8 @@ export type TutorQuestion = { readonly question: string; readonly paneSummary?: 
 /** Every selection a pane shows must compile to a Widget. */
 function compiles(selection: PreparedSelection): boolean {
   try {
-    if (selection.kind === 'composed') buildComposedSaleTimingSpec(selection);
+    if (isStatementComposition(selection)) buildComposedStatementSpec(selection, composedStatementInputs(selection));
+    else if (selection.kind === 'composed') buildComposedSaleTimingSpec(selection);
     return true;
   } catch {
     return false;
@@ -318,7 +325,8 @@ function asked(state: Data, turn: TutorTurn): Data {
 const keepLearnerOffer = (offer: Offer | null) => (offer?.turnId === null ? offer : null);
 
 const describe = (selection: PreparedSelection) =>
-  `${selection.kind === 'composed' ? 'a composed view of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
+  isStatementComposition(selection) ? `a composed view of ${describeStatementComposition(selection)}`
+  : `${selection.kind === 'composed' ? 'a composed view of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
 
 // ---- From the Tutor ----
 

@@ -3,6 +3,7 @@ import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from '../tutor/corpus';
 import type { StatementWidgetInputs } from './statement-widget';
 import { statementWidgetId, statementScenarioId, saleWidgetId, saleScenarioId, statementPresets, statementLines, statementYears, salePresets, saleReadouts, eventOrderBlock, saleReadoutUnit, maxCompositionLeaves, reviewedStatements } from './widget-contract';
 import type { SaleTimingWidgetInputs } from './sale-timing-widget';
+import { composedStatementInputs, isStatementComposition, statementCompositionKey, statementCompositionRequest, type ComposedStatementInputs, type StatementComposedSelection } from './statement-composition';
 
 const statement = z.enum(statementPresets);
 const salePreset = z.enum(salePresets);
@@ -28,19 +29,19 @@ const composedRequest = z.strictObject({
     identities.includes('event-order') && leaves.some(b=>b.kind==='readout');
 });
 export type ComposedSelection = z.infer<typeof composedRequest>;
-/** What a Widget pane shows: a Prepared Widget view or, in Lesson 2, a Composed Widget. */
-export type PreparedSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection;
+/** What a Widget pane shows: a Prepared Widget view or a Composed Widget of either Lesson. */
+export type PreparedSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection | StatementComposedSelection;
 
 /** The figure the Tutor points at: one reviewed statement line in one year. */
 export const annotationTarget = z.strictObject({statement,line,year:z.enum(statementYears)});
 export type AnnotationTarget = z.infer<typeof annotationTarget>;
 export type Annotation = AnnotationTarget;
-type Inputs = StatementWidgetInputs | SaleTimingWidgetInputs;
+type Inputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
 
 /** The selections a Widget pane may show in each pilot Lesson, one strict schema per Lesson.
  * A Lesson's new kind of selection is one more member of its union here. */
 export function selectionSchema(lesson: string): z.ZodType<PreparedSelection> {
-  return lesson===TUTOR_LESSON_ID ? statementRequest
+  return lesson===TUTOR_LESSON_ID ? z.union([statementRequest,statementCompositionRequest])
     : lesson===TUTOR_LESSON2_ID ? z.union([saleRequest,composedRequest])
     : z.never();
 }
@@ -64,12 +65,14 @@ export function annotationTargetExists(target: AnnotationTarget): boolean {
 
 /** The inputs a Widget opens with for a selection. */
 export function selectionInputs(selection: PreparedSelection): Inputs {
+  if (isStatementComposition(selection)) return composedStatementInputs(selection);
   return selection.widgetId===statementWidgetId
     ? {statement:selection.preset,compareYears:false}
     : {scenarioId:selection.preset};
 }
 
 export function selectionKey(selection: PreparedSelection): string {
+  if (isStatementComposition(selection)) return statementCompositionKey(selection);
   const key = (block: CompositionBlock): string => block.kind === 'group' ? `group(${block.children.map(key).join(',')})` : block.kind === 'readout' ? `readout:${block.output}` : block.kind;
   return [selection.kind, selection.widgetId, selection.scenarioId, selection.preset, ...(selection.kind === 'composed' ? selection.blocks.map(key) : [])].join('|');
 }
