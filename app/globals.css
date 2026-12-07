@@ -128,6 +128,9 @@
     --measure: 62ch;
     --tutor-measure: 58ch;
     --bar-height: 3.35rem;
+    /* Lesson pages: the site bar and the Lesson bar are one target-high row each. */
+    --lesson-site-bar-height: 2.75rem;
+    --lesson-bar-height: 2.75rem;
     --target: 2.75rem;
     --radius-control: 0.35rem;
     --radius-card: 0.65rem;
@@ -1852,6 +1855,172 @@
   @media (max-height: 26em) {
     .landing-section.split .landing-section-head {
       position: static;
+    }
+  }
+
+  /* ---- Lesson bar: one row at the top of every Lesson page ----
+     The breadcrumb trail ends in the Lesson title (the page's h1), then the
+     quiet position, minutes and status tag, then any controls the workspace
+     puts in the bar. The bar is its own container and wraps by its own width:
+     narrow, it stacks the trail, the title and the tag; from 50rem it is one
+     row, where the Topic crumbs shorten before the title wraps, and the title
+     is never cut. */
+  .lesson-bar {
+    container: lesson-bar / inline-size;
+    flex: none;
+  }
+
+  .lesson-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-16);
+    min-block-size: var(--lesson-bar-height);
+    padding-block-end: var(--space-8);
+  }
+
+  .lesson-bar-trail {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
+
+  /* Links carry their own inline padding, so the gaps are half the spacing. */
+  .lesson-bar-trail ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lesson-bar-trail li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .lesson-bar-trail li + li::before {
+    content: "›";
+    content: "›" / "";
+    flex: none;
+    inline-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .lesson-bar-trail li:last-child {
+    flex-basis: 100%;
+    min-inline-size: 0;
+  }
+
+  .lesson-bar-trail li:last-child::before {
+    content: none;
+  }
+
+  .lesson-bar-trail li > a {
+    display: block;
+    box-sizing: border-box;
+    min-inline-size: var(--target);
+    min-block-size: var(--target);
+    padding-inline: var(--space-4);
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-caption);
+    line-height: var(--target);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lesson-bar h1 {
+    min-inline-size: 0;
+    font: 650 clamp(0.9375rem, 0.86rem + 0.3cqi, 1.125rem) / 1.3 var(--font-mono);
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+
+  .lesson-bar h1 a {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-block-size: var(--target);
+    padding-inline: var(--space-4);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .lesson-bar-trail a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* The links fill the row between the sticky site bar and the panes, so their
+     focus rings sit inside them. */
+  .lesson-bar :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+
+  .lesson-bar .lesson-position {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    padding-inline: var(--space-4);
+  }
+
+  .lesson-bar-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-8);
+    margin-inline-start: auto;
+  }
+
+  @container lesson-bar (inline-size >= 50rem) {
+    .lesson-bar-row {
+      flex-wrap: nowrap;
+      padding-block-end: 0;
+    }
+
+    .lesson-bar-trail {
+      flex: 1 1 auto;
+    }
+
+    .lesson-bar-trail ol {
+      flex-wrap: nowrap;
+    }
+
+    /* The Topic crumb shortens first, down to one target wide, and keeps its
+       whole label as its name; then the title wraps. */
+    .lesson-bar-trail li:first-child {
+      flex: none;
+    }
+
+    .lesson-bar-trail li:not(:first-child) {
+      flex: 0 1000 auto;
+      /* separator, gap, and a link one target wide */
+      min-inline-size: calc(0.75rem + var(--space-4) + var(--target));
+    }
+
+    .lesson-bar-trail li:last-child {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+    }
+
+    .lesson-bar-trail li:last-child::before {
+      content: "›";
+      content: "›" / "";
+    }
+
+    .lesson-bar .lesson-position {
+      flex: none;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+
+    .lesson-bar-actions {
+      margin-inline-start: 0;
     }
   }
 
