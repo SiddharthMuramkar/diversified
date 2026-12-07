@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { selectionKey, selectionSchema, type WidgetSelection } from './widget-selection';
 import { describeStatementComposition, isStatementComposition, type StatementCompositionLeaf } from './statement-composition';
 import { resolveTrentStatementView } from './statement-widget';
-import { TRENT_ISSUER, type TrentStatementKey, type TrentYear } from './trent-accounts';
+import { fiscalYearLabels, TRENT_ISSUER, type TrentStatementKey, type TrentYear } from './trent-accounts';
 import { formatRupees, getHypotheticalSaleScenario, HYPOTHETICAL_ORDER_AMOUNT_RUPEES, TRENT_REVENUE_FILING } from './trent-revenue';
 import { capturePinSnapshot } from './workbench';
 import { reviewedStatements } from './widget-contract';
@@ -60,7 +60,6 @@ export type PinnedViewDescription = {
   readonly source: string;
 };
 
-const fiscalYear: Record<TrentYear, string> = { '2025': 'FY 2024–25', '2026': 'FY 2025–26' };
 const yearOrder = (a: TrentYear, b: TrentYear) => Number(a) - Number(b);
 
 /** "PDF p. 213" or "PDF pp. 213 and 215", from reviewed source labels. */
@@ -88,7 +87,7 @@ export function describePinnedView(selection: WidgetSelection, inputs: WidgetInp
     return {
       company: TRENT_ISSUER,
       shows: `Composed view: ${describeStatementComposition(selection)}`,
-      years: [...new Set(reads.flatMap((read) => read.years))].sort(yearOrder).map((shown) => fiscalYear[shown]),
+      years: [...new Set(reads.flatMap((read) => read.years))].sort(yearOrder).map((shown) => fiscalYearLabels[shown]),
       source: sourcePages(reads.flatMap((read) => read.statements).map((key) => reviewedStatements[key].sourceLabel)),
     };
   }
@@ -101,7 +100,7 @@ export function describePinnedView(selection: WidgetSelection, inputs: WidgetInp
     return {
       company: TRENT_REVENUE_FILING.issuer,
       shows: selection.kind === 'composed' ? `Composed view of the ${order}` : `${order[0].toUpperCase()}${order.slice(1)}`,
-      years: [fiscalYear['2026']],
+      years: [fiscalYearLabels['2026']],
       source: sourcePages([TRENT_REVENUE_FILING.sources.policy.label]),
     };
   }

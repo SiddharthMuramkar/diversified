@@ -12,6 +12,8 @@ import {
   TRENT_SCOPE,
   TRENT_UNIT,
   formatCroreNumber,
+  fiscalYearLabels,
+  shortStatementNames,
   type CentiCrore,
   type LineKind,
   type TrentStatementKey,
@@ -106,7 +108,6 @@ export function statementCompositionKey(selection: StatementComposedSelection): 
   return [selection.kind, selection.widgetId, selection.scenarioId, selection.year ?? '', ...selection.blocks.map(blockKey)].join('|');
 }
 
-const shortStatementNames = { balance: 'balance sheet', income: 'income statement', cash: 'cash flow' } as const;
 
 /** Plain words for the blocks, as in "a composed view of balance check and cash walk". */
 export function describeStatementComposition(selection: StatementComposedSelection): string {
@@ -287,11 +288,11 @@ const statementWording = {
     both: 'As at 31 March 2025 and 31 March 2026',
   },
   income: {
-    years: { '2025': 'FY 2024–25', '2026': 'FY 2025–26' },
+    years: fiscalYearLabels,
     both: 'Years ended 31 March 2025 and 31 March 2026',
   },
   cash: {
-    years: { '2025': 'FY 2024–25', '2026': 'FY 2025–26' },
+    years: fiscalYearLabels,
     both: 'Years ended 31 March 2025 and 31 March 2026',
   },
 } as const satisfies Record<TrentStatementKey, { years: Record<TrentYear, string>; both: string }>;

@@ -8,7 +8,7 @@ import {
   type BlockRow,
   type BlockSource,
 } from "@/lib/pilot/statement-composition";
-import { TRENT_ISSUER, TRENT_SCOPE, TRENT_UNIT, formatCroreNumber, type TrentStatementKey, type TrentYear } from "@/lib/pilot/trent-accounts";
+import { TRENT_ISSUER, TRENT_SCOPE, TRENT_UNIT, fiscalYearLabels, formatCroreNumber, statementNames, type TrentStatementKey, type TrentYear } from "@/lib/pilot/trent-accounts";
 import Waterfall from "./waterfall";
 import PilotWidgetHeading from "./pilot-widget-heading";
 import styles from "./pilot-workbench.module.css";
@@ -17,7 +17,6 @@ import blockStyles from "./pilot-statement-blocks.module.css";
 /** The Lesson 1 Composed Widget blocks. Each takes only reviewed line keys and
  * years; every figure comes from `lib/pilot/statement-composition.ts`. */
 
-const yearLabels: Record<TrentYear, string> = { "2025": "FY 2024–25", "2026": "FY 2025–26" };
 
 function Sources({ sources }: { sources: readonly BlockSource[] }) {
   return (
@@ -77,7 +76,6 @@ function LinesTable({ caption, columns, children }: { caption: string; columns: 
   );
 }
 
-const statementNames: Record<TrentStatementKey, string> = { balance: "Balance sheet", income: "Income statement", cash: "Cash flow statement" };
 
 /** Chosen reviewed lines of one statement, for one year or both. */
 export function StatementLinesBlock(block: { statement: TrentStatementKey; lines: readonly string[]; years: readonly TrentYear[] }) {
@@ -214,7 +212,7 @@ export function ComposedStatementFrame({
                 disabled={pinned}
                 onClick={() => onYearChange?.(option)}
               >
-                {yearLabels[option]}
+                {fiscalYearLabels[option]}
               </button>
             ))}
           </div>

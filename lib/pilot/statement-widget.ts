@@ -8,6 +8,7 @@ import {
   TRENT_INCOME_STATEMENT_CONSOLIDATED,
   formatCrore,
   formatCroreNumber,
+  statementNames,
   type LineKind,
   type TrentStatementKey,
   type TrentStatementRow,
@@ -30,11 +31,8 @@ export const DEFAULT_STATEMENT_WIDGET_INPUTS: StatementWidgetInputs = {
   compareYears: false,
 };
 
-export const statementOptions: readonly { value: TrentStatementKey; label: string }[] = [
-  { value: 'balance', label: 'Balance sheet' },
-  { value: 'income', label: 'Income statement' },
-  { value: 'cash', label: 'Cash flow statement' },
-];
+export const statementOptions: readonly { value: TrentStatementKey; label: string }[] =
+  (['balance', 'income', 'cash'] as const).map((value) => ({ value, label: statementNames[value] }));
 
 const blockLines = z.array(z.enum(statementLines)).min(1).max(maxBlockLines);
 const blockYear = z.enum(statementYears);
