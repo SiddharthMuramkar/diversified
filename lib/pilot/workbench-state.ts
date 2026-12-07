@@ -211,6 +211,8 @@ type Pending = {
 };
 
 type Data = {
+  /** What the Lesson opens with, top first; "Reopen Widget" falls back to the first. */
+  readonly opening: readonly PreparedSelection[];
   /** Top first; never more than two. */
   readonly panes: readonly Pane[];
   readonly nextId: number;
@@ -260,6 +262,7 @@ export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(les
     id: index + 1, content: live(selection), actedAt: 0, sourceTurnId: null, renderRevision: 0,
   }));
   return seal<T>({
+    opening: lesson.openingPanes,
     panes,
     nextId: panes.length + 1,
     clock: 0,
@@ -707,10 +710,18 @@ function undo(state: Data, event: EventOf<'undo'>): Data {
   }, { turnId: event.turnId, pane: at, outcome: 'undone' });
 }
 
-/** With every pane closed, the learner can bring back the last Widget they closed, as they left it. */
+/** With every pane closed, the learner can bring back the last Widget they closed, as they
+ * left it. When there is none (the Tutor folded their Widget away and they closed what was
+ * left), "Reopen Widget" opens the Lesson's opening pane, so it always reopens something. */
 function reopen(state: Data): Data {
+  if (state.panes.length > 0) return state;
   const pane = state.closed.at(-1);
-  if (state.panes.length > 0 || !pane) return state;
+  if (!pane) {
+    const [first] = state.opening;
+    if (!first) return state;
+    const clock = state.clock + 1;
+    return stage({ ...state, clock }, 0, live(first), { turnId: null, request: null }, { announcement: announce(state, 'Widget pane reopened.') });
+  }
   const reopened: Pane = { ...pane, actedAt: state.clock + 1 };
   return learnerAction(state, pane, 0, 'reopened', {
     panes: [reopened],

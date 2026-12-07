@@ -314,6 +314,26 @@ test('with every pane closed the learner reopens the last Widget they closed, as
   assert.deepEqual(selectOffer(offered)?.at, 'top', 'closing and reopening counts as a change');
 });
 
+test('"Reopen Widget" always reopens something: with no Widget the learner closed, the Lesson\'s opening pane', () => {
+  // The Tutor folds away the untouched top pane while a Pinned view is below; the learner then closes the Pinned view.
+  const opening = opened1();
+  const pinned = renderAll(play(opening, pin(opening, 'top')));
+  const folded = play(pinned, lesson1(pinned, 'turn-1', { action: 'fold-away', pane: 'top' }));
+  assert.deepEqual(shown(folded).map((pane) => pane.view), ['pinned']);
+  const none = play(folded, close(folded, 'top'));
+  assert.deepEqual(selectPanes(none), []);
+  assert.deepEqual(selectQuestionContext(none).paneSummary.closed, [], 'nothing the learner closed is a live Widget');
+
+  const reopened = play(none, { type: 'reopen' });
+  assert.deepEqual(shown(reopened), shown(opening), "the Lesson's opening pane, as the Lesson opens it");
+  assert.equal(selectPanes(reopened)[0].changed, false);
+  assert.equal(selectAnnouncement(reopened)?.text, 'Widget pane reopened.');
+  const late = play(reopened, lesson1(none, 'turn-2', open(statement('cash'))));
+  assert.deepEqual(shown(late).map((pane) => pane.selection), [statement('balance'), statement('cash')], 'a reply asked with no pane open adds its pane below');
+  const asked = play(reopened, lesson1(reopened, 'turn-2', replace('top', statement('cash'))));
+  assert.deepEqual(shown(asked).map((pane) => pane.selection), [statement('cash')], 'the reopened pane is untouched, so a later replace swaps it');
+});
+
 test('after a learner close, a later Tutor request for the same Widget becomes an offer', () => {
   const opening = opened1();
   const changed = play(opening, edit(opening, 'top', { statement: 'income', compareYears: true }));
