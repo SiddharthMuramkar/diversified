@@ -169,8 +169,7 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
   }, [lessonId]);
 
   function receive(payload: Extract<TutorTurnResult, { status: "completed" }>, request: TutorRequest) {
-    const event = tutorRequestEvent(lesson.lessonId, payload, request);
-    if (event) dispatch(event);
+    dispatch(tutorRequestEvent(lesson.lessonId, payload, request));
   }
 
   /** The messages for one pane; `top` also serves the "Widget closed" card. */

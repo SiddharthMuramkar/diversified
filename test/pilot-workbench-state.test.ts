@@ -715,16 +715,17 @@ test('each Lesson accepts only its own workspace requests', () => {
   assert.equal(selectRequestOutcome(play(accounts, lesson1(accounts, 'turn-1', open(composed('delivery-31-mar-payment-2-apr', receivable))))), 'invalid');
 });
 
-test('a reply that carries no workspace request is not an event', () => {
-  const asked = { question: 'Why?', ...selectQuestionContext(opened1()) };
+test('a reply that carries no workspace request changes no pane', () => {
+  const opening = opened1();
+  const asked = { question: 'Why?', ...selectQuestionContext(opening) };
   const evidence = { turnId: 'turn-1' };
-  assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, { evidence }, asked), null);
-  assert.notEqual(tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest: null, evidence }, asked), null);
-  const answerOnly = { answer: 'Consider when the statement measures the event.' } as unknown as Parameters<typeof tutorRequestEvent>[1];
-  assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, answerOnly, asked), null);
+  const answered = tutorRequestEvent(TUTOR_LESSON_ID, { evidence }, asked);
+  assert.equal(answered?.type, 'answered');
+  assert.equal(play(opening, answered!), opening, 'nothing changes');
+  assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest: null, evidence }, asked)?.type, 'invalid', 'a request the server could not accept');
 });
 
-test('the invalid-request message stays through edits and renders until a later request is handled', () => {
+test('the invalid-request message stays through edits and renders until a later turn completes', () => {
   const opening = opened1();
   const invalid = play(opening, lesson1(opening, 'turn-1', { action: 'unknown' }, 'Show me cash'));
   const later = renderAll(play(renderAll(invalid), edit(invalid, 'top', { statement: 'income', compareYears: false })));
@@ -733,6 +734,20 @@ test('the invalid-request message stays through edits and renders until a later 
   assert.deepEqual(selectFeedback(retried, { sending: false }), {
     ...quiet, offer: { text: 'The Tutor suggests cash. Keep your current work or open the suggestion.', of: 'suggestion' },
   });
+
+  // A later reply with no workspace request ends the turn too: the stale notice and its retry go.
+  const noRequest = tutorRequestEvent(TUTOR_LESSON_ID, { evidence: { turnId: 'turn-2' } }, { question: 'Show me cash', ...selectQuestionContext(later) });
+  assert.ok(noRequest);
+  const answered = play(later, noRequest);
+  assert.deepEqual(selectFeedback(answered, { sending: false }), quiet);
+  assert.equal(selectRequestOutcome(answered), 'idle');
+  assert.deepEqual(selectEvidence(answered), [], 'an answer alone records nothing');
+  assert.deepEqual(shown(answered), shown(later));
+
+  // Before any Widget has rendered, that notice is about the first Widget, which an answer does not fix.
+  const unrendered = initialWorkbenchState(PILOT_LESSON1);
+  const firstFailed = play(unrendered, failRender(unrendered, 'top'));
+  assert.equal(play(firstFailed, noRequest), firstFailed);
 });
 
 test('an offer stays open when a later request is invalid or ignored', () => {

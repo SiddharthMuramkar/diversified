@@ -152,6 +152,9 @@ try {
     await recorded('fixture-4',{outcome:'invalid'});
     await top.getByRole('button',{name:'Retry Widget suggestion'}).click();
     await page.getByText('Synthetic teaching reply 5').waitFor();
+    // That reply asks for no change; the turn is over, so the stale notice and its retry go.
+    await top.getByText('Widget suggestion could not be loaded. Your existing work is unchanged.').waitFor({state:'detached'});
+    assert.equal(await top.getByRole('button',{name:'Retry Widget suggestion'}).count(),0);
 
     // 5. Pinning the top pane shows the Pinned view in the bottom pane.
     await top.getByRole('button',{name:/Pin this view|Replace pinned view/}).click();
@@ -203,7 +206,7 @@ try {
     await recorded('fixture-'+answeredId,{action:'fold-away',pane:'bottom',outcome:'asked'});
     assert.equal(records.filter(record => failedIds.includes(record.turnId)).length, 0, 'failed turns record no Widget outcome');
     await question.getByRole('button',{name:'Keep it'}).click();
-    // The answered turn replaces the earlier invalid-suggestion notice; the panes themselves are as they were.
+    // The panes themselves are as they were; only their messages may differ.
     const identity = panes => panes.map(({view, ...pane}) => pane);
     const kept = await snapshot();
     assert.deepEqual(identity(kept.panes), identity(untouched.panes), 'kept: the panes are as they were');

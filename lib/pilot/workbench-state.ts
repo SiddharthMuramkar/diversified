@@ -96,6 +96,8 @@ export type TutorEvent = TutorTurn & (
   | { readonly type: 'foldAway'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
   | { readonly type: 'invalid' }
   | { readonly type: 'suggestPin'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
+  /** A completed reply that asked for no change to the panes. */
+  | { readonly type: 'answered' }
 );
 
 /** A pane as events name it: `selectPanes(state)[n].key`. A key stays with its pane when it moves up. */
@@ -298,13 +300,13 @@ function compiles(selection: PreparedSelection): boolean {
   }
 }
 
-/** Turn a completed Tutor reply into the event to apply. A reply with no workspace
- * request is not an event, and nothing else in it is read. The request is checked
- * against the pane summary that was sent with the question. */
-export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: TutorQuestion): TutorEvent | null {
-  if (reply.workspaceRequest === undefined) return null;
-  const summary = asked.paneSummary ?? EMPTY_PANE_SUMMARY;
+/** Turn a completed Tutor reply into the event to apply: `answered` when it carries no
+ * workspace request (nothing else in it is read), else its request, checked against the
+ * pane summary that was sent with the question. */
+export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: TutorQuestion): TutorEvent {
   const turn: TutorTurn = { turnId: reply.evidence.turnId, question: asked.question, askedAt: asked.askedAt ? asked.askedAt as unknown as Mark : null };
+  if (reply.workspaceRequest === undefined) return { type: 'answered', ...turn };
+  const summary = asked.paneSummary ?? EMPTY_PANE_SUMMARY;
   const request = parseWorkspaceRequest(lessonId, reply.workspaceRequest, summary);
   if (!request) return { type: 'invalid', ...turn };
   if (request.action === 'annotate') {
@@ -456,6 +458,14 @@ function marked(state: Data, turnId: string, kind: PaneMarkerKind, where: Marker
 function invalid(state: Data, event: EventOf<'invalid'>): Data {
   return advance(asked(state, event), { outcome: 'invalid', failure: { kind: failureKind(state), paneId: null } },
     { turnId: event.turnId, request: null, outcome: 'invalid' });
+}
+
+/** A completed reply that asks for no change ends the turn: a notice that an earlier
+ * suggestion could not be loaded no longer applies. A first Widget that never rendered
+ * is not fixed by an answer, so that notice stays. Nothing else changes. */
+function answered(state: Data): Data {
+  if (state.outcome !== 'invalid' || !state.hasRendered) return state;
+  return advance(state, { outcome: 'idle', failure: null });
 }
 
 function offer(state: Data, event: EventOf<'open' | 'replace'>, target: number | null, at: PanePosition): Data {
@@ -947,6 +957,7 @@ function handle(state: Data, event: WorkbenchEvent): Data {
     case 'foldAway': return foldAway(state, event);
     case 'invalid': return invalid(state, event);
     case 'suggestPin': return suggestPin(state, event);
+    case 'answered': return answered(state);
     case 'edit': return edit(state, event);
     case 'close': return close(state, event);
     case 'reopen': return reopen(state);
