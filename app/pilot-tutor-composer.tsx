@@ -32,7 +32,11 @@ const FAILURE_NOTICE: Record<string, string> = {
 export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs, lessonId: string = TUTOR_LESSON_ID) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
 
+  const coaching = useRef<(() => void) | undefined>(undefined);
+  const inFlight = useRef(false);
+
   async function send(request: TutorRequest) {
+    inFlight.current = true;
     try {
       const response = await fetch("/api/tutor", {
         method: "POST",
@@ -40,22 +44,31 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
         body: JSON.stringify({ lessonId, ...request }),
       });
       const payload = (await response.json()) as TutorTurnResult;
-      if (response.ok && payload.status === "completed" && payload.answer && Array.isArray(payload.citations)) {
+      if (response.ok && payload.status === "completed" && typeof payload.answer === "string" && payload.answer.trim() && Array.isArray(payload.citations)) {
+        coaching.current?.();
+        coaching.current = undefined;
         setState((prev) =>
           turnSucceeded(prev, { question: request.question, answer: payload.answer, citations: payload.citations }),
         );
       } else if (response.ok && payload.status === "no_evidence" && payload.message) {
-        setState((prev) => turnSucceeded(prev, { question: request.question, answer: payload.message, citations: [] }));
+        if (coaching.current) {
+          setState((prev) => turnFailed(prev, "No completed coaching reply. Your question is kept for retry."));
+        } else {
+          setState((prev) => turnSucceeded(prev, { question: request.question, answer: payload.message, citations: [] }));
+        }
       } else {
         setState((prev) => turnFailed(prev, FAILURE_NOTICE[payload.status] ?? FAILURE_NOTICE.tutor_unavailable));
       }
     } catch {
       setState((prev) => turnFailed(prev, FAILURE_NOTICE.tutor_unavailable));
+    } finally {
+      inFlight.current = false;
     }
   }
 
-  function submit(question: string): boolean {
-    if (state.sending || !question.trim()) return false;
+  function submit(question: string, onCompletedCoaching?: () => void): boolean {
+    if (inFlight.current || !question.trim()) return false;
+    coaching.current = onCompletedCoaching;
     const { state: next, requestToSend } = submitQuestion(state, question, widgetInputs);
     setState(next);
     void send(requestToSend);
@@ -63,6 +76,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
   }
 
   function retry() {
+    if (inFlight.current) return;
     const { state: next, requestToSend } = retryPending(state);
     if (!requestToSend) return;
     setState(next);

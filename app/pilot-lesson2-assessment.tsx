@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   DMART_LESSON2_SOURCES,
   getLesson2AssessmentItems,
+  canCoachLesson2Item,
   isLesson2Complete,
   lesson2FieldOptions,
   type AccountForBothOrdersSubmission,
@@ -16,6 +17,7 @@ import {
   type PublicMatchCostToSaleItem,
 } from "@/lib/pilot/lesson2-assessment";
 import {
+  AssessmentCoachingControls,
   FeedbackBanner,
   LabeledSelect,
   PilotAssessmentFrame,
@@ -50,6 +52,7 @@ export default function PilotLesson2Assessment({
   ready,
   nextLessonHref,
   onStart,
+  onRequestCoaching,
   onSelectOutcome,
   onSubmitOutcome,
 }: {
@@ -57,24 +60,22 @@ export default function PilotLesson2Assessment({
   ready: boolean;
   nextLessonHref?: string;
   onStart: () => void;
+  onRequestCoaching?: () => void;
   onSelectOutcome: (outcomeId: Lesson2OutcomeId) => void;
   onSubmitOutcome: (
     outcomeId: Lesson2OutcomeId,
     submission: Lesson2Submission,
   ) => { passed: boolean; feedback: string };
 }) {
-  const [feedbackByOutcome, setFeedbackByOutcome] = useState<Record<Lesson2OutcomeId, FeedbackState>>({
-    "account-for-both-orders": null,
-    "match-cost-to-sale": null,
-  });
+  const [feedbackByItem, setFeedbackByItem] = useState<Record<string, FeedbackState>>({});
   const items = getLesson2AssessmentItems(progress);
   const activeItem = items.find((item) => item.outcomeId === progress.activeOutcomeId) ?? items[0];
 
   function recordSubmission(outcomeId: Lesson2OutcomeId, submission: Lesson2Submission) {
     const res = onSubmitOutcome(outcomeId, submission);
-    setFeedbackByOutcome((prev) => ({
+    setFeedbackByItem((prev) => ({
       ...prev,
-      [outcomeId]: { passed: res.passed, text: res.feedback },
+      [activeItem.id]: { passed: res.passed, text: res.feedback },
     }));
   }
 
@@ -115,12 +116,19 @@ export default function PilotLesson2Assessment({
       )}
     >
       <p>{activeItem.prompt}</p>
+      <AssessmentCoachingControls
+        ready={ready}
+        replacement={activeItem.variant === "replacement"}
+        outcome={progress.outcomes[activeItem.outcomeId]}
+        canCoach={canCoachLesson2Item(progress)}
+        onRequestCoaching={onRequestCoaching}
+      />
       {activeItem.outcomeId === "account-for-both-orders" ? (
         <AccountForBothOrdersForm
           key={activeItem.id}
           item={activeItem}
           disabled={!ready}
-          feedback={feedbackByOutcome["account-for-both-orders"]}
+          feedback={feedbackByItem[activeItem.id] ?? null}
           onSubmit={(submission) => recordSubmission("account-for-both-orders", submission)}
         />
       ) : (
@@ -128,7 +136,7 @@ export default function PilotLesson2Assessment({
           key={activeItem.id}
           item={activeItem}
           disabled={!ready}
-          feedback={feedbackByOutcome["match-cost-to-sale"]}
+          feedback={feedbackByItem[activeItem.id] ?? null}
           onSubmit={(submission) => recordSubmission("match-cost-to-sale", submission)}
         />
       )}

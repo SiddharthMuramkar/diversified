@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   DMART_ASSESSMENT_SOURCE,
   getLesson1AssessmentItems,
+  canCoachLesson1Item,
   interpretAndLimitsFieldOptions,
   isLesson1Complete,
   selectAndReadFieldOptions,
@@ -16,6 +17,7 @@ import {
   type SelectAndReadSubmission,
 } from "@/lib/pilot/lesson1-assessment";
 import {
+  AssessmentCoachingControls,
   FeedbackBanner,
   LabeledSelect,
   PilotAssessmentFrame,
@@ -52,6 +54,7 @@ export default function PilotLesson1Assessment({
   ready,
   nextLessonHref,
   onStart,
+  onRequestCoaching,
   onSelectOutcome,
   onSubmitOutcome,
 }: {
@@ -59,24 +62,22 @@ export default function PilotLesson1Assessment({
   ready: boolean;
   nextLessonHref?: string;
   onStart: () => void;
+  onRequestCoaching?: () => void;
   onSelectOutcome: (outcomeId: Lesson1OutcomeId) => void;
   onSubmitOutcome: (
     outcomeId: Lesson1OutcomeId,
     submission: Lesson1Submission,
   ) => { passed: boolean; feedback: string };
 }) {
-  const [feedbackByOutcome, setFeedbackByOutcome] = useState<Record<Lesson1OutcomeId, FeedbackState>>({
-    "select-and-read": null,
-    "interpret-and-limits": null,
-  });
+  const [feedbackByItem, setFeedbackByItem] = useState<Record<string, FeedbackState>>({});
   const items = getLesson1AssessmentItems(progress);
   const activeItem = items.find((item) => item.outcomeId === progress.activeOutcomeId) ?? items[0];
 
   function recordSubmission(outcomeId: Lesson1OutcomeId, submission: Lesson1Submission) {
     const res = onSubmitOutcome(outcomeId, submission);
-    setFeedbackByOutcome((prev) => ({
+    setFeedbackByItem((prev) => ({
       ...prev,
-      [outcomeId]: { passed: res.passed, text: res.feedback },
+      [activeItem.id]: { passed: res.passed, text: res.feedback },
     }));
   }
 
@@ -110,12 +111,19 @@ export default function PilotLesson1Assessment({
       )}
     >
       <p>{activeItem.prompt}</p>
+      <AssessmentCoachingControls
+        ready={ready}
+        replacement={activeItem.variant === "replacement"}
+        outcome={progress.outcomes[activeItem.outcomeId]}
+        canCoach={canCoachLesson1Item(progress)}
+        onRequestCoaching={onRequestCoaching}
+      />
       {activeItem.outcomeId === "select-and-read" ? (
         <SelectAndReadForm
           key={activeItem.id}
           item={activeItem}
           disabled={!ready}
-          feedback={feedbackByOutcome["select-and-read"]}
+          feedback={feedbackByItem[activeItem.id] ?? null}
           onSubmit={(submission) => recordSubmission("select-and-read", submission)}
         />
       ) : (
@@ -123,7 +131,7 @@ export default function PilotLesson1Assessment({
           key={activeItem.id}
           item={activeItem}
           disabled={!ready}
-          feedback={feedbackByOutcome["interpret-and-limits"]}
+          feedback={feedbackByItem[activeItem.id] ?? null}
           onSubmit={(submission) => recordSubmission("interpret-and-limits", submission)}
         />
       )}

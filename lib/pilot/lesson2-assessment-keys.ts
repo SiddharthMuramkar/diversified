@@ -86,8 +86,18 @@ const matchCostToSaleReplacementKey: MatchCostToSaleSubmission = {
 const keysByItemId: Readonly<Record<string, Lesson2Submission>> = {
   'account-for-both-orders-v1-a': accountForBothOrdersInitialKey,
   'account-for-both-orders-v1-b': accountForBothOrdersReplacementKey,
+  'account-for-both-orders-v1-c': {
+    ...accountForBothOrdersReplacementKey,
+    cutoffAnswer: 'september-receipt-advance-october-revenue-and-september-delivery-receivable',
+    reasonAndLimits: 'control-at-september-vs-october-and-aggregate-limits',
+  },
   'match-cost-to-sale-v1-a': matchCostToSaleInitialKey,
   'match-cost-to-sale-v1-b': matchCostToSaleReplacementKey,
+  'match-cost-to-sale-v1-c': {
+    ...matchCostToSaleReplacementKey,
+    costAndInventoryAnswer: 'september-batch-cost-and-shelf-inventory-note29-aggregate',
+    reasonAndRounding: 'september-sale-october-payment-and-rounding',
+  },
 };
 
 export type Lesson2GradingResult = {

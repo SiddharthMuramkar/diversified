@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   applyOutcomeSubmission,
+  applyCompletedCoaching,
+  canCoachOutcome,
   buildOutcomeProgressSchema,
   commonPilotScopes,
   commonPilotUnits,
@@ -224,6 +226,50 @@ const itemCatalog: Readonly<{
         },
       ],
     },
+    {
+      id: 'account-for-both-orders-v1-c',
+      outcomeId: 'account-for-both-orders',
+      outcomeTitle: 'Account for both event orders',
+      prompt:
+        'At a hypothetical 30 September close, match a 29 September receipt for 3 October delivery and a 29 September delivery collected 3 October to the right balances and revenue periods. Relate them to DMart’s disclosures.',
+      variant: 'replacement',
+      cutoffLegend: '1. Which 30 September balances and revenue periods match both orders?',
+      cutoffOptions: [
+        {
+          id: 'both-orders-earn-september-revenue',
+          label:
+            'Both orders earn September revenue at 30 September because both involve cash or goods moving before month-end, leaving no advance or receivable.',
+        },
+        {
+          id: 'receipt-first-earns-september-delivery-first-earns-october',
+          label:
+            'The 29 September receipt earns September revenue immediately, while the 29 September delivery waits until 3 October collection to count as October revenue.',
+        },
+        {
+          id: 'september-receipt-advance-october-revenue-and-september-delivery-receivable',
+          label:
+            'The 29 September receipt for 3 October delivery sits in cash and customer advances at 30 September and becomes October revenue on delivery; the 29 September delivery collected 3 October earns September revenue with a 30 September trade receivable cleared to cash on 3 October.',
+        },
+      ],
+      rowLabels: [
+        '2a. Goods revenue recognized at a point in time',
+        '2b. Customer balance owed after delivery',
+        '2c. Customer payment received before delivery',
+      ],
+      reasonLegend: '4. How do DMart’s disclosures support this classification and what are their limits?',
+      reasonOptions: [
+        {
+          id: 'cash-collection-sets-revenue',
+          label:
+            'Revenue always follows cash collection, and Note 54 provides individual order receipt dates and total cash collected.',
+        },
+        {
+          id: 'control-at-september-vs-october-and-aggregate-limits',
+          label:
+            'Delivery transfers control to earn revenue and create a receivable until collected, whereas early payment creates a customer advance obligation released when control passes in October. Consolidated notes report annual revenue and year-end balances only—never individual receipt dates or total customer cash collections.',
+        },
+      ],
+    },
   ],
   'match-cost-to-sale': [
     {
@@ -311,6 +357,47 @@ const itemCatalog: Readonly<{
           id: 'supplier-payment-creates-cost',
           label:
             'Supplier credit delays cost recognition until cash leaves in July, and displayed rounded balances must tie without any rounding gap.',
+        },
+      ],
+    },
+    {
+      id: 'match-cost-to-sale-v1-c',
+      outcomeId: 'match-cost-to-sale',
+      outcomeTitle: 'Match merchandise cost to the sale',
+      prompt:
+        'Suppose two batches bought on supplier credit are paid for in October. One transfers to customers in September and one remains on the shelf at 30 September. Use the inventory disclosure to place both batches at cutoff and explain what can be inferred about either order.',
+      variant: 'replacement',
+      costAnswerLegend: '1. Where does each batch belong at 30 September, and what can the disclosure tell you?',
+      costAnswerOptions: [
+        {
+          id: 'both-wait-for-october-supplier-payment',
+          label:
+            'Both batches stay in inventory on 30 September and hit October cost of sales when the supplier is paid in October; Note 29 shows each batch’s cost.',
+        },
+        {
+          id: 'both-hit-september-profit-when-bought',
+          label:
+            'Both batches become September cost of sales as soon as purchased on credit, regardless of whether they are still on the shelf.',
+        },
+        {
+          id: 'september-batch-cost-and-shelf-inventory-note29-aggregate',
+          label:
+            'At 30 September, the batch delivered in September has entered September cost of sales alongside September revenue even though paid in October; the shelf batch remains in inventory until sold later. Aggregate disclosures cannot isolate either batch’s exact cost or supplier payment date.',
+        },
+      ],
+      disclosureRowLabel: '2. Supporting DMart consolidated inventory-change disclosure',
+      reasonLegend:
+        '4. Why does supplier payment timing not drive cost, and how should reported adjustments and rounding be read?',
+      reasonOptions: [
+        {
+          id: 'supplier-payment-creates-cost',
+          label:
+            'Supplier credit delays cost recognition until cash leaves in October, and displayed rounded balances must tie without any rounding gap.',
+        },
+        {
+          id: 'september-sale-october-payment-and-rounding',
+          label:
+            'Unsold merchandise remains inventory while cost for delivered goods enters the period of the related sale, independent of October supplier settlement. Accept the reported inventory adjustment and stated rounding of displayed balances; aggregate notes do not reveal item costs or individual payment dates.',
         },
       ],
     },
@@ -403,4 +490,18 @@ export function submitLesson2Assessment(
   return applyOutcomeSubmission(progress, outcomeId, (activeItemId) =>
     gradeLesson2Submission(activeItemId, submission),
   );
+}
+
+export function coachLesson2Item(
+  progress: Lesson2Progress,
+  outcomeId: Lesson2OutcomeId,
+  itemId: string,
+): Lesson2Progress {
+  return applyCompletedCoaching(progress, outcomeId, itemId, itemCatalog[outcomeId].map((item) => item.id));
+}
+
+export function canCoachLesson2Item(progress: Lesson2Progress): boolean {
+  const outcomeId = progress.activeOutcomeId;
+  return progress.assessmentStarted &&
+    canCoachOutcome(progress.outcomes[outcomeId], itemCatalog[outcomeId].map((item) => item.id));
 }

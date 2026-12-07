@@ -5,6 +5,9 @@ import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import {
   PILOT_LESSON1_PROGRESS_KEY,
   initialLesson1Progress,
+  coachLesson1Item,
+  canCoachLesson1Item,
+  getLesson1AssessmentItems,
   parseLesson1Progress,
   selectLesson1Outcome,
   startLesson1Assessment,
@@ -20,6 +23,7 @@ import {
 } from "@/lib/pilot/statement-widget";
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
+import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotStatementWidget from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
@@ -34,7 +38,6 @@ export default function PilotLesson1Workspace({
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   const [widgetInputs, setWidgetInputs] = useState<StatementWidgetInputs>(DEFAULT_STATEMENT_WIDGET_INPUTS);
-  const conversation = usePilotTutorConversation(widgetInputs);
   // Transient workbench state: in memory only, never written to assessment progress.
   const [pinnedInputs, setPinnedInputs] = useState<Readonly<StatementWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
@@ -43,6 +46,18 @@ export default function PilotLesson1Workspace({
       initialProgress: initialLesson1Progress,
       parseProgress: parseLesson1Progress,
     });
+
+  const conversation = usePilotTutorConversation(widgetInputs, undefined);
+
+  function requestCoaching() {
+    const current = progressRef.current;
+    if (!ready || !canCoachLesson1Item(current)) return;
+    const outcomeId = current.activeOutcomeId;
+    const item = getLesson1AssessmentItems(current).find((candidate) => candidate.outcomeId === outcomeId);
+    if (item) conversation.submit(assessmentCoachingQuestion(item.prompt), () =>
+      commitProgress(coachLesson1Item(progressRef.current, outcomeId, item.id)),
+    );
+  }
 
   function handleStartAssessment() {
     if (!ready) return;
@@ -150,7 +165,8 @@ export default function PilotLesson1Workspace({
       assessment={(
         <PilotLesson1Assessment
           progress={progress}
-          ready={ready}
+          ready={ready && !conversation.state.sending}
+          onRequestCoaching={requestCoaching}
           nextLessonHref={nextLessonHref}
           onStart={handleStartAssessment}
           onSelectOutcome={handleSelectOutcome}

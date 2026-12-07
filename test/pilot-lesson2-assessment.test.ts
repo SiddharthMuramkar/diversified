@@ -254,3 +254,23 @@ test('Lesson 2 versioned browser progress restores valid state, isolates Lesson 
   assert.equal(attemptOnCoached.earnedCredit, false);
   assert.equal(attemptOnCoached.progress.outcomes['match-cost-to-sale'].independentCredit, false);
 });
+
+test('repeat item coaching preserves the last independent cost-matching item with its own authored key', async () => {
+  const { coachLesson2Item, canCoachLesson2Item, selectLesson2Outcome } = await import('../lib/pilot/lesson2-assessment');
+  let progress = selectLesson2Outcome(startLesson2Assessment(initialLesson2Progress()), 'match-cost-to-sale');
+  progress = coachLesson2Item(progress, 'match-cost-to-sale', 'match-cost-to-sale-v1-a');
+  progress = coachLesson2Item(progress, 'match-cost-to-sale', 'match-cost-to-sale-v1-b');
+  assert.equal(progress.outcomes['match-cost-to-sale'].activeItemId, 'match-cost-to-sale-v1-c');
+  assert.equal(canCoachLesson2Item(progress), false);
+  assert.deepEqual(parseLesson2Progress(JSON.parse(JSON.stringify(progress))), progress);
+  const response = {
+    kind: 'match-cost-to-sale' as const,
+    costAndInventoryAnswer: 'september-batch-cost-and-shelf-inventory-note29-aggregate',
+    inventoryDisclosure: { note: 'note-29', line: 'inventory-change-adjustment', time: 'year-ended-31-march-2026' },
+    scope: 'consolidated-audited',
+    unit: 'inr-crore',
+    reasonAndRounding: 'september-sale-october-payment-and-rounding',
+  };
+  assert.equal(submitLesson2Assessment(progress, 'match-cost-to-sale', {...response, reasonAndRounding: 'june-delivery-matches-cost-july-payment-separate-and-rounding'}).passed, false);
+  assert.equal(submitLesson2Assessment(progress, 'match-cost-to-sale', response).earnedCredit, true);
+});

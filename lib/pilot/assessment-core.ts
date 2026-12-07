@@ -115,3 +115,46 @@ export function applyOutcomeSubmission<
     progress: nextProgress,
   };
 }
+
+/** Only the Lesson can retire an item, after a completed coaching turn. */
+export function applyCompletedCoaching<
+  OutcomeId extends string,
+  Version extends number,
+  Progress extends PilotAssessmentProgress<OutcomeId, Version>,
+>(
+  progress: Progress,
+  outcomeId: OutcomeId,
+  itemId: string,
+  authoredIds: readonly string[],
+): Progress {
+  const current = progress.outcomes[outcomeId];
+  if (!progress.assessmentStarted || current.activeItemId !== itemId ||
+      current.itemEligibility[itemId] !== 'eligible') return progress;
+  const replacement = authoredIds.find((id) => !(id in current.itemEligibility));
+  if (!replacement) return progress;
+  return {
+    ...progress,
+    outcomes: {
+      ...progress.outcomes,
+      [outcomeId]: {
+        ...current,
+        activeItemId: replacement,
+        itemEligibility: {
+          ...current.itemEligibility,
+          [itemId]: 'coached-practice',
+          [replacement]: 'eligible' as const,
+        },
+      },
+    },
+  };
+}
+
+export function canCoachOutcome(progress: PilotOutcomeProgress, authoredIds: readonly string[]): boolean {
+  return !progress.independentCredit &&
+    progress.itemEligibility[progress.activeItemId] === 'eligible' &&
+    authoredIds.some((id) => !(id in progress.itemEligibility));
+}
+
+export function assessmentCoachingQuestion(prompt: string): string {
+  return `Help me understand the concepts for this DMart assessment question without grading my work: ${prompt}`;
+}
