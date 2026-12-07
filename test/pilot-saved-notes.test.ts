@@ -8,6 +8,8 @@ import {
   readSavedNotes,
   savedNote,
   savedNotesKey,
+  storeSavedNotes,
+  withSavedNotesLock,
   writeSavedNotes,
   type NotesStorage,
 } from '../lib/pilot/saved-notes';
@@ -179,4 +181,82 @@ test('without browser storage, reading and writing report memory-only and never 
   const unreachable = () => { throw new DOMException('blocked', 'SecurityError'); };
   assert.deepEqual(readSavedNotes('company-accounts', unreachable), { status: 'memory-only', notes: [] });
   assert.equal(writeSavedNotes('company-accounts', [note], unreachable), 'memory-only');
+});
+
+// ---- Two tabs take turns at storage ----
+
+/** A stand-in for the browser's Web Locks: requests wait, in order, until granted. */
+function queuedLocks() {
+  const waiting: { name: string; granted: () => void }[] = [];
+  return {
+    locks: { request: (name: string, granted: () => void) => { waiting.push({ name, granted }); return Promise.resolve(); } },
+    names: () => waiting.map((request) => request.name),
+    grantAll: () => { while (waiting.length) waiting.shift()!.granted(); },
+  };
+}
+
+/** One open tab of a Lesson: its notes, and the list it last read from or wrote to storage. */
+function tab(notes: readonly ReturnType<typeof savedNote>[]) {
+  const held = { notes, base: notes as readonly ReturnType<typeof savedNote>[] | null };
+  const turn = (storage: () => NotesStorage) => () => {
+    const result = storeSavedNotes('company-accounts', {
+      base: held.base,
+      notes: () => held.notes,
+      merge: (stored, base) => { held.notes = mergeSavedNotes(held.notes, stored, base); },
+    }, storage);
+    held.base = result.base;
+  };
+  return { held, turn };
+}
+
+test('each tab reads, merges and writes Saved notes holding the Lesson\'s lock, so two tabs pinning at once both keep their note', () => {
+  const [first, second, third] = manyViews(3).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  const { storage, items } = stubStorage();
+  writeSavedNotes('company-accounts', [first], storage);
+  const a = tab([first]);
+  const b = tab([first]);
+  a.held.notes = [second, first];
+  b.held.notes = [third, first];
+
+  const { locks, names, grantAll } = queuedLocks();
+  const before = items.get(key);
+  withSavedNotesLock('company-accounts', a.turn(storage), locks);
+  withSavedNotesLock('company-accounts', b.turn(storage), locks);
+  assert.equal(items.get(key), before, 'nothing is written before a tab holds the lock');
+  assert.deepEqual(names(), [key, key], 'one lock per Lesson, named by its storage key');
+
+  grantAll();
+  const kept = readSavedNotes('company-accounts', storage).notes.map((note) => note.id);
+  assert.deepEqual(kept, [third.id, second.id, first.id], "the second tab's turn merged the first tab's note before writing its own");
+  assert.deepEqual(b.held.notes.map((note) => note.id), kept, 'and the second tab shows both');
+});
+
+test('a tab writes only when storage does not already hold its notes, and without Web Locks it takes its turn at once', () => {
+  const [first, second] = manyViews(2).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  let writes = 0;
+  const { storage: base, items } = stubStorage();
+  const counted: NotesStorage = { getItem: (name) => base().getItem(name), setItem: (name, value) => { writes++; base().setItem(name, value); } };
+  writeSavedNotes('company-accounts', [first], () => counted);
+  writes = 0;
+
+  const same = tab([first]);
+  withSavedNotesLock('company-accounts', same.turn(() => counted), undefined);
+  assert.equal(writes, 0, 'storage already holds these notes');
+
+  const pinned = tab([first]);
+  pinned.held.notes = [second, first];
+  withSavedNotesLock('company-accounts', pinned.turn(() => counted), undefined);
+  assert.equal(writes, 1);
+  assert.deepEqual(readSavedNotes('company-accounts', () => counted).notes.map((note) => note.id), [second.id, first.id]);
+  assert.ok(items.has(key));
+});
+
+test('a lock that cannot be taken still lets the tab write', async () => {
+  const [first] = manyViews(1).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  const { storage } = stubStorage();
+  const pinned = tab([]);
+  pinned.held.notes = [first];
+  withSavedNotesLock('company-accounts', pinned.turn(storage), { request: () => Promise.reject(new DOMException('no locks here', 'SecurityError')) });
+  await new Promise((settled) => setTimeout(settled));
+  assert.deepEqual(readSavedNotes('company-accounts', storage).notes.map((note) => note.id), [first.id]);
 });

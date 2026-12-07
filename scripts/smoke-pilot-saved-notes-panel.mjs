@@ -39,7 +39,8 @@ async function lessonPage(context, slug) {
   const button = page.locator('.lesson-bar').getByRole('button',{name:/^Saved notes/});
   const panel = page.getByRole('dialog',{name:'Saved notes'});
   const count = async () => Number((await button.innerText()).match(/· (\d+)/)?.[1]);
-  const stored = async () => JSON.parse(await page.evaluate(key => localStorage.getItem(key), notesKey(slug)) ?? '{"notes":[]}').notes;
+  // A tab writes its notes holding the Lesson's Web Lock; taking the lock after it waits for that write.
+  const stored = async () => JSON.parse(await page.evaluate(async key => { await navigator.locks?.request(key, () => {}); return localStorage.getItem(key); }, notesKey(slug)) ?? '{"notes":[]}').notes;
   /** The focused control's name, or the Widget pane whose region has focus. */
   const focused = () => page.evaluate(() => {
     const active = document.activeElement;
@@ -197,6 +198,21 @@ try {
   await a.page.waitForFunction(() => document.body.innerText.includes('From tab B') || [...document.querySelectorAll('#saved-notes input')].some(input => input.value === 'From tab B'));
   assert.equal(await a.count(), 2);
   assert.equal((await b.stored()).length, 2);
+  // Both tabs pin a new view at the same moment. Each takes its turn at storage under the
+  // Lesson's lock and merges the other's note first, so neither note is lost.
+  for (const tab of [a, b]) {
+    await tab.button.click();
+    await tab.panel.waitFor({state:'hidden'});
+  }
+  await a.page.locator('#widget-pane').locator('select').first().selectOption('balance');
+  await b.page.locator('#widget-pane').getByRole('button',{name:'Compare years'}).click();
+  const pinNow = tab => tab.page.evaluate(() => document.querySelector('#widget-pane button[aria-label="Pin this view"]').click());
+  await Promise.all([pinNow(a), pinNow(b)]);
+  for (const tab of [a, b]) {
+    await tab.page.waitForFunction(() => /· 4$/.test(document.querySelector('.lesson-bar [aria-controls="saved-notes"]').textContent));
+  }
+  assert.deepEqual((await a.stored()).map(note => `${note.inputs.statement}${note.inputs.compareYears ? '+compare' : ''}`).sort(),
+    ['balance','cash','cash+compare','income'], 'both notes pinned at once are stored');
   await shared.close();
   console.log('two tabs passed', `(${cellName(cell)})`);
 

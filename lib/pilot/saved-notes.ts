@@ -225,3 +225,45 @@ export function writeSavedNotes(lessonId: string, notes: readonly SavedNote[], s
     return 'memory-only';
   }
 }
+
+// ---- One tab at a time ----
+
+/** The part of the Web Locks API (`navigator.locks`) Saved notes use. */
+export type NotesLocks = { request(name: string, callback: () => void): Promise<unknown> };
+
+/** Runs `turn` while this tab holds the Lesson's Saved notes lock, so open tabs read,
+ * merge and write one at a time and none writes over a note another tab has just
+ * pinned. Without Web Locks the turn runs at once; if the lock cannot be taken, it
+ * still runs. */
+export function withSavedNotesLock(lessonId: string, turn: () => void, locks: NotesLocks | undefined): void {
+  let ran = false;
+  const take = () => {
+    ran = true;
+    turn();
+  };
+  if (!locks) return take();
+  locks.request(savedNotesKey(lessonId), take).catch(() => {
+    if (!ran) take();
+  });
+}
+
+/** What one tab holds of a Lesson's Saved notes when its turn at storage comes. */
+export type NotesTab = {
+  /** The list this tab last read from or wrote to storage; null before its first read. */
+  readonly base: readonly SavedNote[] | null;
+  /** This tab's notes now. */
+  readonly notes: () => readonly SavedNote[];
+  /** Bring what storage holds into this tab's notes, judged against `base` (`mergeSavedNotes`). */
+  readonly merge: (stored: readonly SavedNote[], base: readonly SavedNote[] | null) => void;
+};
+
+/** One tab's turn at storage: what another tab wrote since this tab's base is merged in
+ * first, then this tab's notes are written unless storage already holds them. Returns
+ * the tab's new base and whether storage took the notes. */
+export function storeSavedNotes(lessonId: string, tab: NotesTab, storage: () => NotesStorage): { base: readonly SavedNote[]; status: NotesStorageStatus } {
+  const read = readSavedNotes(lessonId, storage);
+  if (read.status === 'local' && tab.base !== null && !sameSavedNotes(read.notes, tab.base)) tab.merge(read.notes, tab.base);
+  const notes = tab.notes();
+  if (read.status === 'local' && sameSavedNotes(notes, read.notes)) return { base: notes, status: 'local' };
+  return { base: notes, status: writeSavedNotes(lessonId, notes, storage) };
+}

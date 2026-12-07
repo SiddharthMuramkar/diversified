@@ -43,7 +43,8 @@ async function lessonPage(context, slug, requests = [], {theme} = {}) {
     for (let tries=0; tries<80 && !matches(); tries++) await new Promise(resolve => setTimeout(resolve,25));
     assert(matches(), `a tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
   };
-  const stored = () => page.evaluate(key => localStorage.getItem(key), notesKey(slug));
+  // A tab writes its notes holding the Lesson's Web Lock; taking the lock after it waits for that write.
+  const stored = () => page.evaluate(async key => { await navigator.locks?.request(key, () => {}); return localStorage.getItem(key); }, notesKey(slug));
   /** Notes are read once the page is interactive; wait for that before acting. */
   await page.waitForFunction(() => document.readyState === 'complete');
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
