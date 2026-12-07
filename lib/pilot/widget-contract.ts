@@ -18,8 +18,7 @@ export const saleReadouts = ['revenue','receipt','receivable','advance'] as cons
 export const eventOrderBlock = {kind:'event-order',input:'scenarioId',action:'select-scenario'} as const;
 export const saleReadoutUnit = '₹';
 export const maxCompositionLeaves = 7;
-/** Lesson 1 Composed Widget blocks; a block names at most `maxBlockLines` reviewed line keys. */
-export const statementBlocks = ['statement-lines','balance-check','cash-walk','year-compare'] as const;
+/** A Lesson 1 Composed Widget block names at most this many reviewed line keys. */
 export const maxBlockLines = 7;
 
 /** Lesson 1 Composed Widgets: the blocks, when to zoom in or out, and what "simpler" means. */
