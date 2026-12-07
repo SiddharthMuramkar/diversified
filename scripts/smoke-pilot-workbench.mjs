@@ -3,16 +3,28 @@
 // and the stacked layout at 1280 × 600 and 390 × 844, with one and two Widget panes,
 // in both themes. Local built Lesson routes only. Requires Playwright and Chromium in
 // the caller's environment, like the other smoke scripts.
+// Usage: node scripts/smoke-pilot-workbench.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
+// In a cell it runs that one viewport, theme and motion setting, dividers included.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { assertCell, cellContext, cellFromArgv, sizeName, stacked as isStacked } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Use an isolated loopback origin.');
+const cell = cellFromArgv();
+const inCell = Boolean(cell.viewport || cell.theme || cell.motion);
 
 // Starting values from the pane prototype (#42); they change with OPENING_SPLIT and the CSS tokens.
 const OPENING = {vertical: 40, horizontal: 50};
 const TARGET = 44; // the 2.75rem target and title bar, in px
-const SIDE_BY_SIDE = [{width:1512,height:860},{width:1728,height:1000},{width:1280,height:650}];
-const STACKED = [{width:1280,height:600},{width:390,height:844}];
+const HEADER_BUDGET = 90; // px above the panes on a laptop (spec #41)
+const LAPTOPS = [{width:1512,height:860},{width:1728,height:1000},{width:1280,height:650}];
+const PHONES_AND_SHORT = [{width:1280,height:600},{width:390,height:844}];
+const sizes = inCell ? [cell.viewport ?? LAPTOPS[0]] : [...LAPTOPS, ...PHONES_AND_SHORT];
+const SIDE_BY_SIDE = sizes.filter(size => !isStacked(size));
+const STACKED = sizes.filter(size => isStacked(size));
+const THEMES = inCell ? [cell.theme ?? 'dark'] : ['dark','light'];
+/** Dividers are exercised at 1512 × 860 on their own, and at every side-by-side size in a cell. */
+const withDividers = size => inCell || size === LAPTOPS[0];
 const lessons = [
   {slug:'company-accounts', widget:'Trent’s statements', selection:{kind:'prepared',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',preset:'cash'}},
   {slug:'when-a-sale-counts', widget:'Sale timing', selection:{kind:'prepared',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',preset:'delivery-2-apr-payment-30-mar'}},
@@ -88,21 +100,24 @@ try {
     const url = new URL('/topics/numbers-and-stats/'+lesson.slug,base).href;
 
     // The first paint, before any script runs, already has the Tutor at its opening width.
-    const still = await browser.newContext({viewport:SIDE_BY_SIDE[0], javaScriptEnabled:false});
-    const first = await still.newPage();
-    await first.goto(url);
-    const painted = await first.evaluate(measure);
-    const share = 100 * painted.tutor.width / (painted.workbench.width - 12.8);
-    assert(near(share, OPENING.vertical, 0.5), `${lesson.slug}: the server render puts the Tutor at ${share.toFixed(1)}%`);
-    await still.close();
+    for (const size of SIDE_BY_SIDE.slice(0, 1)) {
+      const still = await browser.newContext({viewport:size, javaScriptEnabled:false, reducedMotion:cell.motion ?? 'no-preference'});
+      const first = await still.newPage();
+      await first.goto(url);
+      const painted = await first.evaluate(measure);
+      const share = 100 * painted.tutor.width / (painted.workbench.width - 12.8);
+      assert(near(share, OPENING.vertical, 0.5), `${lesson.slug} ${sizeName(size)}: the server render puts the Tutor at ${share.toFixed(1)}%`);
+      await still.close();
+    }
 
-    for (const theme of ['dark','light']) {
+    for (const theme of THEMES) {
       for (const size of [...SIDE_BY_SIDE, ...STACKED]) {
         const stacked = STACKED.includes(size);
-        const where = `${lesson.slug} ${theme} ${size.width}×${size.height}`;
-        const page = await browser.newPage({viewport:size});
-        await page.addInitScript(theme=>localStorage.setItem('diversify-theme',theme),theme);
+        const where = `${lesson.slug} ${theme} ${sizeName(size)}${cell.motion ? ' '+cell.motion : ''}`;
+        const context = await cellContext(browser, {...cell, viewport:size, theme});
+        const page = await context.newPage();
         await page.goto(url);
+        await assertCell(page, {...cell, viewport:size, theme});
         assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
         const vertical = page.locator('[role=separator][aria-orientation=vertical]');
         const horizontal = page.locator('[role=separator][aria-orientation=horizontal]');
@@ -120,6 +135,7 @@ try {
           await vertical.waitFor();
           assert.equal(await position(vertical), OPENING.vertical, `${where}: the Tutor opens at ${OPENING.vertical}%`);
           assert(m.tutor.right < m.panes[0].box.left && near(m.tutor.top, m.panes[0].box.top), `${where}: side by side`);
+          assert(m.tutor.top <= HEADER_BUDGET + 0.5, `${where}: the panes start ${m.tutor.top}px down, over the ${HEADER_BUDGET}px header budget`);
           assert(near(m.panes[0].box.height, m.workspace.height, 2), `${where}: one pane fills the Widget column`);
           assert(m.pageHeight <= size.height, `${where}: the page is one viewport tall`);
           assert(m.composer.bottom <= size.height && m.composer.height >= TARGET - 0.5, `${where}: the composer is on screen and usable`);
@@ -150,7 +166,7 @@ try {
           assert(m.composer.bottom <= size.height, `${where}: the composer stays on screen`);
         }
 
-        if (!stacked && size === SIDE_BY_SIDE[0]) {
+        if (!stacked && withDividers(size)) {
           // Both dividers by keyboard and pointer; reset returns to the opening split.
           for (const [divider,other,key,axis,opening] of [[vertical,horizontal,'ArrowRight','x',OPENING.vertical],[horizontal,vertical,'ArrowDown','y',OPENING.horizontal]]) {
             await divider.press('Enter');
@@ -204,14 +220,15 @@ try {
           await page.getByRole('link',{name:`Jump to ${lesson.widget} ↓`}).waitFor({state:'attached'});
         }
         console.log(where, 'one and two panes passed');
-        await page.close();
+        await context.close();
       }
 
       // Stacked: a pane the Tutor opens enters without the page scrolling.
       for (const size of STACKED) {
-        const where = `${lesson.slug} ${theme} ${size.width}×${size.height}`;
-        const page = await browser.newPage({viewport:size, reducedMotion:'reduce'});
-        await page.addInitScript(theme=>localStorage.setItem('diversify-theme',theme),theme);
+        const motion = cell.motion ?? 'reduce';
+        const where = `${lesson.slug} ${theme} ${sizeName(size)} ${motion}`;
+        const context = await cellContext(browser, {viewport:size, theme, motion});
+        const page = await context.newPage();
         let release;
         await page.route('**/api/tutor', async route => {
           await new Promise(resolve => { release = resolve; });
@@ -233,7 +250,7 @@ try {
         await page.getByRole('link',{name:`Jump to ${lesson.widget} below ↓`}).waitFor({state:'attached'});
         assertPanes(await page.evaluate(measure), `${where} Tutor-opened pane`, 2);
         console.log(where, 'a Tutor-opened pane enters without scrolling passed');
-        await page.close();
+        await context.close();
       }
     }
   }
