@@ -11,7 +11,7 @@ test('approved composition is scoped and late changes are offered preserving cur
  const offered=applyPreparedRequest(edited,request);
  assert.deepEqual(offered.inputs,edited.inputs); assert.deepEqual(offered.offer,request);
  assert.equal(acceptPreparedOffer(offered).selection.kind,'composed');
- assert.deepEqual(acceptPreparedOffer(offered).inputs,edited.inputs);
+ assert.deepEqual(acceptPreparedOffer(offered).inputs,{scenarioId:'delivery-31-mar-payment-2-apr'});
 });
 
 test('rejects unapproved bindings, values, extra properties, duplicates and nested groups',()=>{

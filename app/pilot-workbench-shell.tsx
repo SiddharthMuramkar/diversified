@@ -21,10 +21,11 @@ import {
 } from "@/lib/pilot/workbench";
 import styles from "./pilot-workbench.module.css";
 
-class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure?:()=>void;onRendered?:()=>void},{failed:boolean}> {
+class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>void;onRendered:()=>void},{failed:boolean}> {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
   componentDidMount(){if(!this.state.failed) this.props.onRendered?.();}
+  componentDidUpdate(){if(!this.state.failed) this.props.onRendered();}
   componentDidCatch(){this.props.onFailure?.();}
   render(){
     if(!this.state.failed) return this.props.children;
@@ -305,12 +306,12 @@ export default function PilotWorkbenchShell({
   assessment: ReactNode;
   storageStatus: PilotStorageStatus;
   widgetAriaLabel: string;
-  controlledWidgetClosed?: boolean;
-  onWidgetClosed?: (closed: boolean) => void;
-  widgetFeedback?: ReactNode;
-  widgetRenderKey?: string;
-  onWidgetRenderFailure?:()=>void;
-  onWidgetRendered?:()=>void;
+  controlledWidgetClosed: boolean;
+  onWidgetClosed: (closed: boolean) => void;
+  widgetFeedback: ReactNode;
+  widgetRenderKey: string;
+  onWidgetRenderFailure:()=>void;
+  onWidgetRendered:()=>void;
   widget: ReactNode;
   pinned: ReactNode;
   composer?: ReactNode;
@@ -320,9 +321,8 @@ export default function PilotWorkbenchShell({
   const reopenRef = useRef<HTMLButtonElement>(null);
   const widgetTitleRef = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<"reopen" | "widget" | null>(null);
-  const [localWidgetClosed, setLocalWidgetClosed] = useState(false);
-  const widgetClosed = controlledWidgetClosed ?? localWidgetClosed;
-  const setWidgetClosed = onWidgetClosed ?? setLocalWidgetClosed;
+  const widgetClosed = controlledWidgetClosed;
+  const setWidgetClosed = onWidgetClosed;
   const [widthFraction, setWidthFraction] = useState(0.5);
   const [heightFraction, setHeightFraction] = useState(0.5);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({

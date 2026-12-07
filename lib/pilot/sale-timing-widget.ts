@@ -12,17 +12,12 @@ import {
   type SaleCutoffScenarioId,
 } from './trent-revenue';
 
-export const PREPARED_SALE_TIMING_WIDGET_ID = 'trent-sale-cutoff-order' as const;
-export const SALE_TIMING_SCENARIO_ID = 'hypothetical-100-cutoff' as const;
-
-const scenarioIds = [
-  'delivery-31-mar-payment-2-apr',
-  'delivery-31-mar-payment-30-mar',
-  'delivery-2-apr-payment-30-mar',
-] as const satisfies readonly SaleCutoffScenarioId[];
+import { saleWidgetId, saleScenarioId, salePresets, saleReadouts } from './widget-contract';
+export const PREPARED_SALE_TIMING_WIDGET_ID = saleWidgetId;
+export const SALE_TIMING_SCENARIO_ID = saleScenarioId;
 
 export const saleTimingWidgetInputsSchema = z.strictObject({
-  scenarioId: z.enum(scenarioIds),
+  scenarioId: z.enum(salePresets),
 });
 
 export type SaleTimingWidgetInputs = z.infer<typeof saleTimingWidgetInputsSchema>;
@@ -39,11 +34,11 @@ const catalog = defineCatalog(schema, {
     Group: {props:z.strictObject({}),description:'Group reviewed teaching blocks'},
     EventOrder: {props:z.strictObject({}),description:'Select a reviewed event order'},
     Timeline: {props:z.strictObject({}),description:'Reviewed order timeline'},
-    Readout: {props:z.strictObject({output:z.enum(['revenue','receipt','receivable','advance'])}),description:'Reviewed cutoff result'},
+    Readout: {props:z.strictObject({output:z.enum(saleReadouts)}),description:'Reviewed cutoff result'},
     TrentSaleTimingOrder: {
       props: z.strictObject({
         scenario: z.literal(SALE_TIMING_SCENARIO_ID),
-        scenarioId: z.enum(scenarioIds),
+        scenarioId: z.enum(salePresets),
       }),
       description:
         'Explore a hypothetical ₹100 (rupees, not crore) order under Trent Limited’s consolidated ordinary-goods revenue policy across three delivery/payment combinations around the 31 March cutoff.',

@@ -13,11 +13,12 @@ import {
   type TrentYear,
 } from './trent-accounts';
 
-export const PREPARED_TRENT_STATEMENT_WIDGET_ID = 'trent-accounts-statement' as const;
-export const TRENT_STATEMENT_SCENARIO_ID = 'trent-fy26-fy25' as const;
+import { statementWidgetId, statementScenarioId, statementPresets } from './widget-contract';
+export const PREPARED_TRENT_STATEMENT_WIDGET_ID = statementWidgetId;
+export const TRENT_STATEMENT_SCENARIO_ID = statementScenarioId;
 
 export const statementWidgetInputsSchema = z.strictObject({
-  statement: z.enum(['balance', 'income', 'cash']),
+  statement: z.enum(statementPresets),
   compareYears: z.boolean(),
 });
 
@@ -39,7 +40,7 @@ export const pilotLesson1Catalog = defineCatalog(schema, {
     TrentAccountsStatement: {
       props: z.strictObject({
         scenario: z.literal(TRENT_STATEMENT_SCENARIO_ID),
-        statement: z.enum(['balance', 'income', 'cash']),
+        statement: z.enum(statementPresets),
         compareYears: z.boolean(),
       }),
       description:

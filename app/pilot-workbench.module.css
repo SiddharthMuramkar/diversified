@@ -1046,13 +1046,13 @@
 .tutorAnnotation {
   display: inline-block;
   outline: 1px solid currentColor;
-  background: color-mix(in srgb, #8da8ff 18%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   border-radius: 3px;
   padding: 2px 4px;
 }
 .annotationCue {
   display: block;
-  font-size: 0.7rem;
+  font-size: var(--text-caption);
   font-weight: normal;
 }
 
