@@ -13,7 +13,7 @@ import {
   type TrentYear,
 } from './trent-accounts';
 
-import { statementWidgetId, statementScenarioId, statementPresets } from './widget-contract';
+import { statementWidgetId, statementScenarioId, statementPresets, statementLines, statementYears, maxBlockLines } from './widget-contract';
 export const PREPARED_TRENT_STATEMENT_WIDGET_ID = statementWidgetId;
 export const TRENT_STATEMENT_SCENARIO_ID = statementScenarioId;
 
@@ -35,8 +35,22 @@ export const statementOptions: readonly { value: TrentStatementKey; label: strin
   { value: 'cash', label: 'Cash flow statement' },
 ];
 
-export const pilotLesson1Catalog = defineCatalog(schema, {
+const blockLines = z.array(z.enum(statementLines)).min(1).max(maxBlockLines);
+const blockYear = z.enum(statementYears);
+
+const catalog = defineCatalog(schema, {
   components: {
+    Group: { props: z.strictObject({}), description: 'Group reviewed Lesson 1 blocks' },
+    StatementLines: {
+      props: z.strictObject({ statement: z.enum(statementPresets), lines: blockLines, years: z.array(blockYear).min(1).max(2) }),
+      description: 'Chosen reviewed lines of one Trent statement, for one year or both',
+    },
+    BalanceCheck: { props: z.strictObject({ year: blockYear }), description: 'Assets = liabilities + equity at one reviewed close' },
+    CashWalk: { props: z.strictObject({ year: blockYear }), description: 'Signed walk from opening to closing cash, reconciled to balance-sheet cash' },
+    YearCompare: {
+      props: z.strictObject({ statement: z.enum(statementPresets), lines: blockLines }),
+      description: 'Chosen reviewed lines in two year columns with the change between them',
+    },
     TrentAccountsStatement: {
       props: z.strictObject({
         scenario: z.literal(TRENT_STATEMENT_SCENARIO_ID),
@@ -49,6 +63,25 @@ export const pilotLesson1Catalog = defineCatalog(schema, {
   },
   actions: {},
 });
+
+// The library's multi-component spec validator unions props independently of
+// the selected type. Check the exact selected component schema as well.
+const validateCatalogSpec = catalog.validate.bind(catalog);
+catalog.validate = function (spec: unknown): ReturnType<typeof catalog.validate> {
+  const result = validateCatalogSpec(spec);
+  if (!result.success) return result;
+  const checked = z.object({
+    elements: z.record(z.string(), z.object({
+      type: z.enum(['Group', 'StatementLines', 'BalanceCheck', 'CashWalk', 'YearCompare', 'TrentAccountsStatement']),
+      props: z.unknown(),
+    }).superRefine((value, ctx) => {
+      if (!catalog.data.components[value.type].props.safeParse(value.props).success)
+        ctx.addIssue({ code: 'custom', message: 'Invalid props for selected component' });
+    })),
+  }).safeParse(spec);
+  return checked.success ? result : { success: false, error: checked.error };
+};
+export const pilotLesson1Catalog = catalog;
 
 /** Validate learner or caller inputs for the prepared Trent statement Widget. */
 export function parseStatementWidgetInputs(input: unknown): StatementWidgetInputs | null {
