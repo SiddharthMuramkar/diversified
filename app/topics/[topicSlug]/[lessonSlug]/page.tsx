@@ -12,7 +12,7 @@ import PilotLesson1Workspace from "../../../pilot-lesson1-workspace";
 import PilotLesson2Workspace from "../../../pilot-lesson2-workspace";
 import PresentValueWorkspace from "../../../present-value-workspace";
 import Breadcrumbs from "../../../_topics/breadcrumbs";
-import LessonPosition from "../../../_topics/lesson-position";
+import LessonBar from "../../../_topics/lesson-bar";
 import PreviousNext from "../../../_topics/previous-next";
 import SitePage from "../../../_frame/site-page";
 import TutorAccess from "./_tutor-access";
@@ -58,12 +58,7 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
   const props: LessonWorkspaceProps = {
     nextLessonHref: next ? lessonHref(next) : undefined,
     topicLink: lessonTopicLink(lesson),
-    heading: (
-      <>
-        <LessonPosition lesson={lesson} />
-        <h1 id="lesson-title">{lesson.title}</h1>
-      </>
-    ),
+    heading: <LessonBar lesson={lesson} />,
   };
 
   const pilotWorkspace =
@@ -83,7 +78,6 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
     return (
       <SitePage showFooter={false}>
         <div className="page-shell full-width pilot-workspace-page">
-          <Breadcrumbs trail={lessonTrail(lesson)} />
           {pilotWorkspace}
         </div>
       </SitePage>
@@ -93,7 +87,6 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
   return (
     <SitePage showFooter={false}>
       <div className="page-shell full-width lesson-workspace-page">
-        <Breadcrumbs trail={lessonTrail(lesson)} />
         {definition ? (
           <EngineWorkspace key={definition.id} lesson={definition} {...props}
             tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined} />
@@ -112,12 +105,10 @@ function LessonPreview({ lesson }: { lesson: LessonEntry }) {
   return (
     <SitePage>
       <div className="page-shell page-content lesson-page">
-        <Breadcrumbs trail={lessonTrail(lesson)} />
-        <header className="page-intro">
-          <LessonPosition lesson={lesson} />
-          <h1>{lesson.title}</h1>
+        <LessonBar lesson={lesson} />
+        <div className="page-intro">
           <p className="prose">We are still building this Lesson, so its Tutor and Widgets are not open yet. Here is what it will teach.</p>
-        </header>
+        </div>
         <div className="lesson-page-body">
           <LessonGoals lesson={lesson} />
           <LessonKeyIdeas lesson={lesson} />

@@ -20,9 +20,11 @@ export function isPilotLessonWorkspace(lessonId: string): boolean {
 // What the Lesson page hands every Lesson workspace.
 export type LessonWorkspaceProps = {
   nextLessonHref?: string;
-  // The top of the Tutor pane: the "Topic N · Lesson M" line and the Lesson
-  // title, as the page's h1 with the id "lesson-title". The page renders it
-  // from the Topic catalogue, so the catalogue's copy stays on the server.
+  // The Lesson bar (app/_topics/lesson-bar.tsx), shown above the panes: the
+  // breadcrumb trail ending in the Lesson title, as the page's h1 with the id
+  // "lesson-title", then the Lesson's position, minutes and status. The page
+  // renders it from the Topic catalogue, so the catalogue's copy stays on the
+  // server. A workspace with controls for the bar wraps it in LessonBarActions.
   heading: ReactNode;
   // The Lesson's Topic, for the eyebrow of its Widgets.
   topicLink: TopicLink;
