@@ -19,6 +19,7 @@ import {
 } from "@/lib/pilot/lesson2-assessment";
 import {
   DEFAULT_SALE_TIMING_WIDGET_INPUTS,
+  PREPARED_SALE_TIMING_WIDGET_ID,
   describeSaleTimingComparison,
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
@@ -41,11 +42,12 @@ export default function PilotLesson2Workspace({
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   const workbench = usePreparedWidget<SaleTimingWidgetInputs>(TUTOR_LESSON2_ID);
   const { inputs: widgetInputs, selection } = workbench.pane;
-  const composition = selection.kind === "composed" ? selection : undefined;
+  const composition = selection.kind === "composed" && selection.widgetId === PREPARED_SALE_TIMING_WIDGET_ID ? selection : undefined;
   // Transient workbench state: in memory only, never written to assessment progress.
   const pinnedView = workbench.pinnedView;
   const pinnedInputs = pinnedView?.inputs ?? null;
-  const pinnedComposition = pinnedView?.selection.kind === "composed" ? pinnedView.selection : undefined;
+  const pinnedSelection = pinnedView?.selection;
+  const pinnedComposition = pinnedSelection?.kind === "composed" && pinnedSelection.widgetId === PREPARED_SALE_TIMING_WIDGET_ID ? pinnedSelection : undefined;
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson2Progress>({
       storageKey: PILOT_LESSON2_PROGRESS_KEY,

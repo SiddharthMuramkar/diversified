@@ -18,6 +18,9 @@ export const saleReadouts = ['revenue','receipt','receivable','advance'] as cons
 export const eventOrderBlock = {kind:'event-order',input:'scenarioId',action:'select-scenario'} as const;
 export const saleReadoutUnit = '₹';
 export const maxCompositionLeaves = 7;
+/** Lesson 1 Composed Widget blocks; a block names at most `maxBlockLines` reviewed line keys. */
+export const statementBlocks = ['statement-lines','balance-check','cash-walk','year-compare'] as const;
+export const maxBlockLines = 7;
 
 export function widgetRequestInstructions(saleLesson: boolean): string {
   const prepared = (widgetId:string,scenarioId:string,presets:readonly string[]) =>

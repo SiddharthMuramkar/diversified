@@ -27,10 +27,19 @@ import {
   type PreparedView,
 } from './prepared-request';
 import { buildComposedSaleTimingSpec, type SaleTimingWidgetInputs } from './sale-timing-widget';
+import {
+  buildComposedStatementSpec,
+  composedStatementInputs,
+  describeStatementComposition,
+  isStatementComposition,
+  type ComposedStatementInputs,
+} from './statement-composition';
 import type { StatementWidgetInputs } from './statement-widget';
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from './workbench';
 
-export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs;
+export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
+/** The Widget inputs the Tutor request context accepts. */
+export type TutorWidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs;
 
 /** A frozen copy of a Widget's view, kept beside the live one. */
 export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: PreparedSelection }>;
@@ -129,7 +138,8 @@ export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: Tu
     return { type: 'annotate', ...turn, annotation: request, sentWidgetInputs: asked.widgetInputs };
   }
   try {
-    if (request.kind === 'composed') buildComposedSaleTimingSpec(request);
+    if (isStatementComposition(request)) buildComposedStatementSpec(request, composedStatementInputs(request));
+    else if (request.kind === 'composed') buildComposedSaleTimingSpec(request);
   } catch {
     return { type: 'invalid', ...turn };
   }
@@ -326,10 +336,12 @@ export function selectRequestOutcome(state: WorkbenchState): PreparedView['statu
   return read(state).view.status;
 }
 
-/** The Widget inputs sent with a learner's question; none while the Widget is closed. */
-export function selectTutorWidgetInputs<T extends WidgetInputs>(state: WorkbenchState<T>): T | undefined {
+/** The Widget inputs sent with a learner's question; none while the Widget is
+ * closed, and none while it shows a Lesson 1 Composed Widget, whose year means
+ * nothing to the Tutor without its blocks. */
+export function selectTutorWidgetInputs(state: WorkbenchState): TutorWidgetInputs | undefined {
   const { view } = read(state);
-  return view.closed ? undefined : (view.inputs as T);
+  return view.closed || isStatementComposition(view.selection) ? undefined : (view.inputs as TutorWidgetInputs);
 }
 
 /** The messages the pane shows about the Tutor's Widget requests. */
@@ -353,7 +365,10 @@ export function selectFeedback(state: WorkbenchState, tutor: { sending: boolean 
       : failure === 'first' ? 'The first Widget could not be loaded.'
       : 'Widget suggestion could not be loaded. Your existing work is unchanged.',
     retryQuestion: invalid ? retryQuestion : null,
-    offer: offer && `The Tutor suggests ${offer.kind === 'composed' ? 'a composed view of ' : ''}${offer.preset.replaceAll('-', ' ')}. Keep your current work or open the suggestion.`,
+    offer: offer && `The Tutor suggests ${
+      isStatementComposition(offer) ? `a composed view of ${describeStatementComposition(offer)}`
+      : `${offer.kind === 'composed' ? 'a composed view of ' : ''}${offer.preset.replaceAll('-', ' ')}`
+    }. Keep your current work or open the suggestion.`,
   };
 }
 

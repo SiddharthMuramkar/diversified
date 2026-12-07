@@ -3,6 +3,9 @@
  * each block. A block names only reviewed line keys and years; every value is
  * computed here from `trent-accounts.ts`, never taken from the model. */
 
+import type { Spec } from '@json-render/core';
+import { z } from 'zod';
+import { pilotLesson1Catalog } from './statement-widget';
 import {
   TRENT_BALANCE_SHEET_CONSOLIDATED,
   TRENT_CASH_FLOW_CONSOLIDATED,
@@ -15,7 +18,137 @@ import {
   type TrentStatementRow,
   type TrentYear,
 } from './trent-accounts';
-import { reviewedStatements } from './widget-contract';
+import {
+  maxBlockLines,
+  maxCompositionLeaves,
+  reviewedStatements,
+  statementLines,
+  statementPresets,
+  statementScenarioId,
+  statementWidgetId,
+  statementYears,
+} from './widget-contract';
+
+// ---- What the Tutor may request ----
+
+const statement = z.enum(statementPresets);
+const year = z.enum(statementYears);
+const lines = z.array(z.enum(statementLines)).min(1).max(maxBlockLines);
+const leaf = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('statement-lines'), statement, lines, years: z.array(year).min(1).max(2) }),
+  z.strictObject({ kind: z.literal('balance-check') }),
+  z.strictObject({ kind: z.literal('cash-walk') }),
+  z.strictObject({ kind: z.literal('year-compare'), statement, lines }),
+]);
+export type StatementCompositionLeaf = z.infer<typeof leaf>;
+const block = z.union([leaf, z.strictObject({ kind: z.literal('group'), children: z.array(leaf).min(1).max(maxCompositionLeaves) })]);
+export type StatementCompositionBlock = z.infer<typeof block>;
+
+/** Balance check and cash walk show the Widget's year, which the learner can switch. */
+const showsYear = (leaf: StatementCompositionLeaf) => leaf.kind === 'balance-check' || leaf.kind === 'cash-walk';
+const leavesOf = (blocks: readonly StatementCompositionBlock[]) => blocks.flatMap((entry) => (entry.kind === 'group' ? entry.children : [entry]));
+
+/** Same type and parameters, whatever order the lines or years were named in. */
+function leafIdentity(leaf: StatementCompositionLeaf): string {
+  const sorted = (values: readonly string[]) => [...values].sort().join('+');
+  return [leaf.kind, 'statement' in leaf ? leaf.statement : '', 'lines' in leaf ? sorted(leaf.lines) : '', 'years' in leaf ? sorted(leaf.years) : ''].join(':');
+}
+
+function linesAreReviewed(leaf: StatementCompositionLeaf): boolean {
+  if (!('lines' in leaf)) return true;
+  const rows = reviewedStatements[leaf.statement].rows;
+  const years: readonly TrentYear[] = 'years' in leaf ? leaf.years : ['2025', '2026'];
+  return new Set(leaf.lines).size === leaf.lines.length &&
+    (!('years' in leaf) || new Set(leaf.years).size === leaf.years.length) &&
+    leaf.lines.every((key) => rows.some((row) => row.key === key && years.some((shown) => row.values[shown] !== null)));
+}
+
+export const statementCompositionRequest = z.strictObject({
+  kind: z.literal('composed'),
+  widgetId: z.literal(statementWidgetId),
+  scenarioId: z.literal(statementScenarioId),
+  /** Required exactly when a balance check or cash walk is present: the year they open on. */
+  year: year.optional(),
+  blocks: z.array(block).min(1).max(maxCompositionLeaves),
+}).refine(({ blocks, year: openingYear }) => {
+  const leaves = leavesOf(blocks);
+  const identities = leaves.map(leafIdentity);
+  return leaves.length <= maxCompositionLeaves &&
+    new Set(identities).size === identities.length &&
+    leaves.every(linesAreReviewed) &&
+    (openingYear !== undefined) === leaves.some(showsYear);
+});
+export type StatementComposedSelection = z.infer<typeof statementCompositionRequest>;
+
+/** A Lesson 1 Composed Widget, told apart from Lesson 2's by its Widget. */
+export function isStatementComposition(request: { readonly kind: string }): request is StatementComposedSelection {
+  return request.kind === 'composed' && 'widgetId' in request && request.widgetId === statementWidgetId;
+}
+
+/** The learner's committed input: the year the balance check and cash walk show,
+ * or null when the composition has neither. Switching it marks the Widget changed. */
+export type ComposedStatementInputs = { readonly year: TrentYear | null };
+
+export function composedStatementInputs(selection: StatementComposedSelection): ComposedStatementInputs {
+  return { year: selection.year ?? null };
+}
+
+/** Whether the composition has a year for the learner to switch. */
+export function compositionShowsYear(selection: StatementComposedSelection): boolean {
+  return leavesOf(selection.blocks).some(showsYear);
+}
+
+/** Exact identity: the same blocks in the same order with the same opening year. */
+export function statementCompositionKey(selection: StatementComposedSelection): string {
+  const leafKey = (leaf: StatementCompositionLeaf) =>
+    [leaf.kind, 'statement' in leaf ? leaf.statement : '', 'lines' in leaf ? leaf.lines.join('+') : '', 'years' in leaf ? leaf.years.join('+') : ''].join(':');
+  const blockKey = (entry: StatementCompositionBlock) => (entry.kind === 'group' ? `group(${entry.children.map(leafKey).join(',')})` : leafKey(entry));
+  return [selection.kind, selection.widgetId, selection.scenarioId, selection.year ?? '', ...selection.blocks.map(blockKey)].join('|');
+}
+
+const shortStatementNames = { balance: 'balance sheet', income: 'income statement', cash: 'cash flow' } as const;
+
+/** Plain words for the blocks, as in "a composed view of balance check and cash walk". */
+export function describeStatementComposition(selection: StatementComposedSelection): string {
+  const names = leavesOf(selection.blocks).map((leaf) => {
+    switch (leaf.kind) {
+      case 'statement-lines': return `${shortStatementNames[leaf.statement]} lines`;
+      case 'balance-check': return 'balance check';
+      case 'cash-walk': return 'cash walk';
+      case 'year-compare': return `${shortStatementNames[leaf.statement]} year compare`;
+    }
+  });
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+}
+
+const componentOf = {
+  'statement-lines': 'StatementLines',
+  'balance-check': 'BalanceCheck',
+  'cash-walk': 'CashWalk',
+  'year-compare': 'YearCompare',
+} as const satisfies Record<StatementCompositionLeaf['kind'], string>;
+
+/** Compile only the validated arrangement, at the learner's year, into app-owned renderer elements. */
+export function buildComposedStatementSpec(selection: StatementComposedSelection, inputs: ComposedStatementInputs): Spec {
+  const elements: Spec['elements'] = { root: { type: 'Group', props: {}, children: [] } };
+  let count = 0;
+  function add(entry: StatementCompositionBlock, parent: string) {
+    const id = `block-${++count}`;
+    elements[parent].children!.push(id);
+    if (entry.kind === 'group') {
+      elements[id] = { type: 'Group', props: {}, children: [] };
+      entry.children.forEach((child) => add(child, id));
+      return;
+    }
+    const { kind, ...parameters } = entry;
+    if (showsYear(entry) && !inputs.year) throw new Error('A balance check or cash walk needs a year.');
+    elements[id] = { type: componentOf[kind], props: showsYear(entry) ? { year: inputs.year } : parameters, children: [] };
+  }
+  selection.blocks.forEach((entry) => add(entry, 'root'));
+  const spec: Spec = { root: 'root', elements };
+  if (!pilotLesson1Catalog.validate(spec).success) throw new Error('Invalid composed Widget.');
+  return spec;
+}
 
 // ---- What each block shows, computed from the reviewed data ----
 

@@ -3,6 +3,7 @@ import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from '../tutor/corpus';
 import type { StatementWidgetInputs } from './statement-widget';
 import { statementWidgetId, statementScenarioId, saleWidgetId, saleScenarioId, statementPresets, statementLines, statementYears, salePresets, saleReadouts, eventOrderBlock, saleReadoutUnit, maxCompositionLeaves, reviewedStatements } from './widget-contract';
 import type { SaleTimingWidgetInputs } from './sale-timing-widget';
+import { composedStatementInputs, isStatementComposition, statementCompositionKey, statementCompositionRequest, type ComposedStatementInputs, type StatementComposedSelection } from './statement-composition';
 
 const statement = z.enum(statementPresets);
 const salePreset = z.enum(salePresets);
@@ -30,9 +31,9 @@ const composedRequest = z.strictObject({
 export type ComposedSelection = z.infer<typeof composedRequest>;
 const annotationRequest = z.strictObject({kind:z.literal('annotation'),statement,line,year:z.enum(statementYears)});
 export type Annotation = z.infer<typeof annotationRequest>;
-export type PreparedSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection;
+export type PreparedSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection | StatementComposedSelection;
 export type PreparedRequest = PreparedSelection | Annotation;
-type Inputs = StatementWidgetInputs | SaleTimingWidgetInputs;
+type Inputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
 
 export function annotationVisible(inputs: Inputs, annotation: Annotation): boolean {
   if (!('statement' in inputs) || inputs.statement !== annotation.statement) return false;
@@ -41,13 +42,14 @@ export function annotationVisible(inputs: Inputs, annotation: Annotation): boole
 }
 
 export function parsePreparedRequest(lesson: string, raw: unknown): PreparedRequest | null {
-  const parsed = (lesson===TUTOR_LESSON_ID ? z.union([statementRequest,annotationRequest]) : lesson===TUTOR_LESSON2_ID ? z.union([saleRequest,composedRequest]) : z.never()).safeParse(raw);
+  const parsed = (lesson===TUTOR_LESSON_ID ? z.union([statementRequest,annotationRequest,statementCompositionRequest]) : lesson===TUTOR_LESSON2_ID ? z.union([saleRequest,composedRequest]) : z.never()).safeParse(raw);
   if (!parsed.success) return null;
   if (parsed.data.kind==='annotation' && !annotationVisible({statement:parsed.data.statement,compareYears:true}, parsed.data)) return null;
   return parsed.data;
 }
 
 function selectInputs(selection: PreparedSelection): Inputs {
+  if (isStatementComposition(selection)) return composedStatementInputs(selection);
   return selection.widgetId===statementWidgetId
     ? {statement:selection.preset,compareYears:false}
     : {scenarioId:selection.preset};
@@ -78,6 +80,7 @@ export function applyPreparedRequest(view:PreparedView, request:PreparedRequest|
   return {...view,selection:request,inputs:selectInputs(request),annotation:null,offer:null,status:'displayed'};
 }
 export function selectionKey(selection: PreparedSelection): string {
+  if (isStatementComposition(selection)) return statementCompositionKey(selection);
   const key = (block: CompositionBlock): string => block.kind === 'group' ? `group(${block.children.map(key).join(',')})` : block.kind === 'readout' ? `readout:${block.output}` : block.kind;
   return [selection.kind, selection.widgetId, selection.scenarioId, selection.preset, ...(selection.kind === 'composed' ? selection.blocks.map(key) : [])].join('|');
 }
