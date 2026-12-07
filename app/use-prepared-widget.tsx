@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PilotLessonData } from "@/lib/pilot/lesson-data";
-import { readSavedNotes, savedNotesKey, writeSavedNotes, type NotesStorage } from "@/lib/pilot/saved-notes";
+import { readSavedNotes, sameSavedNotes, savedNotesKey, writeSavedNotes, type NotesStorage } from "@/lib/pilot/saved-notes";
 import {
   applyWorkbenchEvent,
   initialWorkbenchState,
@@ -10,6 +10,7 @@ import {
   selectCloseQuestion,
   selectEvidence,
   selectFeedback,
+  selectNotePane,
   selectPanes,
   selectPinFeedback,
   selectQuestionContext,
@@ -25,6 +26,7 @@ import {
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import PilotCloseQuestion from "./pilot-close-question";
+import type { SavedNotesPanelProps } from "./pilot-saved-notes-panel";
 import type { PilotStorageStatus } from "./pilot-workbench-shell";
 import notesStyles from "./pilot-saved-notes.module.css";
 import styles from "./pilot-workbench.module.css";
@@ -35,7 +37,9 @@ const browserStorage = (): NotesStorage => window.localStorage;
  * reads selectors and performs the side effects; every Widget pane rule lives
  * in `lib/pilot/workbench-state.ts`. Saved notes are read from browser storage
  * after the page opens (so server and first client render match) and written
- * whenever they change; without storage they last for the visit. */
+ * whenever they change; without storage they last for the visit. Two tabs of a
+ * Lesson stay in step: what another tab wrote is merged in before each write
+ * and whenever it writes, so a pin or a deletion in either tab is kept. */
 export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonData) {
   const [state, setState] = useState(() => initialWorkbenchState<T>(lesson));
   // A Tutor reply arrives in the closure of an older render, so events apply to this ref, never to `state`.
@@ -43,7 +47,7 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
   const [notesStorage, setNotesStorage] = useState<PilotStorageStatus>("loading");
   /** Notes are written only after a successful read, so a write never replaces notes this page has not seen. */
   const notesStorageRef = useRef<PilotStorageStatus>("loading");
-  /** The notes as last read from or written to storage. */
+  /** The notes as last read from or written to storage: the base for merging another tab's changes. */
   const storedNotes = useRef<readonly SavedNote[] | null>(null);
 
   function storageStatus(status: PilotStorageStatus) {
@@ -51,9 +55,23 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     setNotesStorage(status);
   }
 
+  /** Brings in the notes storage holds now, judged against what this tab last read or wrote. */
+  function sync(stored: readonly SavedNote[]) {
+    const base = storedNotes.current;
+    storedNotes.current = stored;
+    dispatch({ type: "savedNotesLoaded", notes: stored, base });
+  }
+
   function persist(next: WorkbenchState<T>) {
     const notes = selectSavedNotes(next);
     if (notesStorageRef.current !== "local" || notes === storedNotes.current) return;
+    // Another tab may have written since this one last read or wrote. Merge that in
+    // first (its own commit then writes the result), so neither tab's change is lost.
+    const read = readSavedNotes(lesson.lessonId, browserStorage);
+    if (read.status === "local" && storedNotes.current && !sameSavedNotes(read.notes, storedNotes.current)) {
+      queueMicrotask(() => sync(read.notes));
+      return;
+    }
     storedNotes.current = notes;
     if (writeSavedNotes(lesson.lessonId, notes, browserStorage) === "memory-only") storageStatus("memory-only");
   }
@@ -77,9 +95,8 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
         if (notesStorageRef.current === "loading") storageStatus("memory-only");
         return;
       }
-      storedNotes.current = read.notes;
       if (notesStorageRef.current === "loading") storageStatus("local");
-      dispatch({ type: "savedNotesLoaded", notes: read.notes });
+      sync(read.notes);
     }
     const frame = window.requestAnimationFrame(load);
     function written(event: StorageEvent) {
@@ -149,6 +166,17 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     savedNotes: selectSavedNotes(state),
     /** `memory-only` when browser storage is unavailable: notes last for this visit only. */
     notesStorage,
+    /** The Saved notes button and panel in the Lesson bar. */
+    notesPanel: {
+      notes: selectSavedNotes(state),
+      storage: notesStorage,
+      onOpenBeside: (note) => {
+        dispatch({ type: "openNoteBeside", note });
+        return selectNotePane(latest.current, note);
+      },
+      onEditLine: (note, line) => dispatch({ type: "editNoteLine", note, line }),
+      onDelete: (note) => dispatch({ type: "deleteNote", note }),
+    } satisfies SavedNotesPanelProps,
     receive,
     feedback,
     closeQuestion,

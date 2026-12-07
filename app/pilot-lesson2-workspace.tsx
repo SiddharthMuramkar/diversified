@@ -129,6 +129,7 @@ export default function PilotLesson2Workspace({
       composer={<PilotTutorComposer {...conversation} />}
       storageStatus={storageStatus}
       notesStorageStatus={workbench.notesStorage}
+      savedNotes={workbench.notesPanel}
       panes={panes}
       closedFeedback={workbench.feedback("top", conversation.submit, sending)}
       onReopen={workbench.reopen}

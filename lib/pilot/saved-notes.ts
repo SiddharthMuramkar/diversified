@@ -133,7 +133,8 @@ export function savedNote<T extends WidgetInputs>(selection: PreparedSelection, 
 
 // ---- Two tabs ----
 
-const sameNotes = (a: readonly SavedNote[], b: readonly SavedNote[]) =>
+/** The same notes, lines and order. */
+export const sameSavedNotes = (a: readonly SavedNote[], b: readonly SavedNote[]) =>
   a.length === b.length && a.every((note, index) => note.id === b[index].id && note.line === b[index].line);
 
 /** This tab's notes brought together with what storage holds now, judged against
@@ -159,7 +160,7 @@ export function mergeSavedNotes(here: readonly SavedNote[], stored: readonly Sav
     return [before && held.line !== before.line && note.line === before.line ? held : note];
   });
   const merged = [...pinnedHere, ...kept].slice(0, MAX_SAVED_NOTES);
-  return sameNotes(merged, stored) ? stored : sameNotes(merged, here) ? here : merged;
+  return sameSavedNotes(merged, stored) ? stored : sameSavedNotes(merged, here) ? here : merged;
 }
 
 // ---- Browser storage ----

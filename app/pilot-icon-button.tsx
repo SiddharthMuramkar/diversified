@@ -10,6 +10,7 @@ const iconPaths = {
   pinned: "M4 2.5h8v11l-4-2.6-4 2.6z",
   pin: "M9.6 1.9 14.1 6.4M10.7 3 6.6 6.1 3.9 6.4l5.7 5.7.3-2.7 3.1-4.1M6.7 9.3 2.3 13.7",
   close: "m3.6 3.6 8.8 8.8m0-8.8-8.8 8.8",
+  notes: "M4.5 2.5h7.5v11l-3.75-2.4-3.75 2.4zM2.5 4.5v7",
 } as const;
 
 export function PaneIcon({ kind }: { kind: keyof typeof iconPaths }) {

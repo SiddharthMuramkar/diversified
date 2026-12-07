@@ -24,7 +24,9 @@ import {
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
 import { paneTitles } from "@/lib/pilot/pane-titles";
+import { LessonBarActions } from "./_topics/lesson-bar-actions";
 import { IconButton, PaneIcon } from "./pilot-icon-button";
+import { useSavedNotesPanel, type SavedNotesPanelProps } from "./pilot-saved-notes-panel";
 import styles from "./pilot-workbench.module.css";
 
 class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>void;onRendered:()=>void},{failed:boolean}> {
@@ -130,6 +132,7 @@ function WorkbenchDivider({
   firstLabel,
   secondLabel,
   helpId,
+  inert,
 }: {
   orientation: SplitOrientation;
   measure: SplitMeasure;
@@ -141,6 +144,8 @@ function WorkbenchDivider({
   firstLabel: string;
   secondLabel: string;
   helpId: string;
+  /** Out of reach while the Saved notes panel covers it. */
+  inert?: boolean;
 }) {
   const drag = useRef<{ id: number; start: number; position: number } | null>(null);
   const { availablePx, minFirstPx, minSecondPx } = measure;
@@ -170,6 +175,7 @@ function WorkbenchDivider({
       <div
         className={styles.splitter}
         data-orientation={orientation}
+        inert={inert}
         role="separator"
         tabIndex={0}
         aria-orientation={orientation}
@@ -279,6 +285,7 @@ export default function PilotWorkbenchShell({
   onReopen,
   announcement,
   composer,
+  savedNotes,
 }: {
   heading: ReactNode;
   tutorAccess?: ReactNode;
@@ -296,6 +303,8 @@ export default function PilotWorkbenchShell({
   /** The latest open, replace or close; a new key is a new announcement. */
   announcement: { text: string; key: number } | null;
   composer?: ReactNode;
+  /** Saved notes for the Lesson bar's button and the panel it opens over the Widget column. */
+  savedNotes?: SavedNotesPanelProps;
 }) {
   const workbenchRef = useRef<HTMLDivElement>(null);
   const rightColumnRef = useRef<HTMLDivElement>(null);
@@ -303,6 +312,8 @@ export default function PilotWorkbenchShell({
   const regions = useRef(new Map<string, HTMLElement>());
   /** The element that last had focus in the Widget column, and the pane it was in. */
   const focused = useRef<{ element: Element; pane: string | null } | null>(null);
+  // While the Saved notes panel covers the Widget panes they are inert, so focus never lands behind it.
+  const notesPanel = useSavedNotesPanel(savedNotes, (pane) => regions.current.get(pane) ?? null);
   const [top, bottom] = panes;
   const titles = paneTitles(panes);
   const [widthFraction, setWidthFraction] = useState<number>(OPENING_SPLIT.tutorWidth);
@@ -403,7 +414,7 @@ export default function PilotWorkbenchShell({
 
   return (
     <div className={styles.shell}>
-      {heading}
+      <LessonBarActions actions={notesPanel.button}>{heading}</LessonBarActions>
 
       <div
         className={styles.workbench}
@@ -481,7 +492,7 @@ export default function PilotWorkbenchShell({
           style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, OPENING_SPLIT.topPaneHeight) : undefined}
         >
           {!top && (
-            <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed">
+            <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed" inert={notesPanel.open}>
               <div>
                 <h3>Widget closed</h3>
                 <p className={styles.metaLine}>
@@ -514,9 +525,10 @@ export default function PilotWorkbenchShell({
                     firstLabel={titles[0]}
                     secondLabel={title}
                     helpId="height-resize-help"
+                    inert={notesPanel.open}
                   />
                 )}
-                <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key}>
+                <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key} inert={notesPanel.open}>
                   <header className={styles.paneHead}>
                     <div className={styles.paneName}>
                       <PaneIcon kind={pane.view === "pinned" ? "pinned" : "widget"} />
@@ -558,6 +570,8 @@ export default function PilotWorkbenchShell({
               </Fragment>
             );
           })}
+
+          {notesPanel.panel}
         </div>
       </div>
 
