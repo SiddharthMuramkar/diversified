@@ -2,7 +2,7 @@
 // Widget pane away, and asks before closing the learner's work.
 // Usage: node scripts/smoke-pilot-fold-away.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
@@ -14,7 +14,6 @@ const browser = await launchBrowser(cell);
 try {
   for (const slug of ['company-accounts','when-a-sale-counts']) {
     const context = await cellContext(browser, cell, {viewport:{width:1512,height:860}});
-    const page = await context.newPage();
     const lesson1 = slug === 'company-accounts';
     // Each fixture turn: the workspace request the Tutor sends, and whether the reply is held back.
     const turns = [
@@ -28,20 +27,7 @@ try {
       {request:foldAway('top'),held:true},
       {request:{action:'replace',pane:'top',selection:lesson1 ? statement('income') : sale('delivery-2-apr-payment-30-mar')}},
     ];
-    let turn = 0;
-    let release;
-    const records = [];
-    page.on('console',async message=>{
-      if (!message.text().startsWith('tutor_widget')) return;
-      records.push(await message.args()[1].jsonValue());
-    });
-    await page.route('**/api/tutor', async route => {
-      const id = ++turn;
-      const fixture = turns[id-1] ?? {};
-      if (fixture.held) await new Promise(resolve => { release = resolve; });
-      await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+id,citations:[],evidence:{turnId:'fixture-'+id},
-        ...(fixture.request ? {workspaceRequest:fixture.request} : {})}});
-    });
+    const {page, textbox, ask, recorded, released, holding} = await scriptedTutorPage(context, turns);
     await page.goto(new URL('/topics/numbers-and-stats/'+slug,base).href);
     await assertCell(page, cell);
     const top = page.locator('#widget-pane');
@@ -56,25 +42,12 @@ try {
       if (lesson1) await pane.locator('select').first().selectOption(choice);
       else await scenarios(pane).getByRole('button').nth(choice).click();
     };
-    const textbox = page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'});
-    const ask = async question => {
-      await textbox.fill(question);
-      await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-    };
-    /** Wait for a `tutor_widget` console record; they arrive asynchronously. */
-    const recorded = async (turnId, fields) => {
-      const matches = () => records.some(record=>record.turnId===turnId && Object.entries(fields).every(([key,value])=>record[key]===value));
-      for (let tries=0; tries<80 && !matches(); tries++) await new Promise(resolve=>setTimeout(resolve,25));
-      assert(matches(), `a tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
-    };
     /** Type an unsent draft and keep focus in it while the held reply lands. */
     const releaseWhileTyping = async draft => {
-      while (!release) await new Promise(resolve=>setTimeout(resolve,25));
+      while (holding() === 0) await new Promise(resolve=>setTimeout(resolve,25));
       await textbox.fill(draft);
       await textbox.focus();
-      const go = release;
-      release = undefined;
-      go();
+      await released();
     };
     const draftAndFocusKept = async (draft, why) => {
       assert.equal(await textbox.inputValue(),draft,`${why}: the draft never moves`);
@@ -178,9 +151,7 @@ try {
     await ask('Back to the main statement');
     await top.getByText(/Tutor is answering/).waitFor();
     await top.getByRole('region').first().focus();
-    while (!release) await new Promise(resolve=>setTimeout(resolve,25));
-    release();
-    release = undefined;
+    await released();
     await message(8).waitFor();
     await bottom.waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>document.activeElement?.closest('#widget-pane')!==null),true,'focus goes to the remaining pane');

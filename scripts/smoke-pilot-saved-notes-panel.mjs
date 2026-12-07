@@ -5,7 +5,7 @@
 // button in other Lessons. Runs side by side (1512 × 860, dark) and stacked (390 × 844, light),
 // with reduced motion, or in the one cell its flags name.
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, stacked, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, stacked, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Usage: node scripts/smoke-pilot-saved-notes-panel.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]');
 const cell = cellFromArgv();
@@ -25,12 +25,10 @@ const layouts = cell.viewport || cell.theme || cell.motion ? [{
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 async function lessonPage(context, slug) {
-  const page = await context.newPage();
+  const {page} = await scriptedTutorPage(context);
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
-  let turns = 0;
-  await page.route('**/api/tutor', route => route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+(++turns),citations:[],evidence:{turnId:'fixture-'+turns}}}));
   await page.goto(new URL('/topics/numbers-and-stats/'+slug, base).href);
   await assertCell(page, cell);
   await page.locator('#widget-pane').waitFor();

@@ -1,19 +1,20 @@
 // Isolated local Lesson routes with synthetic Tutor replies only.
 // Usage: node scripts/smoke-pilot-widget-requests.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
 // Failed Tutor turns, each tempting the page with a workspace request it must not apply.
+const tempting = {action:'fold-away',pane:'bottom'};
 const failures = [
-  {failure:[401,'sign_in_required']},
-  {failure:[429,'quota_exhausted']},
-  {failure:[503,'retrieval_unavailable']},
-  {failure:[503,'tutor_unavailable']},
-  {failure:[502,'incomplete_response']},
-  {failure:[502,'citation_invalid']},
-  {failure:[200,'completed']}, // "completed" without an answer is a failed turn too
+  {failure:[401,'sign_in_required'],request:tempting},
+  {failure:[429,'quota_exhausted'],request:tempting},
+  {failure:[503,'retrieval_unavailable'],request:tempting},
+  {failure:[503,'tutor_unavailable'],request:tempting},
+  {failure:[502,'incomplete_response'],request:tempting},
+  {failure:[502,'citation_invalid'],request:tempting},
+  {failure:[200,'completed'],request:tempting}, // "completed" without an answer is a failed turn too
   {abort:true},
 ];
 const statement = preset => ({kind:'prepared',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',preset});
@@ -23,7 +24,6 @@ const browser = await launchBrowser(cell);
 try {
   for (const slug of ['company-accounts','when-a-sale-counts']) {
     const context = await cellContext(browser, cell);
-    const page = await context.newPage();
     const lesson1 = slug === 'company-accounts';
     // Each fixture turn: the workspace request the Tutor sends, and whether the reply is held back.
     const turns = lesson1 ? [
@@ -45,25 +45,7 @@ try {
       {request:{action:'fold-away',pane:'bottom'}},
       {request:{action:'open',selection:breakdown},held:true},
     ];
-    let turn = 0;
-    let release;
-    const sent = [];
-    const records = [];
-    page.on('console',async message=>{
-      if (!message.text().startsWith('tutor_widget')) return;
-      records.push(await message.args()[1].jsonValue());
-    });
-    await page.route('**/api/tutor', async route => {
-      const id = ++turn;
-      const body = route.request().postDataJSON();
-      sent.push(body);
-      const fixture = turns[id-1] ?? {};
-      if (fixture.held) await new Promise(resolve => { release = resolve; });
-      if (fixture.abort) return route.abort('connectionreset');
-      if (fixture.failure) return route.fulfill({status:fixture.failure[0],json:{status:fixture.failure[1],citations:[],evidence:{turnId:'fixture-'+id},workspaceRequest:{action:'fold-away',pane:'bottom'}}});
-      await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+id,citations:[],evidence:{turnId:'fixture-'+id},
-        ...(fixture.request ? {workspaceRequest:fixture.request} : {})}});
-    });
+    const {page, sent, records, textbox, ask, recorded, released} = await scriptedTutorPage(context, turns);
     await page.goto(new URL('/topics/numbers-and-stats/'+slug,base).href);
     await assertCell(page, cell);
     const top = page.locator('#widget-pane');
@@ -74,23 +56,6 @@ try {
     const edit = async (pane, choice) => {
       if (lesson1) await pane.locator('select').selectOption(choice);
       else await scenarios(pane).getByRole('button').nth(choice).click();
-    };
-    const textbox = page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'});
-    const ask = async question => {
-      await textbox.fill(question);
-      await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-    };
-    /** Wait for a `tutor_widget` console record; they arrive asynchronously. */
-    const recorded = async (turnId, fields) => {
-      const matches = () => records.some(record=>record.turnId===turnId && Object.entries(fields).every(([key,value])=>record[key]===value));
-      for (let tries=0; tries<80 && !matches(); tries++) await new Promise(resolve=>setTimeout(resolve,25));
-      assert(matches(), `a tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
-    };
-    const released = async () => {
-      while (!release) await new Promise(resolve=>setTimeout(resolve,25));
-      const go = release;
-      release = undefined;
-      go();
     };
     await top.waitFor();
     assert.equal(await bottom.count(),0,'the Lesson opens with one Widget pane');

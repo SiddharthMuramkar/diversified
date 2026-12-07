@@ -106,3 +106,50 @@ export async function assertCell(page, cell, {theme = cell.theme} = {}) {
   if (cell.motion && seen.reduce !== (cell.motion === 'reduce')) wrong.push(`prefers-reduced-motion is ${seen.reduce ? 'reduce' : 'no-preference'}`);
   if (wrong.length) throw new Error(`Not in the cell ${cellName(cell)}: ${wrong.join(', ')}`);
 }
+
+/** A page whose Tutor replies are scripted, with every `tutor_widget` record it writes.
+ * Reply n (turn ID `fixture-n`) answers "Synthetic teaching reply n" and follows `turns[n-1]`:
+ * `request` is its workspace request; `held` holds it until `released()` (or every reply
+ * when `holdAll`); `failure: [status, body status]` fails it, still carrying `request`;
+ * `abort` drops the connection. `sent` holds every request body, in order. */
+export async function scriptedTutorPage(context, turns = [], {holdAll = false} = {}) {
+  const page = await context.newPage();
+  const sent = [];
+  const records = [];
+  const held = [];
+  page.on('console', async (message) => {
+    if (!message.text().startsWith('tutor_widget')) return;
+    records.push(await message.args()[1].jsonValue());
+  });
+  await page.route('**/api/tutor', async (route) => {
+    const id = sent.push(route.request().postDataJSON());
+    const turn = turns[id - 1] ?? {};
+    if (turn.held || holdAll) await new Promise((resolve) => held.push(resolve));
+    if (turn.abort) return route.abort('connectionreset');
+    const request = turn.request ? {workspaceRequest: JSON.parse(JSON.stringify(turn.request))} : {};
+    if (turn.failure) return route.fulfill({status: turn.failure[0], json: {status: turn.failure[1], citations: [], evidence: {turnId: 'fixture-' + id}, ...request}});
+    await route.fulfill({json: {status: 'completed', answer: 'Synthetic teaching reply ' + id, citations: [], evidence: {turnId: 'fixture-' + id}, ...request}});
+  });
+  const textbox = page.getByRole('textbox', {name: 'Ask the Tutor about this Lesson'});
+  return {
+    page, sent, records, textbox,
+    /** Send a question from the composer. */
+    ask: async (question) => {
+      await textbox.fill(question);
+      await page.getByRole('button', {name: 'Ask Tutor', exact: true}).click();
+    },
+    /** Wait for a `tutor_widget` record of `turnId` with these fields; they arrive asynchronously. */
+    recorded: async (turnId, fields) => {
+      const matches = () => records.some((record) => record.turnId === turnId && Object.entries(fields).every(([key, value]) => record[key] === value));
+      for (let tries = 0; tries < 80 && !matches(); tries++) await new Promise((resolve) => setTimeout(resolve, 25));
+      if (!matches()) throw new Error(`No tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
+    },
+    /** Wait until a reply is held, then let the oldest land. */
+    released: async () => {
+      while (held.length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+      held.shift()();
+    },
+    /** How many replies are held now. */
+    holding: () => held.length,
+  };
+}
