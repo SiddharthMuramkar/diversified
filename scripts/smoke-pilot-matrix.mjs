@@ -68,9 +68,15 @@ const cells = chosen.browsers.flatMap((browser) => chosen.viewports.flatMap((vie
 const scripts = chosen.scripts.map(scriptFor);
 const runs = cells.flatMap((cell) => scripts.map((script) => ({cell, ...script, name: cellName(cell)})));
 
+/** Exit once everything printed has reached the pipe: `process.exit` drops output a busy reader has not taken yet. */
+async function exit(code) {
+  await new Promise((flushed) => process.stdout.write('', flushed));
+  process.exit(code);
+}
+
 if (chosen.list) {
   for (const run of runs) console.log(`run ${run.name} ${run.label}`);
-  process.exit(0);
+  await exit(0);
 }
 
 try {
@@ -142,4 +148,4 @@ if (chosen.out) {
     '',
   ].join('\n'));
 }
-process.exit(failed.length ? 1 : 0);
+await exit(failed.length ? 1 : 0);
