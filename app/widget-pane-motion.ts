@@ -103,11 +103,11 @@ function inView(element: HTMLElement) {
 }
 
 /** Everything else on screen takes part under its own name. A pane that keeps its
- * Widget (`still`) does not crossfade with itself. */
-function nameTheRest(still: ReadonlySet<PaneKey>) {
+ * Widget (`keepsWidget`) does not crossfade with itself. */
+function nameTheRest(keepsWidget: ReadonlySet<PaneKey>) {
   for (const element of panes()) {
     const key = element.dataset.paneKey ?? "";
-    if (!named.has(element)) name(element, paneName(key), still.has(key) ? "wb-pane wb-stay" : "wb-pane");
+    if (!named.has(element)) name(element, paneName(key), keepsWidget.has(key) ? "wb-pane wb-stay" : "wb-pane");
   }
   const closed = document.getElementById("widget-closed");
   if (closed) name(closed, "wb-closed", "wb-card");
@@ -136,19 +136,19 @@ export function runPaneTransition(plan: PaneMotion, update: () => void): void {
     update();
     return;
   }
-  const still = reducedMotion();
+  const reduced = reducedMotion();
   const token = ++generation;
   clear();
   const root = document.documentElement;
 
   // Before: a marker that a pane grows out of carries that pane's name.
-  const grows = still ? [] : [...plan.entering, ...plan.replaced].flatMap(({ key, from }) => {
+  const grows = reduced ? [] : [...plan.entering, ...plan.replaced].flatMap(({ key, from }) => {
     const marker = markerElement(from);
     return onScreen(marker) ? [{ key, marker }] : [];
   });
   for (const { key, marker } of grows) name(marker, growName(key), "wb-marker");
   // Only a pane the learner can see folds into a marker; one below the window just goes.
-  const folds = still ? [] : plan.leaving.filter(({ key }) => {
+  const folds = reduced ? [] : plan.leaving.filter(({ key }) => {
     const pane = paneElement(key);
     return pane !== null && inView(pane);
   });

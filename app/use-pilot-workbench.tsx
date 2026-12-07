@@ -215,12 +215,10 @@ export function usePilotWorkbench<T extends WidgetInputs>(lesson: PilotLessonDat
     /** Sent with each question; the mark stays in the browser. */
     questionContext: selectQuestionContext(state),
     announcement: selectAnnouncement(state),
-    /** The Lesson's Saved notes, newest first. Like the conversation, they show the
-     * latest state at once; only the panes follow inside a View Transition. */
-    savedNotes: selectSavedNotes(transcript),
     /** `memory-only` when browser storage is unavailable: notes last for this visit only. */
     notesStorage,
-    /** The Saved notes button and panel in the Lesson bar. */
+    /** The Saved notes button and panel in the Lesson bar. The notes, newest first, show the
+     * latest state at once, like the conversation; only the panes follow inside a View Transition. */
     notesPanel: {
       notes: selectSavedNotes(transcript),
       storage: notesStorage,

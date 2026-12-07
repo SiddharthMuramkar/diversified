@@ -25,7 +25,8 @@
  * `rendered` or `renderFailed` for that pane, and reads and writes Saved notes in
  * browser storage (`savedNotesLoaded` brings them in). Resizing is not part of this state.
  *
- * A new rule is one event in the union, one handler and one `case`. */
+ * A new rule is one event in the union, one handler and one `case`; a new learner
+ * event also gets its entry in `learnerEvents`, which the compiler asks for. */
 
 import type { PilotLessonData } from './lesson-data';
 import {
@@ -431,7 +432,7 @@ function failureKind(state: Data): 'first' | 'update' {
 }
 
 /** Every Tutor request, valid or not, leaves its question behind for a retry. */
-function asked(state: Data, turn: TutorTurn): Data {
+function withRetryQuestion(state: Data, turn: TutorTurn): Data {
   return { ...state, retryQuestion: turn.question };
 }
 
@@ -457,7 +458,7 @@ function marked(state: Data, turnId: string, kind: PaneMarkerKind, where: Marker
 
 /** A request the panes cannot show changes nothing but the message. */
 function invalid(state: Data, event: EventOf<'invalid'>): Data {
-  return advance(asked(state, event), { outcome: 'invalid', failure: { kind: failureKind(state), paneId: null } },
+  return advance(withRetryQuestion(state, event), { outcome: 'invalid', failure: { kind: failureKind(state), paneId: null } },
     { turnId: event.turnId, request: null, outcome: 'invalid' });
 }
 
@@ -472,7 +473,7 @@ function answered(state: Data): Data {
 function offer(state: Data, event: EventOf<'open' | 'replace'>, target: number | null, at: PanePosition): Data {
   const index = indexOf(state, target);
   const where = index >= 0 ? whereAt(state, index) : state.panes.length > 0 ? 'below' : null;
-  return marked(advance(asked(state, event), {
+  return marked(advance(withRetryQuestion(state, event), {
     outcome: 'offered',
     offer: { turnId: event.turnId, target, content: live(event.selection), request: event.request },
   }, { turnId: event.turnId, action: event.request.action, pane: at, request: event.request, outcome: 'offered' }), event.turnId, 'offered', where, state.panes[index]);
@@ -480,7 +481,7 @@ function offer(state: Data, event: EventOf<'open' | 'replace'>, target: number |
 
 /** A Tutor request that changes nothing on screen, recorded at once against `pane`. */
 function ignored(state: Data, event: TutorTurn & { readonly request: WorkspaceRequest }, pane: PanePosition): Data {
-  return advance(asked(state, event), { outcome: 'ignored' },
+  return advance(withRetryQuestion(state, event), { outcome: 'ignored' },
     { turnId: event.turnId, action: event.request.action, pane, request: event.request, outcome: 'ignored' });
 }
 
@@ -493,7 +494,7 @@ function alreadyShowing(state: Data, event: EventOf<'open' | 'replace'>, index: 
 
 /** The Tutor's change goes on screen now; it is recorded as displayed once the pane renders. */
 function show(state: Data, event: EventOf<'open' | 'replace'>, index: number, content: Content, text: string | null): Data {
-  return stage(asked(state, event), index, content, event, {
+  return stage(withRetryQuestion(state, event), index, content, event, {
     outcome: 'displayed',
     offer: keepLearnerOffer(state.offer),
     announcement: text ? announce(state, text) : state.announcement,
@@ -544,14 +545,12 @@ function replace(state: Data, event: EventOf<'open' | 'replace'>): Data {
 
 /** An annotation needs its figure on screen in a live Prepared Widget both when the learner asked and now. */
 function annotate(state: Data, event: EventOf<'annotate'>): Data {
-  const { turnId, target, request } = event;
+  const { turnId, target } = event;
   const pane = namedPane(state, event.pane, event.askedAt);
   const index = pane ? indexOf(state, pane.id) : -1;
   const content = pane?.content;
-  if (!pane || !event.seenWhenAsked || content?.view !== 'live' || content.selection.kind !== 'prepared' || !annotationVisible(content.inputs, target)) {
-    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'annotate', pane: event.pane, request, outcome: 'ignored' });
-  }
-  const shown = stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
+  if (!pane || !event.seenWhenAsked || content?.view !== 'live' || content.selection.kind !== 'prepared' || !annotationVisible(content.inputs, target)) return ignored(state, event, event.pane);
+  const shown = stage(withRetryQuestion(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
   return marked(shown, turnId, 'annotated', null, shown.panes[index]);
 }
 
@@ -563,22 +562,20 @@ function foldAway(state: Data, event: EventOf<'foldAway'>): Data {
   const { turnId, request } = event;
   const pane = namedPane(state, event.pane, event.askedAt);
   const index = pane ? indexOf(state, pane.id) : -1;
-  if (!pane || state.panes.length < 2) {
-    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'fold-away', pane: event.pane, request, outcome: 'ignored' });
-  }
+  if (!pane || state.panes.length < 2) return ignored(state, event, event.pane);
   const { content } = pane;
   if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt)) {
     const at = positionAt(index);
-    return marked(advance(asked(state, event), {
+    return marked(advance(withRetryQuestion(state, event), {
       outcome: 'asked',
       closeQuestions: [...state.closeQuestions, { turnId, paneId: pane.id, request, view: content.view, content: contentKey(content), answer: null }],
       announcement: announce(state, `The Tutor asks whether to close the ${at} Widget pane. Answer under its reply.`),
     }, { turnId, action: 'fold-away', pane: at, request, outcome: 'asked' }), turnId, 'asked', null, pane);
   }
-  const text = index === 0 ? 'The Tutor folded away the top Widget pane. The bottom pane moved up.' : 'The Tutor folded away the bottom Widget pane.';
+  const text = paneLeftText(state, index, (which) => `The Tutor folded away the ${which} Widget pane.`);
   const remaining = withoutPane(state, pane);
   const undo: Undo = { kind: 'fold', prior: pane, index, after: remaining.panes.map((left) => left.id), done: false };
-  return marked(advance(asked(state, event), {
+  return marked(advance(withRetryQuestion(state, event), {
     ...remaining,
     outcome: 'folded',
     announcement: announce(state, text),
@@ -590,11 +587,9 @@ function foldAway(state: Data, event: EventOf<'foldAway'>): Data {
 function suggestPin(state: Data, event: EventOf<'suggestPin'>): Data {
   const { turnId, request } = event;
   const pane = namedPane(state, event.pane, event.askedAt);
-  if (!pane || pane.content.view !== 'live' || isSaved(state, pane.content) || state.notes.length >= MAX_SAVED_NOTES) {
-    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'suggest-pin', pane: event.pane, request, outcome: 'ignored' });
-  }
+  if (!pane || pane.content.view !== 'live' || isSaved(state, pane.content) || state.notes.length >= MAX_SAVED_NOTES) return ignored(state, event, event.pane);
   const position = positionAt(indexOf(state, pane.id));
-  return marked(advance(asked(state, event), {
+  return marked(advance(withRetryQuestion(state, event), {
     outcome: 'displayed',
     pinPrompt: { paneId: pane.id, turnId },
     announcement: announce(state, `The Tutor suggests pinning the ${position} Widget pane.`),
@@ -630,9 +625,14 @@ function close(state: Data, event: EventOf<'close'>): Data {
 
 /** What the live region says when the learner closes the pane at `index`. */
 function closedText(state: Data, index: number): string {
-  return state.panes.length === 1 ? 'Widget pane closed.'
-    : index === 0 ? 'Top Widget pane closed. The bottom pane moved up.'
-    : 'Bottom Widget pane closed.';
+  return paneLeftText(state, index, (which) => (which === 'only' ? 'Widget pane closed.' : `${which === 'top' ? 'Top' : 'Bottom'} Widget pane closed.`));
+}
+
+/** What the live region says when the pane at `index` leaves: `say` names it as the only,
+ * the top or the bottom pane, and when the top pane leaves another, the bottom pane moved up. */
+function paneLeftText(state: Data, index: number, say: (which: 'only' | PanePosition) => string): string {
+  if (state.panes.length === 1) return say('only');
+  return index === 0 ? `${say('top')} The bottom pane moved up.` : say('bottom');
 }
 
 /** The unanswered question under the Tutor message of `turnId`, while its pane still shows
@@ -645,7 +645,7 @@ function openQuestion(state: Data, turnId: string | undefined): { question: Clos
   const pane = state.panes[index];
   return pane && contentKey(pane.content) === question.content ? { question, pane, index } : null;
 }
-const answering = (state: Data, question: CloseQuestion, answer: CloseQuestion['answer']) =>
+const recordAnswer = (state: Data, question: CloseQuestion, answer: CloseQuestion['answer']) =>
   state.closeQuestions.map((candidate) => (candidate === question ? { ...candidate, answer } : candidate));
 
 /** "Close it": the learner closes the pane the Tutor asked about, as with their own close. */
@@ -657,7 +657,7 @@ function closeIt(state: Data, event: EventOf<'closeIt'>): Data {
   return advance(state, {
     clock: state.clock + 1,
     ...learnerClose(state, pane),
-    closeQuestions: answering(state, asked.question, { kind: 'closed', at }),
+    closeQuestions: recordAnswer(state, asked.question, { kind: 'closed', at }),
     announcement: announce(state, closedText(state, index)),
   }, { turnId, pane: at, outcome: 'accepted' }, { turnId, action: 'fold-away', pane: at, request, outcome: 'folded' });
 }
@@ -671,7 +671,7 @@ function keepIt(state: Data, event: EventOf<'keepIt'>): Data {
   return advance(state, {
     clock: state.clock + 1,
     panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }),
-    closeQuestions: answering(state, asked.question, { kind: 'kept', at }),
+    closeQuestions: recordAnswer(state, asked.question, { kind: 'kept', at }),
     announcement: announce(state, `You kept the ${at} Widget pane.`),
   }, { turnId, pane: at, outcome: 'declined' });
 }
@@ -869,9 +869,7 @@ function deleteNote(state: Data, event: EventOf<'deleteNote'>): Data {
   const rest: Data = { ...state, offer: state.offer && showsNote(state.offer.content, event.note) ? null : state.offer };
   const index = state.panes.findIndex((pane) => showsNote(pane.content, event.note));
   if (index < 0) return advance(rest, { notes, announcement: announce(state, 'Note deleted from Saved notes.') });
-  const text = state.panes.length === 1 ? 'Note deleted. The Widget pane that showed it closed.'
-    : index === 0 ? 'Note deleted. The top Widget pane that showed it closed. The bottom pane moved up.'
-    : 'Note deleted. The bottom Widget pane that showed it closed.';
+  const text = paneLeftText(state, index, (which) => `Note deleted. The ${which === 'only' ? '' : `${which} `}Widget pane that showed it closed.`);
   const pane = state.panes[index];
   return learnerAction(rest, pane, index, 'closed', { ...learnerClose(rest, pane), notes, announcement: announce(state, text) });
 }
@@ -940,11 +938,16 @@ function savedNotesLoaded(state: Data, event: EventOf<'savedNotesLoaded'>): Data
 
 // ---- Interface ----
 
-const learnerEvents: ReadonlySet<WorkbenchEvent['type']> = new Set<LearnerEvent['type']>(['edit', 'close', 'reopen', 'pin', 'acceptOffer', 'declineOffer', 'closeIt', 'keepIt', 'dismissPinPrompt', 'openNoteBeside', 'editNoteLine', 'deleteNote', 'undo']);
+/** Every learner event, so the compiler asks for each new one here. */
+const learnerEvents: Record<LearnerEvent['type'], true> = {
+  edit: true, close: true, reopen: true, pin: true, acceptOffer: true, declineOffer: true, closeIt: true, keepIt: true,
+  dismissPinPrompt: true, openNoteBeside: true, editNoteLine: true, deleteNote: true, undo: true,
+};
+const isLearnerEvent = (event: WorkbenchEvent): event is LearnerEvent => Object.hasOwn(learnerEvents, event.type);
 
 /** The learner's next action clears the "Saved notes is full" message; an event that changes nothing keeps it. */
 function transition(state: Data, event: WorkbenchEvent): Data {
-  if (state.notesFull === null || !learnerEvents.has(event.type)) return handle(state, event);
+  if (state.notesFull === null || !isLearnerEvent(event)) return handle(state, event);
   const cleared: Data = { ...state, notesFull: null };
   const next = handle(cleared, event);
   return next === cleared ? state : next;
