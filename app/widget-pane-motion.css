@@ -1,0 +1,226 @@
+/* Widget pane motion in the pilot Lesson workspace, driven by app/widget-pane-motion.ts.
+
+   With View Transitions, a pane change runs as one same-document transition: a pane
+   grows out of the marker on the Tutor message that brought it and folds back into a
+   marker when it goes, and the pane that stays moves and resizes. Only the transition's
+   pseudo-elements animate (transform, opacity and their clipping box); the page under
+   them stays live. Without View Transitions, a new pane enters from @starting-style and
+   the column's rows interpolate. With reduced motion, a change is a short crossfade.
+
+   The values are starting values from the pane prototype (#42), one line each. */
+
+@layer tokens {
+  :root {
+    /* Opening or changing a pane: a spring with a little bounce (0.15). */
+    --pane-open-duration: 400ms;
+    --pane-open-easing: linear(0, 0.028, 0.097, 0.188, 0.29, 0.393, 0.492, 0.582, 0.663, 0.733, 0.792, 0.841, 0.882, 0.914, 0.939, 0.959, 0.974, 0.985, 0.993, 0.999, 1.002, 1.005, 1.006, 1.006, 1.006, 1.006, 1.005, 1.005, 1.004, 1.003, 1.003, 1.002, 1);
+    /* Closing or folding a pane away: a spring that settles without bounce. */
+    --pane-close-duration: 280ms;
+    --pane-close-easing: linear(0, 0.02, 0.07, 0.138, 0.214, 0.293, 0.371, 0.446, 0.515, 0.578, 0.635, 0.686, 0.731, 0.77, 0.804, 0.834, 0.859, 0.881, 0.9, 0.916, 0.929, 0.941, 0.95, 0.958, 0.965, 0.971, 0.976, 0.98, 0.983, 0.986, 0.988, 0.99, 1);
+    /* Reduced motion: a crossfade, and nothing moves. */
+    --pane-fade-duration: 120ms;
+  }
+}
+
+@layer components {
+  /* Only the named parts take part; the page under them stays live, so the learner
+     keeps typing and clicking. The transition never covers the composer or the site
+     bar (--pane-motion-clip cuts them out of it). */
+  html[data-pane-motion] {
+    view-transition-name: none;
+  }
+
+  html[data-pane-motion]::view-transition {
+    pointer-events: none;
+    clip-path: var(--pane-motion-clip, none);
+  }
+
+  /* Fades are linear: a spring's overshoot on opacity flickers. */
+  html[data-pane-motion]::view-transition-old(*),
+  html[data-pane-motion]::view-transition-new(*) {
+    animation-timing-function: linear;
+  }
+
+  /* A pane's box moves and resizes; its content is clipped, never stretched, and its
+     edge is redrawn on the box. */
+  html[data-pane-motion]::view-transition-group(.wb-pane) {
+    overflow: clip;
+    border-radius: var(--radius-card);
+    outline: 1px solid var(--line);
+    outline-offset: -1px;
+  }
+
+  html[data-pane-motion]::view-transition-old(.wb-pane),
+  html[data-pane-motion]::view-transition-new(.wb-pane) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: none;
+    object-position: left top;
+  }
+
+  /* A pane that stays with the same Widget does not crossfade, which would let the page
+     show through: its new view lies opaque over the old, and the old fills in only
+     where the box is still taller than the new view. */
+  html[data-pane-motion]::view-transition-old(.wb-stay),
+  html[data-pane-motion]::view-transition-new(.wb-stay) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  /* A panel open over the Widget column, such as Saved notes, stays above the panes
+     and does not move or fade: it is shown live, as it is now. */
+  html[data-pane-motion]::view-transition-group(.wb-overlay) {
+    z-index: 3;
+    animation: none;
+  }
+
+  html[data-pane-motion]::view-transition-old(.wb-overlay) {
+    display: none;
+  }
+
+  html[data-pane-motion]::view-transition-new(.wb-overlay) {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-pane-motion]::view-transition-group(*) {
+      animation-duration: var(--pane-open-duration);
+      animation-timing-function: var(--pane-open-easing);
+    }
+
+    html[data-pane-motion="close"]::view-transition-group(*) {
+      animation-duration: var(--pane-close-duration);
+      animation-timing-function: var(--pane-close-easing);
+    }
+
+    /* A pane with no marker to grow from, or to fold into: a small scale and a fade. */
+    html[data-pane-motion]::view-transition-new(.wb-pane):only-child {
+      animation: pane-scale-in var(--pane-open-duration) var(--pane-open-easing) both, pane-fade-in calc(var(--pane-open-duration) * 0.5) linear both;
+    }
+
+    html[data-pane-motion]::view-transition-old(.wb-pane):only-child {
+      animation: pane-scale-out var(--pane-close-duration) var(--pane-close-easing) both, pane-fade-out calc(var(--pane-close-duration) * 0.7) linear both;
+    }
+
+    /* A pane growing out of its marker: the marker's ghost fades as the pane scales up from it. */
+    html[data-pane-motion]::view-transition-group(.wb-grow) {
+      z-index: 2;
+    }
+
+    html[data-pane-motion]::view-transition-old(.wb-grow) {
+      inline-size: auto;
+      block-size: auto;
+      object-fit: none;
+      animation: pane-fade-out calc(var(--pane-open-duration) * 0.2) linear both;
+    }
+
+    html[data-pane-motion]::view-transition-new(.wb-grow) {
+      block-size: auto;
+      object-fit: fill;
+      animation: pane-fade-in calc(var(--pane-open-duration) * 0.45) linear both;
+    }
+
+    /* A marker whose pane could not be seen growing: its ghost fades over the marker itself. */
+    html[data-pane-motion]::view-transition-old(.wb-marker):only-child {
+      animation: pane-fade-out calc(var(--pane-open-duration) * 0.3) linear both;
+    }
+
+    /* A pane folding back into its marker. */
+    html[data-pane-motion]::view-transition-group(.wb-fold) {
+      z-index: 2;
+      overflow: clip;
+      border-radius: var(--radius-card);
+      animation-duration: var(--pane-close-duration);
+      animation-timing-function: var(--pane-close-easing);
+    }
+
+    html[data-pane-motion]::view-transition-old(.wb-fold) {
+      inline-size: 100%;
+      block-size: auto;
+      object-fit: fill;
+      animation: pane-fade-out var(--pane-close-duration) ease-in both;
+    }
+
+    html[data-pane-motion]::view-transition-new(.wb-fold) {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: fill;
+      animation: pane-fade-in calc(var(--pane-close-duration) * 0.4) linear calc(var(--pane-close-duration) * 0.6) both;
+    }
+  }
+
+  /* Reduced motion: every part crossfades where it ends up. */
+  @media (prefers-reduced-motion: reduce) {
+    html[data-pane-motion]::view-transition-group(*) {
+      animation: none;
+    }
+
+    html[data-pane-motion]::view-transition-old(*) {
+      animation: pane-fade-out var(--pane-fade-duration) linear both;
+    }
+
+    html[data-pane-motion]::view-transition-new(*) {
+      animation: pane-fade-in var(--pane-fade-duration) linear both;
+    }
+  }
+
+  /* A Widget that changes in place with no marker to grow from (an offer accepted in
+     its pane, a Pinned view shown over an untouched Widget) is committed at once,
+     without a View Transition, and fades in where it is. */
+  @media (prefers-reduced-motion: no-preference) {
+    #widget-workspace > [data-pane-swap] > [role="region"] > * {
+      transition: opacity calc(var(--pane-open-duration) * 0.5) linear;
+    }
+
+    @starting-style {
+      #widget-workspace > [data-pane-swap] > [role="region"] > * {
+        opacity: 0;
+      }
+    }
+  }
+
+  /* Without View Transitions (the browser code sets the attribute only then): a new
+     pane enters from @starting-style, and the column's rows interpolate between one
+     pane and two while nobody drags the divider. A pane that leaves goes at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    #widget-workspace[data-pane-motion-fallback] > [data-pane-key] {
+      transition: opacity calc(var(--pane-open-duration) * 0.6) linear, scale var(--pane-open-duration) var(--pane-open-easing), display var(--pane-open-duration);
+      transition-behavior: allow-discrete;
+    }
+
+    @starting-style {
+      #widget-workspace[data-pane-motion-fallback] > [data-pane-key] {
+        opacity: 0;
+        scale: 0.97;
+      }
+    }
+
+    #widget-workspace[data-pane-motion-fallback]:not(:has(> [role="separator"][data-dragging])) {
+      transition: grid-template-rows var(--pane-open-duration) var(--pane-open-easing);
+    }
+  }
+}
+
+@keyframes pane-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pane-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pane-scale-in {
+  from {
+    scale: 0.96;
+  }
+}
+
+@keyframes pane-scale-out {
+  to {
+    scale: 0.97;
+  }
+}

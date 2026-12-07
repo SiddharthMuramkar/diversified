@@ -92,8 +92,13 @@ export function usePilotTutorConversation(workspace?: QuestionContext, lessonId:
 type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
 
 /** Transcript is part of the existing Tutor body; no extra scroll area or focus stop.
- * `belowAnswer` adds what a Tutor message did to the Widget panes, such as a close question. */
-export function PilotTutorTranscript({ state, belowAnswer }: { state: TutorClientState; belowAnswer?: (turn: ConfirmedTurn) => ReactNode }) {
+ * `marker` shows beside a Tutor message's label what it did to the Widget panes, and
+ * `belowAnswer` adds what the learner can answer under it, such as a close question. */
+export function PilotTutorTranscript({ state, marker, belowAnswer }: {
+  state: TutorClientState;
+  marker?: (turn: ConfirmedTurn) => ReactNode;
+  belowAnswer?: (turn: ConfirmedTurn) => ReactNode;
+}) {
   const pendingRef = useRef<HTMLElement>(null);
 
   // Reveal only an explicit send or retry, without moving focus. A later reply
@@ -104,23 +109,26 @@ export function PilotTutorTranscript({ state, belowAnswer }: { state: TutorClien
 
   return (
     <div className={styles.turns} role="log" aria-label="Tutor conversation">
-      {state.confirmed.map((turn, index) => (
-        <article key={index} className={workbench.tutorTurn}>
-          <p className={styles.question}>You · {turn.question}</p>
-          <p className={workbench.speaker}>Tutor</p>
-          <p className={styles.answer}>{turn.answer}</p>
-          {turn.citations.map((citation) => (
-            <p key={citation.passageId} className={styles.citation}>
-              Source:{" "}
-              <a href={citation.filingUrl} target="_blank" rel="noreferrer">
-                {citation.label}
-              </a>
-              <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
-            </p>
-          ))}
-          {belowAnswer?.(turn)}
-        </article>
-      ))}
+      {state.confirmed.map((turn, index) => {
+        const mark = marker?.(turn);
+        return (
+          <article key={index} className={workbench.tutorTurn}>
+            <p className={styles.question}>You · {turn.question}</p>
+            <p className={workbench.speaker}>Tutor{mark ? <>{" "}{mark}</> : null}</p>
+            <p className={styles.answer}>{turn.answer}</p>
+            {turn.citations.map((citation) => (
+              <p key={citation.passageId} className={styles.citation}>
+                Source:{" "}
+                <a href={citation.filingUrl} target="_blank" rel="noreferrer">
+                  {citation.label}
+                </a>
+                <span className={styles.sourceMeta}>{citation.period} · {citation.scope} · {citation.units}</span>
+              </p>
+            ))}
+            {belowAnswer?.(turn)}
+          </article>
+        );
+      })}
       {state.pending && (
         <article key={state.confirmed.length} ref={pendingRef} className={workbench.tutorTurn}>
           <p className={styles.question}>You · {state.pending.question}</p>

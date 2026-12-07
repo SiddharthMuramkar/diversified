@@ -261,12 +261,13 @@ export type ShellWidgetPane = {
   children: ReactNode;
 };
 
-/** The two tracks either side of a divider: the measured size of the first, or before
- * the first measure (and in the server render) the opening split as fractions. */
-function splitTracks(first: string, second: string, firstPx: number | null, opening: number): CSSProperties {
-  return (firstPx === null
-    ? { [first]: `${opening}fr`, [second]: `${1 - opening}fr` }
-    : { [first]: `${firstPx}px`, [second]: "1fr" }) as CSSProperties;
+/** The two tracks either side of a divider, as fractions of the room they share: the
+ * measured size of the first, or before the first measure (and in the server render)
+ * the opening split. Fractions let the rows interpolate when a pane comes or goes
+ * (app/widget-pane-motion.css). */
+function splitTracks(first: string, second: string, firstPx: number | null, availablePx: number, opening: number): CSSProperties {
+  const fraction = firstPx === null || availablePx <= 0 ? opening : firstPx / availablePx;
+  return { [first]: `${fraction}fr`, [second]: `${1 - fraction}fr` } as CSSProperties;
 }
 
 const paneId = (position: ShellWidgetPane["position"]) => (position === "top" ? "widget-pane" : "widget-pane-bottom");
@@ -419,7 +420,7 @@ export default function PilotWorkbenchShell({
       <div
         className={styles.workbench}
         ref={workbenchRef}
-        style={splitTracks("--split-left", "--split-right", widthMeasure.availablePx ? tutorPx : null, OPENING_SPLIT.tutorWidth)}
+        style={splitTracks("--split-left", "--split-right", widthMeasure.availablePx ? tutorPx : null, widthMeasure.availablePx, OPENING_SPLIT.tutorWidth)}
       >
         <section className={styles.pane} id="tutor-pane" tabIndex={-1} aria-labelledby="tutor-pane-title">
           <header className={styles.paneHead}>
@@ -455,7 +456,8 @@ export default function PilotWorkbenchShell({
             </div>
           </div>
 
-          <div className={styles.composerRail}>
+          {/* A pane transition never covers the composer (app/widget-pane-motion.ts). */}
+          <div className={styles.composerRail} data-pane-motion-clear="">
             <span className={styles.promptMarker} aria-hidden="true">›</span>
             {composer ?? <span>Public reading and assessment work without signing in. Live Tutor turns arrive in a later update.</span>}
           </div>
@@ -489,7 +491,7 @@ export default function PilotWorkbenchShell({
               if (focused.current?.element === element && element.isConnected) focused.current = null;
             });
           }}
-          style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, OPENING_SPLIT.topPaneHeight) : undefined}
+          style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, heightMeasure.availablePx, OPENING_SPLIT.topPaneHeight) : undefined}
         >
           {!top && (
             <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed" inert={notesPanel.open}>
