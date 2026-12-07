@@ -76,7 +76,7 @@ export function describePinnedView(selection: WidgetSelection, inputs: WidgetInp
     const reads = leavesOf(selection.blocks).map((leaf) => statementBlockReads(leaf, year));
     return {
       company: TRENT_ISSUER,
-      shows: `Composed view: ${describeStatementComposition(selection)}`,
+      shows: `Composed Widget: ${describeStatementComposition(selection)}`,
       years: [...new Set(reads.flatMap((read) => read.years))].sort(yearOrder).map((shown) => fiscalYearLabels[shown]),
       source: sourcePages(reads.flatMap((read) => read.statements).map((key) => reviewedStatements[key].sourceLabel)),
     };
@@ -89,7 +89,7 @@ export function describePinnedView(selection: WidgetSelection, inputs: WidgetInp
     const order = `hypothetical ${formatRupees(HYPOTHETICAL_ORDER_AMOUNT_RUPEES)} order: ${getHypotheticalSaleScenario(inputs.scenarioId).label}`;
     return {
       company: TRENT_REVENUE_FILING.issuer,
-      shows: selection.kind === 'composed' ? `Composed view of the ${order}` : `${order[0].toUpperCase()}${order.slice(1)}`,
+      shows: selection.kind === 'composed' ? `Composed Widget of the ${order}` : `${order[0].toUpperCase()}${order.slice(1)}`,
       years: [fiscalYearLabels['2026']],
       source: sourcePages([TRENT_REVENUE_FILING.sources.policy.label]),
     };

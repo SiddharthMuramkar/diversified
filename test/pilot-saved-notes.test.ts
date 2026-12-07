@@ -75,10 +75,10 @@ test('each note is captioned with company, statement or scenario, year or years,
     'Trent Limited · Balance sheet · 31 March 2025 and 31 March 2026 · PDF p. 213',
     'Trent Limited · Income statement · FY 2025–26 · PDF p. 213',
     'Trent Limited · Cash flow statement · FY 2024–25 and FY 2025–26 · PDF p. 215',
-    'Trent Limited · Composed view: balance check, cash walk and income statement lines · FY 2024–25 · PDF pp. 213 and 215',
-    'Trent Limited · Composed view: income statement year compare · FY 2024–25 and FY 2025–26 · PDF p. 213',
+    'Trent Limited · Composed Widget: balance check, cash walk and income statement lines · FY 2024–25 · PDF pp. 213 and 215',
+    'Trent Limited · Composed Widget: income statement year compare · FY 2024–25 and FY 2025–26 · PDF p. 213',
     'Trent Limited · Hypothetical ₹100 order: 2 April delivery / 30 March payment · FY 2025–26 · PDF p. 217',
-    'Trent Limited · Composed view of the hypothetical ₹100 order: 31 March delivery / 30 March payment · FY 2025–26 · PDF p. 217',
+    'Trent Limited · Composed Widget of the hypothetical ₹100 order: 31 March delivery / 30 March payment · FY 2025–26 · PDF p. 217',
   ]);
 });
 

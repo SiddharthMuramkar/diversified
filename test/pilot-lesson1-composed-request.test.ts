@@ -111,7 +111,7 @@ test('a composition replaces the untouched Widget, opens on its year, and a year
   assert.deepEqual(top(state).inputs, { year: '2026' });
   assert.equal(
     selectFeedback(state, { sending: false }).offer?.text,
-    'The Tutor suggests a composed view of cash flow year compare. Keep your current work or open the suggestion.',
+    'The Tutor suggests a Composed Widget of cash flow year compare. Keep your current work or open the suggestion.',
   );
   state = play(state, { type: 'acceptOffer' });
   state = play(state, rendered(state));

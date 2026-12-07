@@ -441,8 +441,8 @@ function withRetryQuestion(state: Data, turn: TutorTurn): Data {
 const keepLearnerOffer = (offer: Offer | null) => (offer?.turnId === null ? offer : null);
 
 const describe = (selection: WidgetSelection) =>
-  isStatementComposition(selection) ? `a composed view of ${describeStatementComposition(selection)}`
-  : `${selection.kind === 'composed' ? 'a composed view of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
+  isStatementComposition(selection) ? `a Composed Widget of ${describeStatementComposition(selection)}`
+  : `${selection.kind === 'composed' ? 'a Composed Widget of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
 
 /** How a marker names the pane at `index`: above or below when two panes are open, nothing for the only pane. */
 const whereAt = (state: Data, index: number): Marker['where'] =>

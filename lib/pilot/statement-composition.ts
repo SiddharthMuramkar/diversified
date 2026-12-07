@@ -149,7 +149,7 @@ export function statementCompositionKey(selection: StatementComposedSelection): 
 }
 
 
-/** Plain words for the blocks, as in "a composed view of balance check and cash walk". */
+/** Plain words for the blocks, as in "a Composed Widget of balance check and cash walk". */
 export function describeStatementComposition(selection: StatementComposedSelection): string {
   const names = leavesOf(selection.blocks).map((leaf) => kindOf(leaf).words(leaf));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
