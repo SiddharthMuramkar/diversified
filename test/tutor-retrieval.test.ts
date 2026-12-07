@@ -26,7 +26,7 @@ test('filters apply before ranking: wrong Lesson, revision, year or scope never 
   assert.ok(eligible.every((p) => p.year === '2025'));
 
   assert.equal(
-    eligiblePassages(TUTOR_CORPUS, { lessonId: 'when-a-sale-counts', revision: TUTOR_CORPUS_REVISION }).length,
+    eligiblePassages(TUTOR_CORPUS, { lessonId: 'unknown-lesson', revision: TUTOR_CORPUS_REVISION }).length,
     0,
   );
   assert.equal(

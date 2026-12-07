@@ -14,14 +14,14 @@ test('corpus revision is stable and every passage carries full filing metadata',
   assert.equal(EMBEDDING_DIMENSIONS, 3072);
   for (const passage of TUTOR_CORPUS) {
     assert.equal(passage.revision, TUTOR_CORPUS_REVISION, passage.id);
-    assert.equal(passage.lessonId, 'company-accounts', passage.id);
+    assert.ok(['company-accounts', 'when-a-sale-counts'].includes(passage.lessonId), passage.id);
     if (passage.company === 'Trent') {
       assert.equal(passage.issuer, 'Trent Limited', passage.id);
       assert.match(passage.filingUrl, /^https:\/\/docs\.trent-tata\.com\/.+#page=\d+$/, passage.id);
     } else {
       assert.equal(passage.company, 'DMart', passage.id);
       assert.equal(passage.issuer, 'Avenue Supermarts Limited', passage.id);
-      assert.match(passage.filingUrl, /^https:\/\/nsearchives\.nseindia\.com\/.+#page=\d+$/, passage.id);
+      assert.match(passage.filingUrl, /^https:\/\/(?:nsearchives\.nseindia\.com|api\.dmartindia\.com)\/.+#page=\d+$/, passage.id);
     }
     assert.ok(passage.filingLocator.length > 0, passage.id);
     assert.ok(passage.period.length > 0, passage.id);
@@ -133,4 +133,13 @@ test('an incomplete revision cannot activate and corrupted financial inputs or o
     p.id === bridgeId ? { ...p, text: p.text.replace('₹281.36 crore', '₹281.37 crore') } : p,
   );
   assert.equal(validateCorpus(inaccurateClose).ok, false);
+});
+
+test('Lesson 2 revision includes reviewed timing and merchandise evidence for both issuers', () => {
+  const notes = TUTOR_CORPUS.filter(p => p.lessonId === 'when-a-sale-counts');
+  for (const id of ['trent-sale-policy-2026','trent-receivables-2026','trent-advances-2026','trent-merchandise-cost-2026','dmart-goods-revenue-2026','dmart-receivables-2026','dmart-advances-2026','dmart-inventory-change-2026']) {
+    assert.ok(notes.some(p => p.id === id), id);
+  }
+  assert.equal(notes.find(p => p.id === 'trent-merchandise-cost-2026')?.figureCentiCrore, 1126471);
+  assert.deepEqual(validateCorpus(TUTOR_CORPUS), { ok: true });
 });

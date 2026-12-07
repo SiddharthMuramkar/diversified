@@ -7,6 +7,7 @@ import {
   MAX_HISTORY_TURNS,
   type TutorHistoryTurn,
 } from './history';
+import type { SaleTimingWidgetInputs } from '../pilot/sale-timing-widget';
 import type { StatementWidgetInputs } from '../pilot/statement-widget';
 import type { ResolvedCitation } from './citations';
 
@@ -17,7 +18,7 @@ export type ConfirmedTurn = TutorHistoryTurn & {
 export type TutorRequest = {
   readonly question: string;
   readonly history: readonly TutorHistoryTurn[];
-  readonly widgetInputs?: Readonly<StatementWidgetInputs>;
+  readonly widgetInputs?: Readonly<StatementWidgetInputs | SaleTimingWidgetInputs>;
 };
 
 function boundedText(text: string, limit: number): string {
@@ -47,7 +48,7 @@ export function initialTutorState(): TutorClientState {
 export function submitQuestion(
   state: TutorClientState,
   question: string,
-  widgetInputs?: StatementWidgetInputs,
+  widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs,
 ): { state: TutorClientState; requestToSend: TutorRequest } {
   const request: TutorRequest = {
     question: question.trim(),
