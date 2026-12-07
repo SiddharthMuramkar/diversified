@@ -95,9 +95,10 @@ What the matrix asserts in every cell:
 | Header of about 90px or less: on laptop sizes the panes start at 90px and the Lesson bar is one `2.75rem` row; narrower, the bar wraps without overflow | `lesson-bar`, `workbench` |
 | A fold-in grows out of its marker, a replacement out of its own, and a fold-away folds back into "Folded away" (side by side). Stacked, a pane below the window neither grows nor folds: it scales and fades where it is and the page does not scroll. Reduced motion: a crossfade of 150ms or less with no movement. Without View Transitions, the CSS fallback | `motion`, `workbench` |
 | No focus movement and the unsent draft kept, plus the polite announcement | `widget-requests`, `fold-away`, `motion` |
-| Offers (accept, decline, late reply) and close questions ("Close it", "Keep it", late question) | `widget-requests`, `fold-away`, `lesson1-composed` |
+| Offers (accept, decline, late reply, a late open after the learner closed its pane) and close questions ("Close it", "Keep it", late question) | `widget-requests`, `fold-away`, `lesson1-composed` |
 | Undo beside the marker of an automatic fold-away (by keyboard) and replace: the pane comes back as the learner had it, focus stays on the line that replaces the button | `fold-away` |
-| Pin to note to bottom pane, suggest-pin, the Saved notes panel, notes surviving a reload, 50-note limit, two tabs | `saved-notes`, `saved-notes-panel` |
+| Pin to note to bottom pane, suggest-pin (staying in sight while its pane scrolls), the Saved notes panel, notes surviving a reload, 50-note limit, two tabs (including two pinning at the same moment) | `saved-notes`, `saved-notes-panel` |
+| A reply that lands is brought into view in the Tutor pane, unless the learner scrolled up to read | `fold-away` |
 | Working dividers: keyboard, pointer drag, Enter and double-click reset, at every side-by-side size | `workbench` |
 | Widgets fill their pane; no sideways scroll; quiet `2.75rem` pane chrome | `workbench` |
 | A failed Tutor turn leaves every pane and note untouched: 401, 429, two 503s, two 502s, a "completed" reply without an answer and a network failure, each carrying a workspace request; focus and draft kept; the retry resends the same question and pane summary | `widget-requests` |
