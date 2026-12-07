@@ -145,7 +145,9 @@ export const sameSavedNotes = (a: readonly SavedNote[], b: readonly SavedNote[])
  *   was pinned in another tab and is kept.
  * - A note both hold keeps this tab's line if only this tab changed it since `base`,
  *   and storage's line otherwise.
- * Notes pinned here come first, then storage's order, at most `MAX_SAVED_NOTES`.
+ * Notes pinned here come first, then storage's order. Nothing is dropped to keep
+ * within `MAX_SAVED_NOTES`: two tabs pinning at once can take a Lesson past it, and
+ * then pinning is refused until the learner deletes enough notes.
  * Returns `stored` itself when that is the result, then `here` itself, so callers can
  * tell when there is nothing to write. */
 export function mergeSavedNotes(here: readonly SavedNote[], stored: readonly SavedNote[], base: readonly SavedNote[] | null): readonly SavedNote[] {
@@ -159,7 +161,7 @@ export function mergeSavedNotes(here: readonly SavedNote[], stored: readonly Sav
     if (!held) return before ? [] : [note];
     return [before && held.line !== before.line && note.line === before.line ? held : note];
   });
-  const merged = [...pinnedHere, ...kept].slice(0, MAX_SAVED_NOTES);
+  const merged = [...pinnedHere, ...kept];
   return sameSavedNotes(merged, stored) ? stored : sameSavedNotes(merged, here) ? here : merged;
 }
 
@@ -177,7 +179,8 @@ const storedEnvelope = z.strictObject({ version: z.literal(SAVED_NOTES_VERSION),
 
 /** A Lesson's notes from stored JSON, in stored order (newest first). Legacy or
  * malformed data gives no notes; within valid data, a note that no longer parses
- * for this Lesson is dropped and the rest are kept, one per view, at most `MAX_SAVED_NOTES`. */
+ * for this Lesson is dropped and the rest are kept, one per view. A list longer than
+ * `MAX_SAVED_NOTES` (two tabs pinning at once) is read whole, never cut. */
 export function parseSavedNotes(lessonId: string, raw: unknown): readonly SavedNote[] {
   const envelope = storedEnvelope.safeParse(raw);
   if (!envelope.success) return [];
@@ -188,7 +191,6 @@ export function parseSavedNotes(lessonId: string, raw: unknown): readonly SavedN
   }).refine(({ selection, inputs }) => inputsFit(selection, inputs));
   const notes: SavedNote[] = [];
   for (const entry of envelope.data.notes) {
-    if (notes.length === MAX_SAVED_NOTES) break;
     const parsed = noteSchema.safeParse(entry);
     if (!parsed.success) continue;
     const note = savedNote(parsed.data.selection, parsed.data.inputs, parsed.data.line);

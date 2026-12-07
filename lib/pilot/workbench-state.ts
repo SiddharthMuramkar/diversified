@@ -949,10 +949,12 @@ export type PinFeedback = { readonly suggestion: string | null; readonly full: s
 export function selectPinFeedback(state: WorkbenchState, position: PanePosition): PinFeedback {
   const { panes, pinPrompt, notesFull, notes } = read(state);
   const pane = panes[panePositions.indexOf(position)];
+  // Two tabs pinning at once can leave more than the limit; the learner deletes enough to pin again.
+  const toDelete = notes.length - MAX_SAVED_NOTES + 1;
   return {
     suggestion: pane && pane.content.view === 'live' && pinPrompt?.paneId === pane.id ? 'The Tutor suggests pinning this view to Saved notes.' : null,
-    full: pane && notesFull === pane.id && notes.length >= MAX_SAVED_NOTES
-      ? `Saved notes already holds ${MAX_SAVED_NOTES} notes for this Lesson. Delete one to pin this view.`
+    full: pane && notesFull === pane.id && toDelete > 0
+      ? `Saved notes already holds ${notes.length} notes for this Lesson. Delete ${toDelete === 1 ? 'one' : toDelete} to pin this view.`
       : null,
   };
 }

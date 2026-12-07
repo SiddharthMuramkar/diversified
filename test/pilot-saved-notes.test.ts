@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_SAVED_NOTES,
+  mergeSavedNotes,
   readSavedNotes,
   savedNote,
   savedNotesKey,
@@ -144,17 +145,27 @@ function manyViews(count: number) {
   return views.slice(0, count);
 }
 
-test(`a Lesson keeps at most ${MAX_SAVED_NOTES} notes`, () => {
+test(`${MAX_SAVED_NOTES} notes round trip, and storage never drops a note it can read`, () => {
   assert.equal(MAX_SAVED_NOTES, 50);
   const fifty = manyViews(50).map(({ selection, inputs }) => savedNote(selection as never, inputs));
   const { storage, items } = stubStorage();
   assert.equal(writeSavedNotes('company-accounts', fifty, storage), 'local');
   assert.deepEqual(readSavedNotes('company-accounts', storage).notes, fifty, 'fifty notes round trip');
 
-  items.set(key, stored(manyViews(51)));
+  // Only a two-tab race or tampering can store more; reading never drops a note it can parse.
+  items.set(key, stored(manyViews(52)));
   const read = readSavedNotes('company-accounts', storage).notes;
-  assert.equal(read.length, 50, 'a longer stored list is never read past the limit');
-  assert.deepEqual(read, fifty, 'the first fifty, newest first, are kept');
+  assert.equal(read.length, 52, 'a longer stored list is read whole');
+  assert.deepEqual(read.slice(0, 50), fifty, 'newest first, in stored order');
+});
+
+test('merging two tabs that each pinned at forty-nine notes keeps every note, even past fifty', () => {
+  const views = manyViews(51).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  const base = views.slice(2);
+  const tabA = [views[0], ...base];
+  const tabB = [views[1], ...base];
+  const merged = mergeSavedNotes(tabB, tabA, base);
+  assert.deepEqual(merged.map((note) => note.id), [views[1], views[0], ...base].map((note) => note.id), 'no note is silently dropped');
 });
 
 test('without browser storage, reading and writing report memory-only and never throw', () => {

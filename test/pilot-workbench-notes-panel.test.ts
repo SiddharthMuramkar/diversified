@@ -9,6 +9,7 @@ import {
   selectAnnouncement,
   selectNotePane,
   selectPanes,
+  selectPinFeedback,
   selectQuestionContext,
   selectSavedNotes,
   tutorRequestEvent,
@@ -250,11 +251,16 @@ function fortyNineNotes(): SavedNote[] {
   ))).slice(0, 49);
 }
 
-test('two tabs pinning at once never take a Lesson past fifty notes; the oldest goes', () => {
+test('two tabs pinning at once keep both notes, even past fifty, and the next pin is refused until the learner deletes', () => {
   const many = fortyNineNotes();
   const opening = renderAll(initialWorkbenchState(PILOT_LESSON1, many));
   const here = play(opening, { type: 'pin', pane: keyAt(opening, 'top') });
   assert.equal(selectSavedNotes(here).length, 50);
   const synced = play(here, loaded([sharePin, ...many], many));
-  assert.deepEqual(selectSavedNotes(synced), [selectSavedNotes(here)[0], sharePin, ...many.slice(0, 48)]);
+  assert.deepEqual(selectSavedNotes(synced), [selectSavedNotes(here)[0], sharePin, ...many], 'no note is silently dropped');
+
+  const moved = play(synced, { type: 'edit', pane: keyAt(synced, 'top'), inputs: { statement: 'income', compareYears: false } });
+  const refused = play(moved, { type: 'pin', pane: keyAt(moved, 'top') });
+  assert.deepEqual(selectSavedNotes(refused), selectSavedNotes(synced), 'at fifty-one notes a new pin saves nothing');
+  assert.equal(selectPinFeedback(refused, 'top').full, 'Saved notes already holds 51 notes for this Lesson. Delete 2 to pin this view.');
 });
