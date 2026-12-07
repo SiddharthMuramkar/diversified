@@ -192,6 +192,12 @@ test('fold-away is ignored when its pane has gone or is the only Widget pane lef
   assert.deepEqual(shown(last), shown(movedUp), 'the pane the Tutor named moved up and is the only one left');
   assert.deepEqual(selectEvidence(last), [ignored]);
 
+  const pinnedAfterMove = play(movedUp, pin(movedUp, 'top'));
+  assert.deepEqual(shown(pinnedAfterMove).map((pane) => pane.view), ['live', 'pinned']);
+  const aboutTheMovedPane = play(pinnedAfterMove, bottom);
+  assert.deepEqual(shown(aboutTheMovedPane), shown(pinnedAfterMove));
+  assert.equal(selectCloseQuestion(aboutTheMovedPane, 'turn-2')?.at, 'top', 'the question is about the pane the Tutor saw, now on top, not the new Pinned view below');
+
   const opening = opened1();
   const only = play(opening, lesson1(opening, 'turn-1', foldAway('top')));
   assert.deepEqual(shown(only), shown(opening), 'the Lesson workspace keeps its one Widget pane');
