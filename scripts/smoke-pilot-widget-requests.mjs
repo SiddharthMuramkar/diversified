@@ -146,7 +146,7 @@ try {
     const column = await page.locator('#widget-workspace').boundingBox();
     assert(Math.abs((await top.boundingBox()).height-column.height)<2,'the other pane takes the full height');
     const beforeClose = await selected(top);
-    await top.getByRole('button',{name:'Close Widget'}).click();
+    await top.getByRole('button',{name:/^Close /}).click(); // Close ⟨Widget title⟩
     await page.getByRole('region',{name:'Widget closed'}).waitFor();
     assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Reopen Widget');
     assert.equal(await announcement.innerText(),'Widget pane closed.');
