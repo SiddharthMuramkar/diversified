@@ -1,22 +1,22 @@
 @layer tokens {
   :global(body:has(main .pilot-workspace-page)),
   .workbench {
-    --wb-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    --wb-canvas: #050e17;
-    --wb-pane: #081522;
-    --wb-bar: #0c1926;
-    --wb-well: #0e1d2b;
-    --wb-hover: #172839;
-    --wb-line: #273745;
-    --wb-edge: #526a7d;
-    --wb-ink: #c9dbe6;
-    --wb-muted: #8da3b6;
-    --wb-accent: #93d6e3;
-    --wb-on-accent: #050e17;
-    --wb-mint: #8ee1c8;
-    --wb-gain: #8ee1c8;
-    --wb-loss: #ffa0ad;
-    --wb-warn: #f3bc89;
+    --wb-mono: var(--font-mono, "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+    --wb-canvas: var(--bg, #050e17);
+    --wb-pane: var(--surface, #081522);
+    --wb-bar: var(--surface-panel, #0c1926);
+    --wb-well: var(--surface-input, #0e1d2b);
+    --wb-hover: var(--surface-raised, #172839);
+    --wb-line: var(--line, #273745);
+    --wb-edge: var(--line-strong, #526a7d);
+    --wb-ink: var(--text, #c9dbe6);
+    --wb-muted: var(--muted, #8da3b6);
+    --wb-accent: var(--accent, #93d6e3);
+    --wb-on-accent: var(--on-accent, #050e17);
+    --wb-mint: var(--gain, #8ee1c8);
+    --wb-gain: var(--gain, #8ee1c8);
+    --wb-loss: var(--loss, #ffa0ad);
+    --wb-warn: var(--warn, #f3bc89);
     --wb-gutter: 0.55rem;
     --wb-radius: 0.65rem;
     --wb-control-radius: 0.35rem;
@@ -24,21 +24,21 @@
 
   :global([data-theme="light"] body:has(main .pilot-workspace-page)),
   :global([data-theme="light"]) .workbench {
-    --wb-canvas: #eef3f7;
-    --wb-pane: #fbfdff;
-    --wb-bar: #f3f7fa;
-    --wb-well: #f9fcfe;
-    --wb-hover: #e3edf3;
-    --wb-line: #c7d6e1;
-    --wb-edge: #677b91;
-    --wb-ink: #172e41;
-    --wb-muted: #4b6073;
-    --wb-accent: #0c6077;
-    --wb-on-accent: #ffffff;
-    --wb-mint: #14624e;
-    --wb-gain: #12664c;
-    --wb-loss: #a32b42;
-    --wb-warn: #875214;
+    --wb-canvas: var(--bg, #eef3f7);
+    --wb-pane: var(--surface, #fbfdff);
+    --wb-bar: var(--surface-panel, #f3f7fa);
+    --wb-well: var(--surface-input, #f9fcfe);
+    --wb-hover: var(--surface-raised, #e3edf3);
+    --wb-line: var(--line, #c7d6e1);
+    --wb-edge: var(--line-strong, #677b91);
+    --wb-ink: var(--text, #172e41);
+    --wb-muted: var(--muted, #4b6073);
+    --wb-accent: var(--accent, #0c6077);
+    --wb-on-accent: var(--on-accent, #ffffff);
+    --wb-mint: var(--gain, #12664c);
+    --wb-gain: var(--gain, #12664c);
+    --wb-loss: var(--loss, #a32b42);
+    --wb-warn: var(--warn, #875214);
   }
 }
 
@@ -157,8 +157,12 @@
 
 .paneHeadActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: flex-end;
+  gap: 0.25rem 0.55rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .closeButton {
@@ -284,6 +288,7 @@
   min-block-size: 2.75rem;
   font-size: 0.8125rem;
   white-space: nowrap;
+  flex-shrink: 1;
 }
 
 .paneScroll {
@@ -437,17 +442,73 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: 2.75rem;
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 2.2rem 0.35rem 0.6rem;
   border: 1px solid var(--wb-edge);
   border-radius: var(--wb-control-radius);
-  background: var(--wb-well);
+  background-color: var(--wb-well);
+  background-image: linear-gradient(45deg, transparent 50%, var(--wb-muted) 50%),
+    linear-gradient(135deg, var(--wb-muted) 50%, transparent 50%);
+  background-position: calc(100% - 1rem) 50%, calc(100% - 0.68rem) 50%;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+  appearance: none;
   color: var(--wb-ink);
   font: inherit;
+  cursor: pointer;
   text-overflow: ellipsis;
 }
 
 .workbench select:hover {
-  background: var(--wb-hover);
+  background-color: var(--wb-hover);
+  border-color: var(--wb-accent);
+}
+
+@supports (appearance: base-select) {
+  .workbench select,
+  .workbench select::picker(select) {
+    appearance: base-select;
+  }
+
+  .workbench select {
+    padding-inline-end: 0.6rem;
+    background-image: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+
+  .workbench select::picker-icon {
+    color: var(--wb-muted);
+  }
+
+  .workbench select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  .workbench select::picker(select) {
+    padding: 0.25rem;
+    margin-block-start: 0.25rem;
+    background: var(--wb-bar);
+    color: var(--wb-ink);
+    border: 1px solid var(--wb-edge);
+    border-radius: var(--wb-radius);
+    box-shadow: var(--shadow-popover, 0 8px 24px rgb(0 0 0 / 0.45));
+  }
+
+  .workbench select option {
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--wb-control-radius);
+  }
+
+  .workbench select option:hover,
+  .workbench select option:checked {
+    background: var(--wb-hover);
+    color: var(--wb-ink);
+  }
+
+  .workbench select option::checkmark {
+    color: var(--wb-accent);
+  }
 }
 
 .toggleGroup {

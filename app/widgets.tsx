@@ -16,7 +16,7 @@ import {
   rateSchema,
 } from "../lib/lesson";
 import type { TopicLink } from "../lib/site-nav";
-import WidgetShell, { WidgetTopic } from "./widget-shell";
+import WidgetShell, { WidgetTopic, rangeProgressStyle } from "./widget-shell";
 
 const comparisonSchema = z.object({ rateBps: rateSchema });
 
@@ -139,6 +139,7 @@ function Experiment() {
             max={RATE_MAX_BPS}
             step={RATE_STEP_BPS}
             value={rateBps}
+            style={rangeProgressStyle(rateBps, 0, RATE_MAX_BPS)}
             aria-valuetext={rate}
             onChange={(event) => updateRate(event.currentTarget.valueAsNumber)}
           />

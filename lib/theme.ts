@@ -7,7 +7,7 @@ export type Theme = 'dark' | 'light';
 // The page background of each theme: --bg in app/globals.css, restated here
 // because the browser's own chrome reads it from <meta name="theme-color">,
 // which cannot read a CSS token. test/tokens.test.ts keeps the two in step.
-export const THEME_COLORS: Record<Theme, string> = { dark: '#05101c', light: '#ffffff' };
+export const THEME_COLORS: Record<Theme, string> = { dark: '#050e17', light: '#eef3f7' };
 
 // Runs from <head>, before the first paint, so a saved light theme never
 // flashes dark. Storage can be blocked; the page then stays dark.

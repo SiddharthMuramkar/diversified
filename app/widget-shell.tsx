@@ -1,6 +1,21 @@
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import type { TopicLink } from "@/lib/site-nav";
+
+/** Computes the `--range-pct` CSS variable so custom sliders paint their live filled track. */
+export function rangeProgressStyle(
+  value: unknown,
+  min: unknown,
+  max: unknown,
+  style?: CSSProperties,
+): CSSProperties {
+  const num = Number(value);
+  const low = Number(min ?? 0);
+  const high = Number(max ?? 100);
+  const span = high - low;
+  const pct = Number.isFinite(num) && span > 0 ? Math.max(0, Math.min(100, ((num - low) / span) * 100)) : 0;
+  return { ...style, "--range-pct": `${pct}%` } as CSSProperties;
+}
 
 // The frame every Widget sits in, inside a Lesson or anywhere else.
 //

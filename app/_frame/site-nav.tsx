@@ -2,52 +2,77 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { TopicMenuEntry } from "@/lib/topic-menu";
 import TopicRow from "./topic-row";
 import { ABOUT_HREF, TOPICS_HREF, navCurrent } from "@/lib/site-nav";
 
 const MENU_ID = "topics-menu";
 
+function supportsAnchorPositioning() {
+  return typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("position-area", "block-end");
+}
+
 // The links in the bar on wide screens: a Topics menu and About.
 //
-// The Topics menu is a disclosure: a button that shows and hides a list of
-// links. Every link stays in the Tab order and there are no menu roles or
-// arrow keys, because this is site navigation, not an application menu.
+// The Topics menu uses native popover="auto" as a disclosure: every link stays
+// in the Tab order and there are no menu roles or arrow keys, because this is
+// site navigation, not an application menu.
 export default function SiteNav({ topics }: { topics: TopicMenuEntry[] }) {
   const pathname = usePathname();
   const item = useRef<HTMLLIElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  // "preview" is open because the pointer is over it; "pinned" is open
-  // because the visitor asked. The path is kept so that arriving on another
-  // page closes the menu: the bar is not re-rendered between pages.
-  const [menu, setMenu] = useState<{ mode: "preview" | "pinned"; path: string } | null>(null);
-  const mode = menu?.path === pathname ? menu.mode : null;
-  const open = mode !== null;
+  const menuRef = useRef<HTMLDivElement>(null);
+  const preview = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [fallbackStyle, setFallbackStyle] = useState<CSSProperties | undefined>(undefined);
 
+  const updateFallbackPosition = useCallback(() => {
+    if (supportsAnchorPositioning()) {
+      setFallbackStyle(undefined);
+      return;
+    }
+    const triggerEl = trigger.current;
+    const menuEl = menuRef.current;
+    if (!triggerEl || !menuEl) return;
+    const anchor = triggerEl.getBoundingClientRect();
+    const menuRect = menuEl.getBoundingClientRect();
+    const margin = 12;
+    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - menuRect.width - margin));
+    const fitsBelow = anchor.bottom + 8 + menuRect.height <= window.innerHeight - margin;
+    const top = fitsBelow ? anchor.bottom + 8 : Math.max(margin, anchor.top - menuRect.height - 8);
+    setFallbackStyle({ left: `${left}px`, top: `${top}px`, right: "auto", bottom: "auto" });
+  }, []);
+
+  const hideMenu = useCallback(() => {
+    preview.current = false;
+    const menuEl = menuRef.current;
+    if (menuEl?.matches(":popover-open")) {
+      try {
+        menuEl.hidePopover();
+      } catch {
+        // Ignore where the element is not yet in the active document.
+      }
+    }
+  }, []);
+
+  // Close the popover whenever route navigation completes.
   useEffect(() => {
-    if (!open) return;
+    hideMenu();
+  }, [pathname, hideMenu]);
 
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      // Hand focus back only if it was inside the menu, so it is never lost.
-      if (item.current?.contains(document.activeElement)) trigger.current?.focus();
-      setMenu(null);
-    }
-
-    function onPointerDown(event: PointerEvent) {
-      if (!item.current?.contains(event.target as Node)) setMenu(null);
-    }
-
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
+  // Reposition fallback coordinates on resize/scroll when Anchor Positioning is absent.
+  useEffect(() => {
+    if (!open || supportsAnchorPositioning()) return;
+    updateFallbackPosition();
+    window.addEventListener("resize", updateFallbackPosition);
+    window.addEventListener("scroll", updateFallbackPosition, { passive: true });
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("resize", updateFallbackPosition);
+      window.removeEventListener("scroll", updateFallbackPosition);
     };
-  }, [open]);
+  }, [open, updateFallbackPosition]);
 
-  const close = () => setMenu(null);
   const inTopics = navCurrent(TOPICS_HREF, pathname) !== undefined;
 
   return (
@@ -58,39 +83,69 @@ export default function SiteNav({ topics }: { topics: TopicMenuEntry[] }) {
           className="nav-topics"
           onPointerEnter={(event) => {
             if (event.pointerType === "touch" || !window.matchMedia("(hover: hover)").matches) return;
-            setMenu((current) => current?.path === pathname ? current : { mode: "preview", path: pathname });
+            const menuEl = menuRef.current;
+            if (!menuEl || menuEl.matches(":popover-open")) return;
+            preview.current = true;
+            try {
+              (menuEl as HTMLDivElement & { showPopover: (options?: { source?: HTMLElement }) => void })
+                .showPopover({ source: trigger.current ?? undefined });
+            } catch {
+              menuEl.showPopover();
+            }
           }}
-          onPointerLeave={() => setMenu((current) => current?.mode === "preview" ? null : current)}
+          onPointerLeave={() => {
+            if (preview.current) hideMenu();
+          }}
           onBlur={(event) => {
-            // Tabbing out of the menu closes it. A click elsewhere is
-            // handled above; it has no next element to compare against.
             const next = event.relatedTarget;
-            if (next instanceof Node && !event.currentTarget.contains(next)) close();
+            if (next instanceof Node && !event.currentTarget.contains(next)) hideMenu();
           }}
         >
           <button
             ref={trigger}
-            className="nav-link"
+            className="nav-link nav-topics-trigger"
             type="button"
+            popoverTarget={MENU_ID}
+            popoverTargetAction="toggle"
             aria-expanded={open}
             aria-controls={MENU_ID}
             aria-current={inTopics ? "true" : undefined}
-            onClick={() => setMenu(mode === "pinned" ? null : { mode: "pinned", path: pathname })}
+            onClick={(event) => {
+              // Clicking while open only for hover-preview pins it rather than hiding it immediately.
+              if (preview.current && menuRef.current?.matches(":popover-open")) {
+                event.preventDefault();
+                preview.current = false;
+              }
+            }}
           >
             Topics
             <svg className="nav-chevron" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
               <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <div className="topics-menu" id={MENU_ID} hidden={!open}>
+          <div
+            ref={menuRef}
+            className="topics-menu"
+            id={MENU_ID}
+            popover="auto"
+            style={fallbackStyle}
+            onToggle={(event) => {
+              const nextOpen = event.newState === "open";
+              if (!nextOpen) preview.current = false;
+              setOpen(nextOpen);
+              if (nextOpen && !supportsAnchorPositioning()) {
+                requestAnimationFrame(updateFallbackPosition);
+              }
+            }}
+          >
             <ul>
               {topics.map((entry) => (
                 <li key={entry.href}>
-                  <TopicRow entry={entry} current={navCurrent(entry.href, pathname)} onClick={close} />
+                  <TopicRow entry={entry} current={navCurrent(entry.href, pathname)} onClick={hideMenu} />
                 </li>
               ))}
             </ul>
-            <Link className="topics-menu-all" href={TOPICS_HREF} aria-current={pathname === TOPICS_HREF ? "page" : undefined} onClick={close}>
+            <Link className="topics-menu-all" href={TOPICS_HREF} aria-current={pathname === TOPICS_HREF ? "page" : undefined} onClick={hideMenu}>
               All Topics
             </Link>
           </div>

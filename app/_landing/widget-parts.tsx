@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import type { TopicLink } from "@/lib/site-nav";
-import WidgetShell, { WidgetTopic } from "../widget-shell";
+import WidgetShell, { WidgetTopic, rangeProgressStyle } from "../widget-shell";
 
 // Pieces shared by the four landing Widgets (docs/WIDGETS.md §2 to §5 and §14). They hold
 // no state and import no catalogue copy, so client Widgets can use them freely.
@@ -52,6 +52,7 @@ export function RangeField({
   label,
   valueText,
   spokenText,
+  style,
   ...input
 }: {
   id: string;
@@ -65,7 +66,13 @@ export function RangeField({
         <span>{label}</span>
         <span className="field-value" aria-hidden="true">{valueText}</span>
       </label>
-      <input id={id} type="range" aria-valuetext={spokenText ?? valueText} {...input} />
+      <input
+        id={id}
+        type="range"
+        aria-valuetext={spokenText ?? valueText}
+        style={rangeProgressStyle(input.value, input.min, input.max, style)}
+        {...input}
+      />
     </div>
   );
 }

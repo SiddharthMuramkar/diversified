@@ -1,4 +1,4 @@
-# Diversify
+# Diversified
 
 An app for learning finance step by step, ending with diversification. A learner moves through five Topics in order. Each Topic is a numbered list of Lessons, and a Lesson pairs a written Tutor with Widgets the learner moves. The words Topic, Lesson, Lesson status, Widget and Tutor are defined in [GLOSSARY.md](GLOSSARY.md) and used exactly, in the code, the docs and every page.
 
@@ -9,7 +9,7 @@ Twelve of 40 Lessons are Available. Topic 1 starts with eleven accounting Lesson
 | Address | What it is |
 |---|---|
 | `/` | Landing page: the tagline, four Widgets to try, the five Topics, how a Lesson works |
-| `/about` | Why Diversify exists, how a Lesson works, principles, roadmap, what it is not |
+| `/about` | Why Diversified exists, how a Lesson works, principles, roadmap, what it is not |
 | `/topics` | The five Topics in order |
 | `/topics/<topic>` | One Topic: what you will be able to do, and its Lessons |
 | `/topics/<topic>/<lesson>` | One Lesson. An Available Lesson opens its workspace (Tutor pane and Widgets). An In progress Lesson shows its goals, Key ideas and any minutes set, and points to a Lesson that can be taken now |

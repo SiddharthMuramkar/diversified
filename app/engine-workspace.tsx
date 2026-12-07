@@ -61,21 +61,19 @@ export default function EngineWorkspace({
       workspaceResetKey={ratioComparison ? visibleWidget.id : undefined}
       wideWidgetId={comparisonWidth?.id}
       tutorScrollRef={tutorScroll}
-      heading={(
-        <>
-          {heading}
-          <ol className="phase-list engine-phase-list" aria-label="Lesson progress"
-            style={{ "--engine-phases": lesson.ideas.length + 1 } as CSSProperties}>
-            {[...lesson.ideas, { id: "review", label: "Review" }].map(({ id, label }, index) => (
-              <li key={id}>
-                <span className="phase-item" data-complete={index < currentIndex}
-                  data-current={index === currentIndex} aria-current={index === currentIndex ? "step" : undefined}>
-                  {label}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </>
+      heading={heading}
+      phases={(
+        <ol className="phase-list engine-phase-list" aria-label="Lesson progress"
+          style={{ "--engine-phases": lesson.ideas.length + 1 } as CSSProperties}>
+          {[...lesson.ideas, { id: "review", label: "Review" }].map(({ id, label }, index) => (
+            <li key={id}>
+              <span className="phase-item" data-complete={index < currentIndex}
+                data-current={index === currentIndex} aria-current={index === currentIndex ? "step" : undefined}>
+                {label}
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
       tutor={(
         <div className="lesson-content engine-tutor" aria-busy={!ready}>
@@ -86,7 +84,7 @@ export default function EngineWorkspace({
           )}
           {idea?.cast && !workspaceCast && <CastIntroduction cast={idea.cast} />}
           {idea && <Checkpoint key={idea.id} idea={idea} state={state} disabled={!ready} />}
-          {ready && !idea && nextLessonHref && <Link className="button" href={nextLessonHref}>Next Lesson</Link>}
+          {ready && !idea && nextLessonHref && <Link className="button primary" href={nextLessonHref}>Next Lesson</Link>}
           <p className="save-status" role="status">{statusText[status]}</p>
         </div>
       )}
@@ -148,10 +146,15 @@ function Checkpoint({ idea, state, disabled }: { idea: KeyIdea; state: Progress;
           </label>
         ))}
       </fieldset>
-      <p className="checkpoint-feedback" role="status">
-        {attempts > 0 && <span key={attempts}>{checkpoint.hint}</span>}
+      <p className="checkpoint-feedback" data-tone={attempts > 0 ? "warn" : undefined} role="status">
+        {attempts > 0 && (
+          <>
+            <span aria-hidden="true">!</span>
+            <span key={attempts}>{checkpoint.hint}</span>
+          </>
+        )}
       </p>
-      <button className="button" type="submit" disabled={disabled}>
+      <button className="button primary" type="submit" disabled={disabled}>
         Check my answer
       </button>
     </form>
