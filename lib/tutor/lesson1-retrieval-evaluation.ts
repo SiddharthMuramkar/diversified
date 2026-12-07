@@ -84,3 +84,18 @@ export async function evaluateLesson1Retrieval(
     cases,
   };
 }
+
+/** Independent Lesson 2 questions, not indexed or used as ranking inputs. */
+export const LESSON2_HELD_OUT_CASES: readonly EvaluationCase[] = [
+  { id: 'cash-before-handover', question: 'If a Trent shopper hands over money before taking the goods, is that income or an obligation?', expectedPassageIds: ['trent-advances-2026', 'trent-sale-policy-2026'] },
+  { id: 'uncollected-order', question: 'Which Trent balance represents money still owed after delivery?', expectedPassageIds: ['trent-receivables-2026'] },
+  { id: 'supplier-settlement', question: 'Does settling the supplier invoice at Trent immediately reduce earnings if merchandise is still on the shelf?', expectedPassageIds: ['trent-merchandise-cost-2026'] },
+  { id: 'dmart-point-in-time', question: 'Where does DMart disclose goods revenue recognized at a point in time?', expectedPassageIds: ['dmart-goods-revenue-2026'] },
+  { id: 'dmart-before-delivery', question: 'Which DMart liability reflects cash collected before delivery?', expectedPassageIds: ['dmart-advances-2026'] },
+  { id: 'dmart-stock-movement', question: 'Which DMart disclosure explains the inventory change and related cost of merchandise?', expectedPassageIds: ['dmart-inventory-change-2026'] },
+  { id: 'prior-year', question: 'What are Trent trade receivables in FY 2023–24?', expectedPassageIds: [] },
+  { id: 'wrong-scope', question: 'What were standalone DMart customer advances in 2026?', expectedPassageIds: [] },
+  { id: 'wrong-company', question: 'What were Swiggy customer advances?', expectedPassageIds: [] },
+  { id: 'wrong-units', question: 'Give Trent receivables in US dollars.', expectedPassageIds: [] },
+  { id: 'receipt-date', question: 'When did an individual customer pay for a Trent order?', expectedPassageIds: [] },
+];

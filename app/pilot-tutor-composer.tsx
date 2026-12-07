@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import type { SaleTimingWidgetInputs } from "@/lib/pilot/sale-timing-widget";
 import type { StatementWidgetInputs } from "@/lib/pilot/statement-widget";
-import { TUTOR_LESSON_ID } from "@/lib/tutor/corpus";
+import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { MAX_HISTORY_QUESTION_CHARS } from "@/lib/tutor/history";
 import {
   initialTutorState,
@@ -28,7 +29,7 @@ const FAILURE_NOTICE: Record<string, string> = {
 };
 
 /** Lesson-owned conversation state is shared by the transcript and anchored composer. */
-export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs) {
+export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs, lessonId: string = TUTOR_LESSON_ID) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
 
   async function send(request: TutorRequest) {
@@ -36,7 +37,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs) 
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonId: TUTOR_LESSON_ID, ...request }),
+        body: JSON.stringify({ lessonId, ...request }),
       });
       const payload = (await response.json()) as TutorTurnResult;
       if (response.ok && payload.status === "completed" && payload.answer && Array.isArray(payload.citations)) {
@@ -68,7 +69,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs) 
     void send(requestToSend);
   }
 
-  return { state, submit, retry };
+  return { state, submit, retry, lessonId };
 }
 
 type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
@@ -114,7 +115,7 @@ export function PilotTutorTranscript({ state }: { state: TutorClientState }) {
 }
 
 /** Only the input, draft and retry controls live in the anchored composer rail. */
-export default function PilotTutorComposer({ state, submit, retry }: TutorConversation) {
+export default function PilotTutorComposer({ state, submit, retry, lessonId }: TutorConversation) {
   const [draft, setDraft] = useState("");
   const questionId = useId();
   const hintId = `${questionId}-hint`;
@@ -150,7 +151,7 @@ export default function PilotTutorComposer({ state, submit, retry }: TutorConver
           className={styles.input}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={state.pending ? "Draft your next question…" : "Ask about Trent’s accounts — e.g. What stock did Trent hold on 31 March?"}
+          placeholder={state.pending ? "Draft your next question…" : lessonId === TUTOR_LESSON2_ID ? "Ask about sales, payment or merchandise cost…" : "Ask about Trent’s accounts — e.g. What stock did Trent hold on 31 March?"}
           maxLength={MAX_HISTORY_QUESTION_CHARS}
           required
           rows={2}

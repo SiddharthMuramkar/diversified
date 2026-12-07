@@ -1,6 +1,8 @@
+import { parseSaleTimingWidgetInputs } from '../pilot/sale-timing-widget';
+import { getHypotheticalSaleScenario, type HypotheticalSaleScenario } from '../pilot/trent-revenue';
 import { parseStatementWidgetInputs, type StatementWidgetInputs } from '../pilot/statement-widget';
 import { checkClaimSupport, publicCitations, resolveCitations, type ResolvedCitation } from './citations';
-import { TUTOR_CORPUS, TUTOR_CORPUS_REVISION, TUTOR_LESSON_ID, TUTOR_MODEL, TUTOR_REASONING_EFFORT, type SentPassage } from './corpus';
+import { TUTOR_CORPUS, TUTOR_CORPUS_REVISION, TUTOR_LESSON_ID, TUTOR_LESSON2_ID, TUTOR_MODEL, TUTOR_REASONING_EFFORT, type SentPassage } from './corpus';
 import { TUTOR_LIMITS } from './quota';
 import { eligiblePassages, parseExplicitFilters, type PassageFilters } from './retrieval';
 import { MAX_HISTORY_ANSWER_CHARS, parseTutorHistory, type TutorHistoryTurn } from './history';
@@ -14,6 +16,7 @@ export type GenerateRequest = {
   readonly history: readonly TutorHistoryTurn[];
   /** Validated current Widget inputs, relevant to this turn only. */
   readonly widgetInputs?: StatementWidgetInputs;
+  readonly saleScenario?: HypotheticalSaleScenario;
   readonly model: string;
   readonly reasoningEffort: typeof TUTOR_REASONING_EFFORT;
   readonly maxOutputTokens: number;
@@ -79,17 +82,20 @@ export type TutorTurnResult =
       evidence: TutorEvidence;
     };
 
-const SUPPORTED_LESSON = TUTOR_LESSON_ID;
+
 
 function boundaryFor(filters: PassageFilters): string | undefined {
+  const saleLesson = filters.lessonId === TUTOR_LESSON2_ID;
   if (filters.unsupportedRequest === 'transaction') {
-    return 'The historical statements contain group totals, not individual customer payment dates or order details. Let’s look at what the cash flow statement can show instead.';
+    return saleLesson
+      ? 'The disclosures contain group totals, not individual receipt dates or order details. Let’s use the hypothetical order to explore when a sale counts.'
+      : 'The historical statements contain group totals, not individual customer payment dates or order details. Let’s look at what the cash flow statement can show instead.';
   }
   if (filters.unsupportedRequest === 'investment') {
-    return 'This Lesson teaches how to read historical accounts, not whether to buy or sell shares. Past profit and cash flow cannot establish today’s market value or guarantee future returns. Let’s compare what each statement tells us.';
+    return saleLesson ? 'This Lesson teaches sale timing, not whether to buy or sell shares. Historical disclosures cannot guarantee future returns. Let’s explore when revenue and merchandise cost are recognized.' : 'This Lesson teaches how to read historical accounts, not whether to buy or sell shares. Past profit and cash flow cannot establish today’s market value or guarantee future returns. Let’s compare what each statement tells us.';
   }
   if (filters.unsupportedRequest === 'off_topic') {
-    return 'That is outside this Lesson on company accounts. We can explore how the balance sheet, income statement or cash flow statement answers a financial question.';
+    return saleLesson ? 'That is outside this Lesson on sale timing. Let’s explore when delivery, payment and merchandise cost affect the accounts.' : 'That is outside this Lesson on company accounts. We can explore how the balance sheet, income statement or cash flow statement answers a financial question.';
   }
   if (filters.unsupportedCompany) return 'This Lesson has reviewed filing evidence for Trent and Avenue Supermarts (DMart) only. Which of their statements would you like to read?';
   if (filters.unsupportedUnits) return 'The reviewed filing figures are in ₹ crore. I don’t have evidence in the requested units. Would you like to read the original numbers in ₹ crore?';
@@ -168,14 +174,19 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
   if (typeof input.question !== 'string' || input.question.trim().length === 0 || input.question.length > TUTOR_LIMITS.maxQuestionChars) {
     return finish({ status: 'invalid_request', message: 'Ask a shorter question.' });
   }
-  if (input.lessonId !== SUPPORTED_LESSON) return finish({ status: 'unsupported_lesson' });
+  if (input.lessonId !== TUTOR_LESSON_ID && input.lessonId !== TUTOR_LESSON2_ID) return finish({ status: 'unsupported_lesson' });
 
   const history = parseTutorHistory(input.history);
   if (!history) return finish({ status: 'invalid_request', message: 'Conversation history was not valid.' });
 
   // Only validated, relevant current Widget inputs may reach the model.
   let widgetInputs: StatementWidgetInputs | undefined;
-  if (input.widgetInputs !== undefined) {
+  let saleScenario: HypotheticalSaleScenario | undefined;
+  if (input.widgetInputs !== undefined && input.lessonId === TUTOR_LESSON2_ID) {
+    const parsed = parseSaleTimingWidgetInputs(input.widgetInputs);
+    if (!parsed) return finish({ status: 'invalid_request', message: 'Widget inputs were not valid.' });
+    saleScenario = getHypotheticalSaleScenario(parsed.scenarioId);
+  } else if (input.widgetInputs !== undefined) {
     const parsed = parseStatementWidgetInputs(input.widgetInputs);
     if (!parsed) return finish({ status: 'invalid_request', message: 'Widget inputs were not valid.' });
     widgetInputs = parsed;
@@ -208,7 +219,7 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
 
     // A short, referential follow-up (e.g. “Why?”) needs its subject as search
     // context. Do not concatenate arbitrary earlier answers into evidence.
-    const topicTerms = /\b(?:inventory|inventories|stock|cash|profit|revenue|balance sheet|income statement|assets|liabilities|equity|sales?)\b/i;
+    const topicTerms = /\b(?:inventory|inventories|stock|cash|profit|revenue|balance sheet|income statement|assets|liabilities|equity|sales?|customer|supplier|delivery|payment|receivables?|advances?|cost)\b/i;
     const previousQuestion = [...history].reverse().find((turn) => topicTerms.test(turn.question))?.question
       ?? history[history.length - 1]?.question;
     const query = previousQuestion && !topicTerms.test(input.question)
@@ -233,7 +244,7 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
         {
           status: 'no_evidence',
           message:
-            'I could not find reviewed filing evidence for that company, year or scope in this Lesson. Try reading the consolidated FY 2024–25 or FY 2025–26 Trent statements, or the FY 2025–26 DMart statements, in ₹ crore. Which period or statement would you like to explore?',
+            'I could not find reviewed filing evidence for that company, year or scope in this Lesson. Try the reviewed consolidated annual filings in ₹ crore. Which company and period would you like to explore?',
         },
         { ...baseEvidence, revision },
       );
@@ -248,6 +259,7 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
         passages,
         history,
         widgetInputs,
+        saleScenario: input.lessonId === TUTOR_LESSON2_ID && filters.company === 'Trent' ? saleScenario : undefined,
         model: TUTOR_MODEL,
         reasoningEffort: TUTOR_REASONING_EFFORT,
         maxOutputTokens: TUTOR_LIMITS.maxOutputTokens,

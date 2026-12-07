@@ -57,6 +57,8 @@ test('PilotLesson2Workspace renders Always visible shell, heading order, Trent p
   assert.match(html, /Pin this view/);
   assert.match(html, /Reset live view/);
   assert.match(html, /Start Final assessment/);
+  assert.match(html, /Ask the Tutor about this Lesson/);
+  assert.match(html, /Optional Checkpoints do not count toward completion/);
 });
 
 test('PilotSaleTimingWidget renders all three hypothetical ₹100 scenarios through @json-render/react without inventing cost amounts', async () => {

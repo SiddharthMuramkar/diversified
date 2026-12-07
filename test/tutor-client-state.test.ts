@@ -80,3 +80,10 @@ test('retry uses the exact context captured for the pending question despite Wid
     widgetInputs: { statement: 'balance', compareYears: false },
   });
 });
+
+test('Lesson 2 retry retains the original confirmed scenario after a failed turn', () => {
+  const inputs = { scenarioId: 'delivery-2-apr-payment-30-mar' } as const;
+  const { state } = submitQuestion(initialTutorState(), 'What if the customer pays first?', inputs);
+  const failed = turnFailed(state, 'Retry');
+  assert.deepEqual(retryPending(failed).requestToSend?.widgetInputs, inputs);
+});

@@ -26,3 +26,17 @@ test('held-out retrieval comparison measures both passage coverage and correct a
   assert.equal(report.cases.length, LESSON1_HELD_OUT_CASES.length);
   assert.ok(report.cases.every((row) => !('question' in row)));
 });
+
+test('Lesson 2 held-out benchmark filters before ranking in both modes', async () => {
+  const { LESSON2_HELD_OUT_CASES } = await import('../lib/tutor/lesson1-retrieval-evaluation');
+  const report = await evaluateLesson1Retrieval(async (question, mode) => {
+    const filters = { ...parseExplicitFilters(question, 'when-a-sale-counts'), revision: TUTOR_CORPUS_REVISION };
+    const pool = eligiblePassages(TUTOR_CORPUS, filters).map(passage => ({ passage, embedding: fixtureEmbedding(passage.text) }));
+    assert.ok(pool.every(({ passage }) => passage.lessonId === 'when-a-sale-counts'));
+    return rankPassages(question, fixtureEmbedding(question), pool, 3, mode).map(({ passage }) => passage.id);
+  }, LESSON2_HELD_OUT_CASES);
+  assert.equal(report.keyword.correctAbstentions, report.unsupportedCaseCount);
+  assert.equal(report.hybrid.correctAbstentions, report.unsupportedCaseCount);
+  assert.ok(report.keyword.coveredPassages > 0);
+  assert.ok(report.hybrid.coveredPassages > 0);
+});

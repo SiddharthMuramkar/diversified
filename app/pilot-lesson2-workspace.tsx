@@ -20,6 +20,8 @@ import {
 } from "@/lib/pilot/sale-timing-widget";
 import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
+import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
+import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotLesson2Assessment from "./pilot-lesson2-assessment";
 import PilotSaleTimingWidget from "./pilot-sale-timing-widget";
 import PilotWorkbenchShell, {
@@ -36,6 +38,7 @@ export default function PilotLesson2Workspace({
   const [widgetInputs, setWidgetInputs] = useState<SaleTimingWidgetInputs>(
     DEFAULT_SALE_TIMING_WIDGET_INPUTS,
   );
+  const conversation = usePilotTutorConversation(widgetInputs, TUTOR_LESSON2_ID);
   // Transient workbench state: in memory only, never written to assessment progress.
   const [pinnedInputs, setPinnedInputs] = useState<Readonly<SaleTimingWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
@@ -68,6 +71,8 @@ export default function PilotLesson2Workspace({
     <PilotWorkbenchShell
       heading={heading}
       tutorAccess={tutorAccess}
+      tutorConversation={<PilotTutorTranscript state={conversation.state} />}
+      composer={<PilotTutorComposer {...conversation} />}
       storageStatus={storageStatus}
       widgetAriaLabel="Hypothetical ₹100 order timing Widget"
       tutorReading={(

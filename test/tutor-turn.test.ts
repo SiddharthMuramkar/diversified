@@ -152,7 +152,7 @@ test('oversized or off-Lesson requests are rejected before paid work', async () 
   const { deps, calls } = fakeDeps();
   const big = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'x'.repeat(5000) });
   assert.equal(big.status, 'invalid_request');
-  const other = await runTutorTurn(deps, { lessonId: 'when-a-sale-counts', question: 'What stock did Trent hold?' });
+  const other = await runTutorTurn(deps, { lessonId: 'unknown-lesson', question: 'What stock did Trent hold?' });
   assert.equal(other.status, 'unsupported_lesson');
   assert.deepEqual(calls.filter((c) => c === 'embed' || c === 'generate'), []);
 });
@@ -368,4 +368,51 @@ test('an earlier unavailable reporting year does not trap a new follow-up in mis
   const result = await runTutorTurn(deps, { lessonId: 'company-accounts', question: 'Why is inventory on one date?', history });
   assert.equal(result.status, 'completed');
   assert.deepEqual(seen, { lessonId: 'company-accounts', company: 'Trent' });
+});
+
+test('Lesson 2 sends only its own evidence and server-resolved cutoff scenario', async () => {
+  const { TUTOR_CORPUS } = await import('../lib/tutor/corpus');
+  const note = TUTOR_CORPUS.find(p => p.id === 'trent-advances-2026')!;
+  const { deps } = fakeDeps({
+    retrieve: async () => [INVENTORY_2026, note],
+    generate: async (request) => {
+      assert.deepEqual(request.passages.map(p => p.id), [note.id]);
+      assert.equal(request.saleScenario?.advanceAtCutoffRupees, 100);
+      assert.equal(request.saleScenario?.revenueAtCutoffRupees, 0);
+      return { status: 'completed', id: 'resp_sale', model: 'gpt-6.2-sol', answer: 'Trent’s consolidated income received in advance at 31 March 2026 was ₹6.69 crore. Delivery releases the advance into revenue.', citedPassageIds: [note.id] };
+    },
+  });
+  const result = await runTutorTurn(deps, {
+    lessonId: 'when-a-sale-counts', question: 'What if the customer pays first?',
+    widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar' },
+  });
+  assert.equal(result.status, 'completed');
+});
+
+test('Lesson 2 supplier-first turn teaches cost and keeps denied turns out of paid work', async () => {
+  const { TUTOR_CORPUS } = await import('../lib/tutor/corpus');
+  const note = TUTOR_CORPUS.find(p => p.id === 'trent-merchandise-cost-2026')!;
+  const input = { lessonId: 'when-a-sale-counts', question: 'If Trent pays its supplier first, has it incurred cost of sales?' };
+  const denied = fakeDeps({ getUserId: async () => null });
+  assert.equal((await runTutorTurn(denied.deps, input)).status, 'sign_in_required');
+  assert.deepEqual(denied.calls, []);
+  const quota = fakeDeps({ reserveQuota: async () => ({ allowed: false, reason: 'account_daily' }) });
+  assert.equal((await runTutorTurn(quota.deps, input)).status, 'quota_exhausted');
+  assert.deepEqual(quota.calls, ['auth']);
+  const completed = fakeDeps({
+    retrieve: async () => [note],
+    generate: async () => ({
+      status: 'completed', id: 'resp_cost', model: 'gpt-6.2-sol',
+      answer: 'Paying a supplier first does not incur cost of sales. Merchandise stays in inventory until delivery. For the year ended 31 March 2026, Trent’s derived merchandise-cost subtotal was ₹11,264.71 crore.',
+      citedPassageIds: [note.id],
+    }),
+  });
+  const result = await runTutorTurn(completed.deps, input);
+  assert.equal(result.status, 'completed');
+  if (result.status === 'completed') {
+    assert.deepEqual(result.evidence.passageIdsSent, [note.id]);
+    assert.equal(result.evidence.providerResponseId, 'resp_cost');
+  }
+  const tampered = await runTutorTurn(completed.deps, { ...input, widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar', revenueAtCutoffRupees: 999 } });
+  assert.equal(tampered.status, 'invalid_request');
 });
