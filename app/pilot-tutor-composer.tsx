@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import type { SaleTimingWidgetInputs } from "@/lib/pilot/sale-timing-widget";
-import type { StatementWidgetInputs } from "@/lib/pilot/statement-widget";
+import type { QuestionContext } from "@/lib/pilot/workbench-state";
 import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { MAX_HISTORY_QUESTION_CHARS } from "@/lib/tutor/history";
 import {
@@ -11,6 +10,7 @@ import {
   submitQuestion,
   turnFailed,
   turnSucceeded,
+  tutorRequestBody,
   type TutorClientState,
   type TutorRequest,
 } from "@/lib/tutor/client-state";
@@ -28,8 +28,9 @@ const FAILURE_NOTICE: Record<string, string> = {
   invalid_request: "The Tutor could not accept this question. Retry it or ask a shorter question.",
 };
 
-/** Lesson-owned conversation state is shared by the transcript and anchored composer. */
-export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs | SaleTimingWidgetInputs, lessonId: string = TUTOR_LESSON_ID, onCompleted?: (payload: Extract<TutorTurnResult,{status:"completed"}>, request: TutorRequest) => void) {
+/** Lesson-owned conversation state is shared by the transcript and anchored composer.
+ * Each question carries what the Widget panes show at the moment it is sent. */
+export function usePilotTutorConversation(workspace?: QuestionContext, lessonId: string = TUTOR_LESSON_ID, onCompleted?: (payload: Extract<TutorTurnResult,{status:"completed"}>, request: TutorRequest) => void) {
   const [state, setState] = useState<TutorClientState>(initialTutorState);
 
   const coaching = useRef<(() => void) | undefined>(undefined);
@@ -41,7 +42,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
       const response = await fetch("/api/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonId, ...request }),
+        body: JSON.stringify(tutorRequestBody(lessonId, request)),
       });
       const payload = (await response.json()) as TutorTurnResult;
       if (response.ok && payload.status === "completed" && typeof payload.answer === "string" && payload.answer.trim() && Array.isArray(payload.citations)) {
@@ -70,7 +71,7 @@ export function usePilotTutorConversation(widgetInputs?: StatementWidgetInputs |
   function submit(question: string, onCompletedCoaching?: () => void): boolean {
     if (inFlight.current || !question.trim()) return false;
     coaching.current = onCompletedCoaching;
-    const { state: next, requestToSend } = submitQuestion(state, question, widgetInputs);
+    const { state: next, requestToSend } = submitQuestion(state, question, workspace);
     setState(next);
     void send(requestToSend);
     return true;

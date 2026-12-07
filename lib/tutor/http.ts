@@ -13,7 +13,7 @@ const HTTP_STATUS: Record<TutorTurnResult['status'], number> = {
   completed: 200,
 };
 
-// Four bounded history turns, a current question and small Widget inputs;
+// Four bounded history turns, a current question and a small pane summary;
 // allow for UTF-8/JSON escaping but never buffer an unbounded request.
 const MAX_BODY_BYTES = 128_000;
 
@@ -74,14 +74,14 @@ export async function handleTutorPost(request: Request, deps: TutorHttpDeps): Pr
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return reply({ status: 'invalid_request', message: 'Send a JSON question.' });
   }
-  const input = body as { lessonId?: unknown; question?: unknown; widgetInputs?: unknown; history?: unknown };
+  const input = body as { lessonId?: unknown; question?: unknown; paneSummary?: unknown; history?: unknown };
   if (typeof input.lessonId !== 'string' || typeof input.question !== 'string' ||
-      Object.keys(input).some((key) => !['lessonId', 'question', 'widgetInputs', 'history'].includes(key))) {
+      Object.keys(input).some((key) => !['lessonId', 'question', 'paneSummary', 'history'].includes(key))) {
     return reply({ status: 'invalid_request', message: 'Send a JSON question.' });
   }
   try {
     return reply(await deps.run(userId, {
-      lessonId: input.lessonId, question: input.question, widgetInputs: input.widgetInputs, history: input.history,
+      lessonId: input.lessonId, question: input.question, paneSummary: input.paneSummary, history: input.history,
     }));
   } catch {
     return reply({ status: 'tutor_unavailable' });

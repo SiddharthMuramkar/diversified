@@ -954,17 +954,6 @@
   gap: 0.65rem;
 }
 
-.emptyPin {
-  display: grid;
-  gap: 0.4rem;
-  max-inline-size: 56ch;
-}
-
-.emptyPin h3 {
-  font-size: 0.9375rem;
-  font-weight: 650;
-}
-
 @media (min-width: 34rem) {
   .locatorGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1009,6 +998,11 @@
   .rightColumnClosed {
     grid-template-rows: auto minmax(0, 1fr);
     gap: var(--wb-gutter);
+  }
+
+  /* One Widget pane takes the full height of the column. */
+  .rightColumnSingle {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .splitter {

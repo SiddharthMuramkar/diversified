@@ -18,18 +18,16 @@ import {
   type Lesson1Progress,
   type Lesson1Submission,
 } from "@/lib/pilot/lesson1-assessment";
-import {
-  DEFAULT_STATEMENT_WIDGET_INPUTS,
-  describeStatementComparison,
-  type StatementWidgetInputs,
-} from "@/lib/pilot/statement-widget";
+import { describeStatementComparison, type StatementWidgetInputs } from "@/lib/pilot/statement-widget";
+import { PILOT_LESSON1 } from "@/lib/pilot/lesson-data";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
 import PilotStatementWidget from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
-  PilotPinnedComparison,
+  PinnedViewComparison,
   usePilotAssessmentProgress,
+  type ShellWidgetPane,
 } from "./pilot-workbench-shell";
 import styles from "./pilot-workbench.module.css";
 
@@ -38,10 +36,8 @@ export default function PilotLesson1Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const workbench = usePreparedWidget<StatementWidgetInputs>(TUTOR_LESSON_ID);
-  const widgetInputs = workbench.pane.inputs;
-  // Transient workbench state: in memory only, never written to assessment progress.
-  const pinnedInputs = workbench.pinnedView?.inputs ?? null;
+  // Widget panes and Pinned views are in memory only, never written to assessment progress.
+  const workbench = usePreparedWidget<StatementWidgetInputs>(PILOT_LESSON1);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -49,7 +45,7 @@ export default function PilotLesson1Workspace({
       parseProgress: parseLesson1Progress,
     });
 
-  const conversation = usePilotTutorConversation(workbench.tutorWidgetInputs, TUTOR_LESSON_ID, workbench.receive);
+  const conversation = usePilotTutorConversation(workbench.questionContext, TUTOR_LESSON_ID, workbench.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -77,7 +73,47 @@ export default function PilotLesson1Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  const comparison = pinnedInputs ? describeStatementComparison(widgetInputs, pinnedInputs) : null;
+  const { sending } = conversation.state;
+  const panes = workbench.panes.map((pane): ShellWidgetPane => {
+    const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
+    const comparison = pane.view === "pinned" && other?.view === "live" ? describeStatementComparison(other.inputs, pane.inputs) : null;
+    return {
+      key: pane.key,
+      position: pane.position,
+      view: pane.view,
+      regionLabel: pane.view === "pinned" ? "Pinned financial statement view" : "Prepared financial statement Widget",
+      feedback: workbench.feedback(pane.position, conversation.submit, sending),
+      renderKey: pane.renderKey,
+      onClose: () => workbench.close(pane.key),
+      onRendered: () => workbench.rendered(pane.key),
+      onRenderFailure: () => workbench.renderFailed(pane.key),
+      children: pane.view === "live" ? (
+        <PilotStatementWidget
+          annotation={pane.annotation}
+          inputs={pane.inputs}
+          onPatch={(patch) => workbench.edit(pane.key, { ...pane.inputs, ...patch })}
+          pinActionLabel={pane.pinActionLabel}
+          onPin={() => workbench.pin(pane.key)}
+          onReset={() => workbench.edit(pane.key, pane.resetInputs)}
+        />
+      ) : (
+        <div className={styles.pinnedStack}>
+          <PilotStatementWidget inputs={pane.inputs} variant="pinned" />
+          {comparison && (
+            <PinnedViewComparison
+              comparison={{
+                direction: comparison.direction,
+                summary: comparison.summary,
+                deltaLabel: comparison.deltaFormatted
+                  ? `Change: ${comparison.deltaFormatted}`
+                  : `Live: ${comparison.liveFigure.formatted} · Pinned: ${comparison.pinnedFigure.formatted}`,
+              }}
+            />
+          )}
+        </div>
+      ),
+    };
+  });
 
   return (
     <PilotWorkbenchShell
@@ -86,13 +122,10 @@ export default function PilotLesson1Workspace({
       storageStatus={storageStatus}
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
-      controlledWidgetClosed={workbench.pane.closed}
-      onWidgetClosed={workbench.setClosed}
-      widgetFeedback={workbench.feedback(conversation.submit, conversation.state.sending)}
-      widgetRenderKey={workbench.pane.renderKey}
-      onWidgetRenderFailure={workbench.renderFailed}
-      onWidgetRendered={workbench.rendered}
-      widgetAriaLabel="Prepared financial statement Widget"
+      panes={panes}
+      closedFeedback={workbench.feedback("top", conversation.submit, sending)}
+      onReopen={workbench.reopen}
+      announcement={workbench.announcement}
       tutorReading={(
         <>
           <article className={styles.tutorTurn}>
@@ -179,37 +212,6 @@ export default function PilotLesson1Workspace({
           onSelectOutcome={handleSelectOutcome}
           onSubmitOutcome={handleSubmitOutcome}
         />
-      )}
-      widget={(
-        <PilotStatementWidget
-          annotation={workbench.pane.annotation}
-          inputs={widgetInputs}
-          onPatch={(patch) => workbench.edit({ ...widgetInputs, ...patch })}
-          pinActionLabel={workbench.pinActionLabel}
-          onPin={workbench.pin}
-          onReset={() => workbench.edit(DEFAULT_STATEMENT_WIDGET_INPUTS)}
-        />
-      )}
-      pinned={(
-        <PilotPinnedComparison
-          emptyTitle="No pinned statement"
-          emptyHint="Use Pin this view on the live Widget to fix a statement here. Pin Cash flow, then switch the live statement — this snapshot will stay fixed for comparison."
-          hasPin={pinnedInputs !== null}
-          comparison={
-            comparison
-              ? {
-                  direction: comparison.direction,
-                  summary: comparison.summary,
-                  deltaLabel: comparison.deltaFormatted
-                    ? `Change: ${comparison.deltaFormatted}`
-                    : `Live: ${comparison.liveFigure.formatted} · Pinned: ${comparison.pinnedFigure.formatted}`,
-                }
-              : null
-          }
-          onRemove={workbench.removePinnedView}
-        >
-          {pinnedInputs && <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />}
-        </PilotPinnedComparison>
       )}
     />
   );

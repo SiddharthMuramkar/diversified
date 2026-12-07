@@ -2,7 +2,9 @@
 
 import {
   Component,
+  Fragment,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -30,7 +32,7 @@ class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>v
   render(){
     if(!this.state.failed) return this.props.children;
     return <div role="status" className={styles.widgetActions}>
-      <p>Widget display failed. Your Lesson, draft and pinned comparison are unchanged.</p>
+      <p>Widget display failed. Your Lesson, draft and Pinned views are unchanged.</p>
       <button type="button" className={styles.toggleButton} onClick={()=>this.setState({failed:false})}>Retry Widget display</button>
     </div>;
   }
@@ -234,53 +236,38 @@ function WorkbenchDivider({
   );
 }
 
-/** Shared empty/pinned comparison frame: fixed snapshot, signed comparison, explicit removal. */
-export function PilotPinnedComparison({
-  emptyTitle,
-  emptyHint,
-  hasPin,
-  comparison,
-  onRemove,
-  children,
-}: {
-  emptyTitle: string;
-  emptyHint: string;
-  hasPin: boolean;
-  comparison?: { direction: string; summary: string; deltaLabel?: string } | null;
-  onRemove: () => void;
-  children: ReactNode;
-}) {
-  if (!hasPin) {
-    return (
-      <div className={styles.emptyPin}>
-        <div className={styles.widgetIntro}>
-          <h3>{emptyTitle}</h3>
-          <span className={styles.stateTag} data-state="pinned">Empty frame</span>
-        </div>
-        <p className={styles.metaLine}>{emptyHint}</p>
-      </div>
-    );
-  }
+/** The live-versus-pinned comparison shown under a Pinned view when the other pane shows the same Widget live. */
+export function PinnedViewComparison({ comparison }: { comparison: { direction: string; summary: string; deltaLabel?: string } }) {
   return (
-    <div className={styles.pinnedStack}>
-      {children}
-      {comparison && (
-        <div className={styles.comparisonBox} data-direction={comparison.direction}>
-          <strong>Live versus pinned</strong>
-          <p>{comparison.summary}</p>
-          {comparison.deltaLabel && <p>{comparison.deltaLabel}</p>}
-        </div>
-      )}
-      <div className={styles.widgetActions}>
-        <button type="button" className={styles.toggleButton} onClick={onRemove}>
-          Remove pinned view
-        </button>
-      </div>
+    <div className={styles.comparisonBox} data-direction={comparison.direction}>
+      <strong>Live versus pinned</strong>
+      <p>{comparison.summary}</p>
+      {comparison.deltaLabel && <p>{comparison.deltaLabel}</p>}
     </div>
   );
 }
 
-/** Shared Always-visible three-pane shell for pilot Lessons. */
+/** One Widget pane as the shell renders it. `key` stays with the pane when it moves up. */
+export type ShellWidgetPane = {
+  key: string;
+  position: "top" | "bottom";
+  view: "live" | "pinned";
+  /** Names the pane's scroll region. */
+  regionLabel: string;
+  feedback: ReactNode;
+  /** A new value mounts the pane's Widget afresh. */
+  renderKey: string;
+  onClose: () => void;
+  onRendered: () => void;
+  onRenderFailure: () => void;
+  children: ReactNode;
+};
+
+const paneId = (position: ShellWidgetPane["position"]) => (position === "top" ? "widget-pane" : "widget-pane-bottom");
+const paneTitle = ({ position, view }: Pick<ShellWidgetPane, "position" | "view">) =>
+  view === "pinned" ? "Pinned view" : position === "top" ? "Widget" : "Widget below";
+
+/** Shared pilot Lesson workspace: the Tutor beside one or two Widget panes, top then bottom. */
 export default function PilotWorkbenchShell({
   heading,
   tutorAccess,
@@ -288,15 +275,10 @@ export default function PilotWorkbenchShell({
   tutorConversation,
   assessment,
   storageStatus,
-  widgetAriaLabel,
-  controlledWidgetClosed,
-  onWidgetClosed,
-  widgetFeedback,
-  widgetRenderKey,
-  onWidgetRenderFailure,
-  onWidgetRendered,
-  widget,
-  pinned,
+  panes,
+  closedFeedback,
+  onReopen,
+  announcement,
   composer,
 }: {
   heading: ReactNode;
@@ -305,24 +287,22 @@ export default function PilotWorkbenchShell({
   tutorConversation?: ReactNode;
   assessment: ReactNode;
   storageStatus: PilotStorageStatus;
-  widgetAriaLabel: string;
-  controlledWidgetClosed: boolean;
-  onWidgetClosed: (closed: boolean) => void;
-  widgetFeedback: ReactNode;
-  widgetRenderKey: string;
-  onWidgetRenderFailure:()=>void;
-  onWidgetRendered:()=>void;
-  widget: ReactNode;
-  pinned: ReactNode;
+  /** Zero, one or two panes, top first. */
+  panes: readonly ShellWidgetPane[];
+  /** Messages shown in the "Widget closed" card when no pane is open. */
+  closedFeedback: ReactNode;
+  onReopen: () => void;
+  /** The latest open, replace or close; a new key is a new announcement. */
+  announcement: { text: string; key: number } | null;
   composer?: ReactNode;
 }) {
   const workbenchRef = useRef<HTMLDivElement>(null);
   const rightColumnRef = useRef<HTMLDivElement>(null);
   const reopenRef = useRef<HTMLButtonElement>(null);
-  const widgetTitleRef = useRef<HTMLHeadingElement>(null);
-  const focusTarget = useRef<"reopen" | "widget" | null>(null);
-  const widgetClosed = controlledWidgetClosed;
-  const setWidgetClosed = onWidgetClosed;
+  const regions = useRef(new Map<string, HTMLElement>());
+  /** The element that last had focus in the Widget column, and the pane it was in. */
+  const focused = useRef<{ element: Element; pane: string | null } | null>(null);
+  const [top, bottom] = panes;
   const [widthFraction, setWidthFraction] = useState(0.5);
   const [heightFraction, setHeightFraction] = useState(0.5);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
@@ -373,18 +353,20 @@ export default function PilotWorkbenchShell({
     observer.observe(rightColumn);
     measure();
     return () => observer.disconnect();
-  }, [widgetClosed]);
+  }, [panes.length]);
 
-  useEffect(() => {
-    if (focusTarget.current === "reopen" && widgetClosed) {
-      reopenRef.current?.focus({ preventScroll: true });
-      focusTarget.current = null;
-    }
-    if (focusTarget.current === "widget" && !widgetClosed) {
-      widgetTitleRef.current?.focus({ preventScroll: true });
-      focusTarget.current = null;
-    }
-  }, [widgetClosed]);
+  // Focus never moves on its own. Only when the focused element went away with its
+  // pane or its message does focus go to that pane's region, the remaining pane's
+  // region, or the "Reopen Widget" button, never to the document body.
+  useLayoutEffect(() => {
+    const last = focused.current;
+    if (!last || last.element.isConnected) return;
+    focused.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const target = (last.pane && regions.current.get(last.pane)) || (top && regions.current.get(top.key)) || reopenRef.current;
+    target?.focus({ preventScroll: true });
+  });
 
   const tutorPx = widthMeasure.availablePx
     ? clampSplitPx(
@@ -411,6 +393,12 @@ export default function PilotWorkbenchShell({
     );
   }
 
+  const columnClass = [
+    styles.rightColumn,
+    panes.length === 0 && styles.rightColumnClosed,
+    panes.length === 1 && styles.rightColumnSingle,
+  ].filter(Boolean).join(" ");
+
   return (
     <div className={styles.shell}>
       <header className={styles.lessonRail}>{heading}</header>
@@ -430,8 +418,8 @@ export default function PilotWorkbenchShell({
               <PaneIcon kind="tutor" />
               <h2 id="tutor-pane-title">Tutor</h2>
             </div>
-            <a className={styles.jumpLink} href={widgetClosed ? "#pinned-pane-title" : "#widget-pane-title"}>
-              {widgetClosed ? "Jump to Pinned comparison ↓" : "Jump to Widget ↓"}
+            <a className={styles.jumpLink} href={top ? "#widget-pane-title" : "#widget-closed"}>
+              Jump to Widget ↓
             </a>
           </header>
 
@@ -473,112 +461,106 @@ export default function PilotWorkbenchShell({
         />
 
         <div
-          className={widgetClosed ? `${styles.rightColumn} ${styles.rightColumnClosed}` : styles.rightColumn}
+          className={columnClass}
           ref={rightColumnRef}
           id="widget-workspace"
+          onFocus={(event) => {
+            const pane = event.target.closest("[data-pane-key]")?.getAttribute("data-pane-key") ?? null;
+            focused.current = { element: event.target, pane };
+          }}
           style={
-            !widgetClosed && heightMeasure.availablePx
+            bottom && heightMeasure.availablePx
               ? ({ "--widget-top": `${widgetTopPx}px` } as CSSProperties)
               : undefined
           }
         >
-          {widgetClosed ? (
-            <div className={styles.closedWidget} role="region" aria-label="Widget closed">
+          {!top && (
+            <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed">
               <div>
                 <h3>Widget closed</h3>
                 <p className={styles.metaLine}>
-                  You closed the live Widget. Your reading, last confirmed inputs and pinned
-                  comparison are still here — this is a deliberate close, not an empty or failed view.
+                  You closed the Widget. Your reading, last confirmed inputs and Pinned views are still
+                  kept — this is a deliberate close, not an empty or failed view.
                 </p>
               </div>
-              {widgetFeedback}
-              <button
-                type="button"
-                className={styles.toggleButton}
-                ref={reopenRef}
-                onClick={() => {
-                  const active = document.activeElement;
-                  focusTarget.current =
-                    active instanceof Element && active.closest('[aria-label="Widget closed"]')
-                      ? "widget"
-                      : null;
-                  setWidgetClosed(false);
-                }}
-              >
+              {closedFeedback}
+              <button type="button" className={styles.toggleButton} ref={reopenRef} onClick={onReopen}>
                 Reopen Widget
               </button>
             </div>
-          ) : (
-            <>
-              <section className={styles.pane} id="widget-pane" aria-labelledby="widget-pane-title">
-                <header className={styles.paneHead}>
-                  <div className={styles.paneName}>
-                    <PaneIcon kind="widget" />
-                    <h2 id="widget-pane-title" tabIndex={-1} ref={widgetTitleRef}>Widget</h2>
-                  </div>
-                  <div className={styles.paneHeadActions}>
-                    <button
-                      type="button"
-                      className={styles.closeButton}
-                      aria-label="Close Widget"
-                      title="Close Widget"
-                      onClick={() => {
-                        // Move focus only when it would otherwise be lost with the closing pane.
-                        const active = document.activeElement;
-                        focusTarget.current =
-                          active instanceof Element && active.closest("#widget-pane")
-                            ? "reopen"
-                            : null;
-                        setWidgetClosed(true);
-                      }}
-                    >
-                      <span aria-hidden="true">×</span>
-                    </button>
-                    <a className={styles.jumpLink} href="#pinned-pane-title">
-                      Jump to Pinned comparison ↓
-                    </a>
-                    <a className={styles.jumpLink} href="#tutor-pane">
-                      Back to Tutor ↑
-                    </a>
-                  </div>
-                </header>
-                <div className={styles.paneScroll} role="region" aria-label={widgetAriaLabel} tabIndex={0}>
-                  {widgetFeedback}
-                  <WidgetRenderBoundary key={widgetRenderKey} onFailure={onWidgetRenderFailure} onRendered={onWidgetRendered}>{widget}</WidgetRenderBoundary>
-                </div>
-              </section>
-
-              <WorkbenchDivider
-                orientation="horizontal"
-                measure={heightMeasure}
-                positionPx={widgetTopPx}
-                onPositionPx={(px) => moveSplit(heightMeasure, setHeightFraction, px)}
-                onReset={() => setHeightFraction(0.5)}
-                labelledBy="widget-pane-title"
-                controls="widget-pane pinned-pane"
-                firstLabel="Widget"
-                secondLabel="Pinned comparison"
-                helpId="height-resize-help"
-              />
-            </>
           )}
 
-          <section className={styles.pane} id="pinned-pane" aria-labelledby="pinned-pane-title">
-            <header className={styles.paneHead}>
-              <div className={styles.paneName}>
-                <PaneIcon kind="pin" />
-                <h2 id="pinned-pane-title" tabIndex={-1}>Pinned comparison</h2>
-              </div>
-              <a className={styles.jumpLink} href="#tutor-pane">
-                Back to Tutor ↑
-              </a>
-            </header>
-            <div className={styles.paneScroll} role="region" aria-label="Pinned comparison" tabIndex={0}>
-              {pinned}
-            </div>
-          </section>
+          {panes.map((pane, index) => {
+            const id = paneId(pane.position);
+            const title = paneTitle(pane);
+            const below = index === 0 ? bottom : undefined;
+            return (
+              <Fragment key={pane.key}>
+                {index === 1 && top && (
+                  <WorkbenchDivider
+                    orientation="horizontal"
+                    measure={heightMeasure}
+                    positionPx={widgetTopPx}
+                    onPositionPx={(px) => moveSplit(heightMeasure, setHeightFraction, px)}
+                    onReset={() => setHeightFraction(0.5)}
+                    labelledBy="widget-pane-title"
+                    controls="widget-pane widget-pane-bottom"
+                    firstLabel={paneTitle(top)}
+                    secondLabel={title}
+                    helpId="height-resize-help"
+                  />
+                )}
+                <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key}>
+                  <header className={styles.paneHead}>
+                    <div className={styles.paneName}>
+                      <PaneIcon kind={pane.view === "pinned" ? "pin" : "widget"} />
+                      <h2 id={`${id}-title`} tabIndex={-1}>{title}</h2>
+                    </div>
+                    <div className={styles.paneHeadActions}>
+                      <button
+                        type="button"
+                        className={styles.closeButton}
+                        aria-label={`Close ${title}`}
+                        title={`Close ${title}`}
+                        onClick={pane.onClose}
+                      >
+                        <span aria-hidden="true">×</span>
+                      </button>
+                      {below && (
+                        <a className={styles.jumpLink} href={`#${paneId(below.position)}-title`}>
+                          Jump to {paneTitle(below)} ↓
+                        </a>
+                      )}
+                      <a className={styles.jumpLink} href="#tutor-pane">
+                        Back to Tutor ↑
+                      </a>
+                    </div>
+                  </header>
+                  <div
+                    className={styles.paneScroll}
+                    role="region"
+                    aria-label={pane.regionLabel}
+                    tabIndex={0}
+                    ref={(element) => {
+                      if (element) regions.current.set(pane.key, element);
+                      else regions.current.delete(pane.key);
+                    }}
+                  >
+                    {pane.feedback}
+                    <WidgetRenderBoundary key={pane.renderKey} onFailure={pane.onRenderFailure} onRendered={pane.onRendered}>
+                      {pane.children}
+                    </WidgetRenderBoundary>
+                  </div>
+                </section>
+              </Fragment>
+            );
+          })}
         </div>
       </div>
+
+      <p className={styles.visuallyHidden} role="status" id="widget-pane-announcements">
+        {announcement && <span key={announcement.key}>{announcement.text}</span>}
+      </p>
     </div>
   );
 }

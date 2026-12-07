@@ -17,11 +17,8 @@ import {
   type Lesson2Progress,
   type Lesson2Submission,
 } from "@/lib/pilot/lesson2-assessment";
-import {
-  DEFAULT_SALE_TIMING_WIDGET_INPUTS,
-  describeSaleTimingComparison,
-  type SaleTimingWidgetInputs,
-} from "@/lib/pilot/sale-timing-widget";
+import { describeSaleTimingComparison, type SaleTimingWidgetInputs } from "@/lib/pilot/sale-timing-widget";
+import { PILOT_LESSON2 } from "@/lib/pilot/lesson-data";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
@@ -29,8 +26,9 @@ import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } f
 import PilotLesson2Assessment from "./pilot-lesson2-assessment";
 import PilotSaleTimingWidget from "./pilot-sale-timing-widget";
 import PilotWorkbenchShell, {
-  PilotPinnedComparison,
+  PinnedViewComparison,
   usePilotAssessmentProgress,
+  type ShellWidgetPane,
 } from "./pilot-workbench-shell";
 import styles from "./pilot-workbench.module.css";
 
@@ -39,13 +37,8 @@ export default function PilotLesson2Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const workbench = usePreparedWidget<SaleTimingWidgetInputs>(TUTOR_LESSON2_ID);
-  const { inputs: widgetInputs, selection } = workbench.pane;
-  const composition = selection.kind === "composed" ? selection : undefined;
-  // Transient workbench state: in memory only, never written to assessment progress.
-  const pinnedView = workbench.pinnedView;
-  const pinnedInputs = pinnedView?.inputs ?? null;
-  const pinnedComposition = pinnedView?.selection.kind === "composed" ? pinnedView.selection : undefined;
+  // Widget panes and Pinned views are in memory only, never written to assessment progress.
+  const workbench = usePreparedWidget<SaleTimingWidgetInputs>(PILOT_LESSON2);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson2Progress>({
       storageKey: PILOT_LESSON2_PROGRESS_KEY,
@@ -53,7 +46,7 @@ export default function PilotLesson2Workspace({
       parseProgress: parseLesson2Progress,
     });
 
-  const conversation = usePilotTutorConversation(workbench.tutorWidgetInputs, TUTOR_LESSON2_ID, workbench.receive);
+  const conversation = usePilotTutorConversation(workbench.questionContext, TUTOR_LESSON2_ID, workbench.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -81,7 +74,46 @@ export default function PilotLesson2Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  const comparison = pinnedInputs ? describeSaleTimingComparison(widgetInputs, pinnedInputs) : null;
+  const { sending } = conversation.state;
+  const panes = workbench.panes.map((pane): ShellWidgetPane => {
+    const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
+    const comparison = pane.view === "pinned" && other?.view === "live" ? describeSaleTimingComparison(other.inputs, pane.inputs) : null;
+    const composition = pane.selection.kind === "composed" ? pane.selection : undefined;
+    return {
+      key: pane.key,
+      position: pane.position,
+      view: pane.view,
+      regionLabel: pane.view === "pinned" ? "Pinned ₹100 order timing view" : "Hypothetical ₹100 order timing Widget",
+      feedback: workbench.feedback(pane.position, conversation.submit, sending),
+      renderKey: pane.renderKey,
+      onClose: () => workbench.close(pane.key),
+      onRendered: () => workbench.rendered(pane.key),
+      onRenderFailure: () => workbench.renderFailed(pane.key),
+      children: pane.view === "live" ? (
+        <PilotSaleTimingWidget
+          inputs={pane.inputs}
+          composition={composition}
+          onPatch={(patch) => workbench.edit(pane.key, { ...pane.inputs, ...patch })}
+          pinActionLabel={pane.pinActionLabel}
+          onPin={() => workbench.pin(pane.key)}
+          onReset={() => workbench.edit(pane.key, pane.resetInputs)}
+        />
+      ) : (
+        <div className={styles.pinnedStack}>
+          <PilotSaleTimingWidget inputs={pane.inputs} composition={composition} variant="pinned" />
+          {comparison && (
+            <PinnedViewComparison
+              comparison={{
+                direction: comparison.direction,
+                summary: comparison.summary,
+                deltaLabel: `Change in March revenue: ${comparison.deltaFormatted}`,
+              }}
+            />
+          )}
+        </div>
+      ),
+    };
+  });
 
   return (
     <PilotWorkbenchShell
@@ -90,13 +122,10 @@ export default function PilotLesson2Workspace({
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
       storageStatus={storageStatus}
-      controlledWidgetClosed={workbench.pane.closed}
-      onWidgetClosed={workbench.setClosed}
-      widgetFeedback={workbench.feedback(conversation.submit, conversation.state.sending)}
-      widgetRenderKey={workbench.pane.renderKey}
-      onWidgetRenderFailure={workbench.renderFailed}
-      onWidgetRendered={workbench.rendered}
-      widgetAriaLabel="Hypothetical ₹100 order timing Widget"
+      panes={panes}
+      closedFeedback={workbench.feedback("top", conversation.submit, sending)}
+      onReopen={workbench.reopen}
+      announcement={workbench.announcement}
       tutorReading={(
         <>
           <article className={styles.tutorTurn}>
@@ -246,35 +275,6 @@ export default function PilotLesson2Workspace({
           onSelectOutcome={handleSelectOutcome}
           onSubmitOutcome={handleSubmitOutcome}
         />
-      )}
-      widget={(
-        <PilotSaleTimingWidget
-          inputs={widgetInputs}
-          composition={composition}
-          onPatch={(patch) => workbench.edit({ ...widgetInputs, ...patch })}
-          pinActionLabel={workbench.pinActionLabel}
-          onPin={workbench.pin}
-          onReset={() => workbench.edit(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
-        />
-      )}
-      pinned={(
-        <PilotPinnedComparison
-          emptyTitle="No pinned scenario"
-          emptyHint="Use Pin this view on the live Widget to fix a scenario here. Change the live delivery and payment combination afterwards — this snapshot will stay fixed for comparison."
-          hasPin={pinnedInputs !== null}
-          comparison={
-            comparison
-              ? {
-                  direction: comparison.direction,
-                  summary: comparison.summary,
-                  deltaLabel: `Change in March revenue: ${comparison.deltaFormatted}`,
-                }
-              : null
-          }
-          onRemove={workbench.removePinnedView}
-        >
-          {pinnedInputs && <PilotSaleTimingWidget inputs={pinnedInputs} composition={pinnedComposition} variant="pinned" />}
-        </PilotPinnedComparison>
       )}
     />
   );

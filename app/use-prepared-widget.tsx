@@ -1,16 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { PilotLessonData } from "@/lib/pilot/lesson-data";
 import {
   applyWorkbenchEvent,
   initialWorkbenchState,
+  selectAnnouncement,
   selectEvidence,
   selectFeedback,
-  selectPinActionLabel,
-  selectPinnedView,
-  selectTutorWidgetInputs,
-  selectWidgetPane,
+  selectPanes,
+  selectQuestionContext,
   tutorRequestEvent,
+  type PaneKey,
+  type PanePosition,
   type WidgetInputs,
   type WorkbenchEvent,
 } from "@/lib/pilot/workbench-state";
@@ -21,8 +23,8 @@ import styles from "./pilot-workbench.module.css";
 /** React adapter for the pilot workbench state module. It dispatches events,
  * reads selectors and performs the side effects; every Widget pane rule lives
  * in `lib/pilot/workbench-state.ts`. */
-export function usePreparedWidget<T extends WidgetInputs>(lessonId: string) {
-  const [state, setState] = useState(() => initialWorkbenchState<T>(lessonId));
+export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonData) {
+  const [state, setState] = useState(() => initialWorkbenchState<T>(lesson));
   // A Tutor reply arrives in the closure of an older render, so events apply to this ref, never to `state`.
   const latest = useRef(state);
 
@@ -36,38 +38,41 @@ export function usePreparedWidget<T extends WidgetInputs>(lessonId: string) {
   }
 
   function receive(payload: Extract<TutorTurnResult, { status: "completed" }>, request: TutorRequest) {
-    const event = tutorRequestEvent(lessonId, payload, request);
+    const event = tutorRequestEvent(lesson.lessonId, payload, request);
     if (event) dispatch(event);
   }
 
-  function feedback(retry: (question: string) => boolean, sending: boolean) {
-    const { answering, failure, retryQuestion, offer } = selectFeedback(state, { sending });
+  /** The messages for one pane; `top` also serves the "Widget closed" card. */
+  function feedback(pane: PanePosition, retry: (question: string) => boolean, sending: boolean) {
+    const { answering, failure, retryQuestion, offer } = selectFeedback(state, { sending, pane });
+    if (!answering && !failure && !offer) return null;
+    const pinnedView = offer?.of === "pinned-view";
     return (
       <div className={styles.widgetActions}>
         {answering && <p role="status">{answering}</p>}
         {failure && <p role="status">{failure}</p>}
         {retryQuestion && <button type="button" className={styles.toggleButton} disabled={sending} onClick={() => retry(retryQuestion)}>Retry Widget suggestion</button>}
         {offer && <>
-          <p role="status">{offer}</p>
-          <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "acceptOffer" })}>Accept suggested Widget</button>
-          <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "declineOffer" })}>Decline suggestion</button>
+          <p role="status">{offer.text}</p>
+          <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "acceptOffer" })}>{pinnedView ? "Show Pinned view" : "Accept suggested Widget"}</button>
+          <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "declineOffer" })}>{pinnedView ? "Keep this Widget" : "Decline suggestion"}</button>
         </>}
       </div>
     );
   }
 
   return {
-    pane: selectWidgetPane(state),
-    pinnedView: selectPinnedView(state),
-    pinActionLabel: selectPinActionLabel(state),
-    tutorWidgetInputs: selectTutorWidgetInputs(state),
+    panes: selectPanes(state),
+    /** Sent with each question; the mark stays in the browser. */
+    questionContext: selectQuestionContext(state),
+    announcement: selectAnnouncement(state),
     receive,
     feedback,
-    edit: (inputs: T) => dispatch({ type: "edit", inputs }),
-    setClosed: (closed: boolean) => dispatch({ type: closed ? "close" : "reopen" }),
-    pin: () => dispatch({ type: "pin" }),
-    removePinnedView: () => dispatch({ type: "removePinnedView" }),
-    rendered: () => dispatch({ type: "rendered" }),
-    renderFailed: () => dispatch({ type: "renderFailed" }),
+    edit: (pane: PaneKey, inputs: T) => dispatch({ type: "edit", pane, inputs }),
+    close: (pane: PaneKey) => dispatch({ type: "close", pane }),
+    reopen: () => dispatch({ type: "reopen" }),
+    pin: (pane: PaneKey) => dispatch({ type: "pin", pane }),
+    rendered: (pane: PaneKey) => dispatch({ type: "rendered", pane }),
+    renderFailed: (pane: PaneKey) => dispatch({ type: "renderFailed", pane }),
   };
 }
