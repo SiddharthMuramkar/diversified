@@ -80,6 +80,7 @@ test('a message that asks before closing carries "Asked before closing" and lead
   const changed = play(two, { type: 'edit', pane: bottom, inputs: { statement: 'income', compareYears: false } } as WorkbenchEvent);
   const asked = tutor(changed, 'turn-2', { action: 'fold-away', pane: 'bottom' });
   assert.deepEqual(selectMarker(asked, 'turn-2'), { turnId: 'turn-2', kind: 'asked', text: 'Asked before closing', paneKey: bottom, pane: { key: bottom, at: 'bottom' } });
+  assert.deepEqual(selectMarker(asked, 'turn-1')?.pane, { key: bottom, at: 'bottom' }, 'the message that opened it still leads there');
   assert.deepEqual(selectMarker(play(asked, { type: 'keepIt', turnId: 'turn-2' }), 'turn-2')?.pane, { key: bottom, at: 'bottom' });
   assert.equal(selectMarker(play(asked, { type: 'closeIt', turnId: 'turn-2' }), 'turn-2')?.pane, null);
 });
