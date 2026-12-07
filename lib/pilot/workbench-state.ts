@@ -14,7 +14,9 @@
  *
  * Pinning saves the view to Saved notes (`selectSavedNotes`), at most
  * `MAX_SAVED_NOTES` per Lesson, one note per view. The Tutor may suggest pinning;
- * only the learner pins, and nothing here sends the notes to the Tutor.
+ * only the learner pins, and nothing here sends the notes to the Tutor. From the
+ * Saved notes panel the learner opens a note beside the live Widget, edits its
+ * line or deletes it.
  *
  * React keeps the side effects: it commits the returned state, writes each
  * `selectEvidence` record to the console, mounts each pane's Widget and reports
@@ -327,6 +329,9 @@ function contentKey(content: Content): string {
     : `pinned|${selectionKey(content.pinned.selection)}|${JSON.stringify(content.pinned.inputs)}`;
 }
 const selectionOf = (content: Content): PreparedSelection => (content.view === 'live' ? content.selection : content.pinned.selection);
+/** Whether a pane or an offer shows this Saved note as a Pinned view. */
+const showsNote = (content: Content, note: SavedNote['id']) =>
+  content.view === 'pinned' && noteId(content.pinned.selection, content.pinned.inputs) === note;
 
 /** Whether the learner closed this Widget earlier in the session. */
 function closedByLearner(state: Data, selection: PreparedSelection): boolean {
@@ -714,9 +719,8 @@ function editNoteLine(state: Data, event: EventOf<'editNoteLine'>): Data {
 function deleteNote(state: Data, event: EventOf<'deleteNote'>): Data {
   const notes = state.notes.filter((note) => note.id !== event.note);
   if (notes.length === state.notes.length) return state;
-  const showing = (content: Content) => content.view === 'pinned' && noteId(content.pinned.selection, content.pinned.inputs) === event.note;
-  const rest: Data = { ...state, offer: state.offer && showing(state.offer.content) ? null : state.offer };
-  const index = state.panes.findIndex((pane) => showing(pane.content));
+  const rest: Data = { ...state, offer: state.offer && showsNote(state.offer.content, event.note) ? null : state.offer };
+  const index = state.panes.findIndex((pane) => showsNote(pane.content, event.note));
   if (index < 0) return advance(rest, { notes, announcement: announce(state, 'Note deleted from Saved notes.') });
   const text = state.panes.length === 1 ? 'Note deleted. The Widget pane that showed it closed.'
     : index === 0 ? 'Note deleted. The top Widget pane that showed it closed. The bottom pane moved up.'
@@ -875,9 +879,8 @@ export function selectSavedNotes<T extends WidgetInputs>(state: WorkbenchState<T
 /** The pane that shows a note as a Pinned view, or where the learner's offer of it waits; null when neither. */
 export function selectNotePane(state: WorkbenchState, note: SavedNote['id']): PaneKey | null {
   const data = read(state);
-  const showing = (content: Content) => content.view === 'pinned' && noteId(content.pinned.selection, content.pinned.inputs) === note;
-  const pane = data.panes.find((candidate) => showing(candidate.content))
-    ?? (data.offer && showing(data.offer.content) ? data.panes[indexOf(data, data.offer.target)] : undefined);
+  const pane = data.panes.find((candidate) => showsNote(candidate.content, note))
+    ?? (data.offer && showsNote(data.offer.content, note) ? data.panes[indexOf(data, data.offer.target)] : undefined);
   return pane ? keyOf(pane) : null;
 }
 
