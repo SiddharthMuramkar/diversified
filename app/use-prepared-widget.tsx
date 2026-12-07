@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { PilotLessonData } from "@/lib/pilot/lesson-data";
+import { motionView, planPaneMotion } from "@/lib/pilot/pane-motion";
 import { readSavedNotes, savedNotesKey, writeSavedNotes, type NotesStorage } from "@/lib/pilot/saved-notes";
 import {
   applyWorkbenchEvent,
@@ -10,6 +12,7 @@ import {
   selectCloseQuestion,
   selectEvidence,
   selectFeedback,
+  selectMarker,
   selectPanes,
   selectPinFeedback,
   selectQuestionContext,
@@ -25,9 +28,11 @@ import {
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import PilotCloseQuestion from "./pilot-close-question";
+import PilotPaneMarker from "./pilot-pane-marker";
 import type { PilotStorageStatus } from "./pilot-workbench-shell";
 import notesStyles from "./pilot-saved-notes.module.css";
 import styles from "./pilot-workbench.module.css";
+import { focusPane, markPaneMotionFallback, paneTransitionsAvailable, paneUpdatePending, runPaneTransition, swapInPlace } from "./widget-pane-motion";
 
 const browserStorage = (): NotesStorage => window.localStorage;
 
@@ -37,9 +42,16 @@ const browserStorage = (): NotesStorage => window.localStorage;
  * after the page opens (so server and first client render match) and written
  * whenever they change; without storage they last for the visit. */
 export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonData) {
+  /** What the Widget panes show. A change that adds, removes or replaces a pane reaches it inside a View Transition. */
   const [state, setState] = useState(() => initialWorkbenchState<T>(lesson));
+  /** What the Tutor conversation shows: always the latest state, so a message's marker is on screen before its pane moves. */
+  const [transcript, setTranscript] = useState(state);
   // A Tutor reply arrives in the closure of an older render, so events apply to this ref, never to `state`.
   const latest = useRef(state);
+  /** The state last given to the panes. */
+  const shown = useRef(state);
+  /** A pane change waits for the conversation to render, then moves in a View Transition. */
+  const motionWanted = useRef(false);
   const [notesStorage, setNotesStorage] = useState<PilotStorageStatus>("loading");
   /** Notes are written only after a successful read, so a write never replaces notes this page has not seen. */
   const notesStorageRef = useRef<PilotStorageStatus>("loading");
@@ -58,15 +70,48 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     if (writeSavedNotes(lesson.lessonId, notes, browserStorage) === "memory-only") storageStatus("memory-only");
   }
 
-  /** The one place an event is applied, committed to React and recorded. */
+  function showPanes(next: WorkbenchState<T>) {
+    shown.current = next;
+    setState(next);
+  }
+
+  /** The one place an event is applied, committed to React and recorded. Any change
+   * that adds, removes or replaces a pane, whatever the event, is planned from what the
+   * panes show to the new state: a Widget that only changes in place is committed at
+   * once and fades in; anything else moves inside a View Transition (see below). */
   function dispatch(event: WorkbenchEvent<T>) {
     const next = applyWorkbenchEvent(latest.current, event);
     if (next === latest.current) return;
     latest.current = next;
-    setState(next);
+    setTranscript(next);
+    if (motionWanted.current || paneUpdatePending()) motionWanted.current = true;
+    else {
+      const plan = planPaneMotion(motionView(shown.current), motionView(next));
+      if (plan?.inPlace) swapInPlace(plan.replaced.map(({ key }) => key));
+      if (plan && !plan.inPlace && paneTransitionsAvailable()) motionWanted.current = true;
+      else showPanes(next);
+    }
     persist(next);
     for (const record of selectEvidence(next)) console.info("tutor_widget", record);
   }
+
+  // Once the conversation shows the change (and the marker a pane grows out of), the
+  // panes follow inside one View Transition. A transition that has not committed yet
+  // commits the latest state when it does, so nothing is planned until it has.
+  useLayoutEffect(() => {
+    if (!motionWanted.current || paneUpdatePending()) return;
+    motionWanted.current = false;
+    const plan = planPaneMotion(motionView(shown.current), motionView(latest.current));
+    if (!plan || plan.inPlace) {
+      if (plan) swapInPlace(plan.replaced.map(({ key }) => key));
+      if (shown.current !== latest.current) showPanes(latest.current);
+      return;
+    }
+    runPaneTransition(plan, () => flushSync(() => showPanes(latest.current)));
+  });
+
+  // Without View Transitions, the CSS fallback animates the Widget column.
+  useEffect(() => markPaneMotionFallback(document.getElementById("widget-workspace")), []);
 
   // Read the Lesson's notes once the page is interactive, and again whenever another tab writes them.
   const lessonId = lesson.lessonId;
@@ -127,6 +172,12 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     );
   }
 
+  /** The marker beside the Tutor message of `turnId`, if that message changed a pane or asked about one. */
+  function marker(turnId: string | undefined) {
+    const view = selectMarker(transcript, turnId);
+    return view && <PilotPaneMarker marker={view} onGo={focusPane} />;
+  }
+
   /** The close question under the Tutor message of `turnId`, if that message asked one. */
   function closeQuestion(turnId: string | undefined) {
     const question = selectCloseQuestion(state, turnId);
@@ -151,6 +202,7 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     notesStorage,
     receive,
     feedback,
+    marker,
     closeQuestion,
     edit: (pane: PaneKey, inputs: T) => dispatch({ type: "edit", pane, inputs }),
     close: (pane: PaneKey) => dispatch({ type: "close", pane }),

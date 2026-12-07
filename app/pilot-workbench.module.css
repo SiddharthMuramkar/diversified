@@ -1098,9 +1098,10 @@
     gap: var(--wb-gutter);
   }
 
-  /* One Widget pane takes the full height of the column. */
+  /* One Widget pane takes the full height of the column. The three tracks stay, so
+     the rows can interpolate between one pane and two (app/widget-pane-motion.css). */
   .rightColumnSingle {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 0rem minmax(0, 0fr);
   }
 
   .splitter {

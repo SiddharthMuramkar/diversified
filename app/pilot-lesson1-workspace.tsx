@@ -148,7 +148,7 @@ export default function PilotLesson1Workspace({
       tutorAccess={tutorAccess}
       storageStatus={storageStatus}
       notesStorageStatus={workbench.notesStorage}
-      tutorConversation={<PilotTutorTranscript state={conversation.state} belowAnswer={(turn) => workbench.closeQuestion(turn.turnId)} />}
+      tutorConversation={<PilotTutorTranscript state={conversation.state} marker={(turn) => workbench.marker(turn.turnId)} belowAnswer={(turn) => workbench.closeQuestion(turn.turnId)} />}
       composer={<PilotTutorComposer {...conversation} />}
       panes={panes}
       closedFeedback={workbench.feedback("top", conversation.submit, sending)}
