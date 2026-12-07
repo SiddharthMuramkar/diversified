@@ -96,7 +96,7 @@ function onScreen(element: HTMLElement | null): element is HTMLElement {
   return right > left && bottom > top && (right - left) * (bottom - top) >= 0.5 * box.width * box.height;
 }
 
-/** A pane that will stay in view after the change: part of it must be on screen to grow there. */
+/** Part of a pane is on screen, so it can grow there or fold away from there. */
 function inView(element: HTMLElement) {
   const box = element.getBoundingClientRect();
   return box.bottom > 0 && box.top < window.innerHeight && box.width > 0;
@@ -147,6 +147,11 @@ export function runPaneTransition(plan: PaneMotion, update: () => void): void {
     return onScreen(marker) ? [{ key, marker }] : [];
   });
   for (const { key, marker } of grows) name(marker, growName(key), "wb-marker");
+  // Only a pane the learner can see folds into a marker; one below the window just goes.
+  const folds = still ? [] : plan.leaving.filter(({ key }) => {
+    const pane = paneElement(key);
+    return pane !== null && inView(pane);
+  });
   const replaced = new Set(plan.replaced.map(({ key }) => key));
   const kept = new Set(plan.staying.filter((key) => !replaced.has(key)));
   nameTheRest(kept);
@@ -168,11 +173,9 @@ export function runPaneTransition(plan: PaneMotion, update: () => void): void {
       const pane = paneElement(key);
       if (pane && inView(pane)) name(pane, growName(key), "wb-pane wb-grow");
     }
-    if (!still) {
-      for (const { key, into } of plan.leaving) {
-        const marker = markerElement(into);
-        if (onScreen(marker)) name(marker, paneName(key), "wb-fold");
-      }
+    for (const { key, into } of folds) {
+      const marker = markerElement(into);
+      if (onScreen(marker)) name(marker, paneName(key), "wb-fold");
     }
     nameTheRest(kept);
   };
