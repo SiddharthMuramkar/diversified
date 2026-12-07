@@ -54,8 +54,8 @@ export default function PilotCloseQuestion({
           <p id={promptId} className={styles.prompt}>{question.text}</p>
           <p id={detailId} className={styles.detail}>{question.detail}</p>
           <div className={styles.actions}>
-            <button type="button" className={workbench.toggleButton} aria-describedby={`${promptId} ${detailId}`} onClick={onCloseIt}>Close it</button>
-            <button type="button" className={workbench.toggleButton} aria-describedby={`${promptId} ${detailId}`} onClick={onKeepIt}>Keep it</button>
+            <button type="button" className={workbench.quietButton} aria-describedby={`${promptId} ${detailId}`} onClick={onCloseIt}>Close it</button>
+            <button type="button" className={workbench.quietButton} aria-describedby={`${promptId} ${detailId}`} onClick={onKeepIt}>Keep it</button>
           </div>
         </>
       ) : (
