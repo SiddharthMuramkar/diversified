@@ -85,7 +85,9 @@ try {
     await prompt.getByText('The Tutor suggests pinning this view to Saved notes.').waitFor();
     assert.equal(await first.page.locator('#widget-pane-announcements').innerText(), 'The Tutor suggests pinning the top Widget pane.');
     await first.recorded('fixture-1',{action:'suggest-pin',pane:'top',outcome:'displayed'});
-    await prompt.getByRole('button',{name:'Pin this view'}).click();
+    assert.equal(await first.top.getByRole('button',{name:'Pin this view',exact:true}).count(),1,'the title bar pin and the prompt pin have distinct names');
+    await first.top.getByRole('group',{name:'The Tutor suggests pinning this view to Saved notes.'}).waitFor(); // the prompt is a labelled group
+    await prompt.getByRole('button',{name:'Pin this view, as the Tutor suggests',exact:true}).click();
     await prompt.waitFor({state:'detached'});
     await first.recorded('fixture-1',{pane:'top',outcome:'accepted'});
     assert.equal(JSON.parse(await first.stored()).notes.length, 2, 'pinning from the prompt saves the view');

@@ -29,11 +29,10 @@ import {
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import PilotCloseQuestion from "./pilot-close-question";
+import PilotPaneFeedback from "./pilot-pane-feedback";
 import PilotPaneMarker from "./pilot-pane-marker";
 import type { SavedNotesPanelProps } from "./pilot-saved-notes-panel";
 import type { PilotStorageStatus } from "./pilot-workbench-shell";
-import notesStyles from "./pilot-saved-notes.module.css";
-import styles from "./pilot-workbench.module.css";
 import { focusPane, markPaneMotionFallback, paneTransitionsAvailable, paneUpdatePending, runPaneTransition, swapInPlace } from "./widget-pane-motion";
 
 const browserStorage = (): NotesStorage => window.localStorage;
@@ -176,30 +175,19 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
 
   /** The messages for one pane; `top` also serves the "Widget closed" card. */
   function feedback(pane: PanePosition, retry: (question: string) => boolean, sending: boolean) {
-    const { answering, failure, retryQuestion, offer } = selectFeedback(state, { sending, pane });
-    const pinning = selectPinFeedback(state, pane);
     const paneKey = selectPanes(state).find((candidate) => candidate.position === pane)?.key;
-    if (!answering && !failure && !offer && !pinning.suggestion && !pinning.full) return null;
-    const pinnedView = offer?.of === "pinned-view";
     return (
-      <div className={styles.widgetActions}>
-        {answering && <p role="status">{answering}</p>}
-        {failure && <p role="status">{failure}</p>}
-        {retryQuestion && <button type="button" className={styles.quietButton} disabled={sending} onClick={() => retry(retryQuestion)}>Retry Widget suggestion</button>}
-        {offer && <>
-          <p role="status">{offer.text}</p>
-          <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "acceptOffer" })}>{pinnedView ? "Show Pinned view" : "Accept suggested Widget"}</button>
-          <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "declineOffer" })}>{pinnedView ? "Keep this Widget" : "Decline suggestion"}</button>
-        </>}
-        {pinning.suggestion && paneKey && (
-          <div className={notesStyles.pinPrompt} data-pin-prompt="">
-            <p>{pinning.suggestion}</p>
-            <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "pin", pane: paneKey })}>Pin this view</button>
-            <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "dismissPinPrompt" })}>Not now</button>
-          </div>
-        )}
-        {pinning.full && <p className={notesStyles.notesFull} data-notes-full="">{pinning.full}</p>}
-      </div>
+      <PilotPaneFeedback
+        position={pane}
+        feedback={selectFeedback(state, { sending, pane })}
+        pinning={selectPinFeedback(state, pane)}
+        sending={sending}
+        onRetry={retry}
+        onAcceptOffer={() => dispatch({ type: "acceptOffer" })}
+        onDeclineOffer={() => dispatch({ type: "declineOffer" })}
+        onPin={paneKey ? () => dispatch({ type: "pin", pane: paneKey }) : undefined}
+        onNotNow={() => dispatch({ type: "dismissPinPrompt" })}
+      />
     );
   }
 

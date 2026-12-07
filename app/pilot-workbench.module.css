@@ -224,6 +224,15 @@
   gap: 0.35rem;
 }
 
+/* The Tutor's offer: its words, then its two quiet buttons, as one labelled group. */
+.offer {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 /* The quiet button for offers, close questions and the closed card: a small drawn
    chip inside a full --wb-hit target, like the title-bar icons. */
 .quietButton {

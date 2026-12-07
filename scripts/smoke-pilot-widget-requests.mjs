@@ -121,6 +121,7 @@ try {
     await page.getByText('Synthetic teaching reply 2').waitFor();
     assert.equal(sent[1].paneSummary.panes[1].changed,true);
     await bottom.getByRole('button',{name:'Accept suggested Widget'}).waitFor();
+    assert.equal(await bottom.getByRole('group',{name:/^The Tutor suggests /}).getByRole('button').count(),2,'the offer is a labelled group of its two buttons');
     assert.equal(await selected(bottom),changedBottom,'nothing changes until the learner accepts');
     await recorded('fixture-2',{action:'replace',pane:'bottom',outcome:'offered'});
     await bottom.getByRole('button',{name:'Accept suggested Widget'}).click();
