@@ -3,8 +3,11 @@ import type { ReactNode } from 'react';
 import '@fontsource-variable/geist-mono';
 import '@fontsource-variable/geist-mono/wght-italic.css';
 import './globals.css';
+import AuthProvider from './_auth/auth-provider';
 import SiteHeader from './_frame/site-header';
 import SkipLink from './_frame/skip-link';
+import { publicAuthConfig } from '@/lib/auth/config';
+import { AUTH_HINT_SCRIPT } from '@/lib/auth/hint';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import { THEME_RESTORE_SCRIPT } from '@/lib/theme';
 
@@ -24,11 +27,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <meta name="color-scheme" content="dark light" />
         <script dangerouslySetInnerHTML={{ __html: THEME_RESTORE_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: AUTH_HINT_SCRIPT }} />
       </head>
       <body>
-        <SkipLink />
-        <SiteHeader />
-        {children}
+        {/* Only the origin and provider list reach the browser. */}
+        <AuthProvider config={publicAuthConfig()}>
+          <SkipLink />
+          <SiteHeader />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

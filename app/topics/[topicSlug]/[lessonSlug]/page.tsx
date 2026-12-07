@@ -5,7 +5,6 @@ import { findLesson, nearestAvailableLesson, nextAvailableLesson, type LessonEnt
 import { lessonPosition, lessonTrail } from "@/lib/topic-pages";
 import { canOpenLessonWorkspace, type LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import { findEngineLesson } from "@/lib/engine-lessons";
-import { pilotLessonPath } from "@/lib/pilot-lesson-path";
 import { lessonTopicLink, lessonHref } from "@/lib/site-nav";
 import EngineWorkspace from "../../../engine-workspace";
 import PilotLesson1Workspace from "../../../pilot-lesson1-workspace";
@@ -54,7 +53,6 @@ export default async function LessonPage({ params, searchParams }: Props) {
 function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
   const definition = findEngineLesson(lesson.id);
   const next = nextAvailableLesson(lesson);
-  const returnTo = pilotLessonPath(lessonHref(lesson));
   const props: LessonWorkspaceProps = {
     nextLessonHref: next ? lessonHref(next) : undefined,
     topicLink: lessonTopicLink(lesson),
@@ -70,12 +68,12 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
     lesson.id === "company-accounts" ? (
       <PilotLesson1Workspace
         {...props}
-        tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined}
+        tutorAccess={<TutorAccess />}
       />
     ) : lesson.id === "when-a-sale-counts" ? (
       <PilotLesson2Workspace
         {...props}
-        tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined}
+        tutorAccess={<TutorAccess />}
       />
     ) : null;
 
@@ -95,8 +93,7 @@ function WorkspaceLesson({ lesson }: { lesson: LessonEntry }) {
       <div className="page-shell full-width lesson-workspace-page">
         <Breadcrumbs trail={lessonTrail(lesson)} />
         {definition ? (
-          <EngineWorkspace key={definition.id} lesson={definition} {...props}
-            tutorAccess={returnTo ? <TutorAccess returnTo={returnTo} /> : undefined} />
+          <EngineWorkspace key={definition.id} lesson={definition} {...props} />
         ) : <PresentValueWorkspace {...props} />}
       </div>
     </SitePage>

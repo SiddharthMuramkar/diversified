@@ -1,0 +1,363 @@
+/* Sign-in: the dialog over any page, the /sign-in page and the toast.
+   Existing tokens only (docs/DESIGN.md). */
+
+/* ---- Dialog: a full sheet on small screens, a card on wide ones ---- */
+.dialog {
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+/* Scrolling over the backdrop or inside the dialog never moves the page. */
+.dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialogBar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-8);
+  background: var(--surface);
+}
+
+.close {
+  padding: 0;
+}
+
+@media (min-width: 48em) {
+  .dialog {
+    inset: 0;
+    inline-size: min(26rem, calc(100vi - 2 * var(--gutter)));
+    block-size: fit-content;
+    max-block-size: calc(100dvb - 2 * var(--space-32));
+    margin: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .dialogBar {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    background: transparent;
+  }
+}
+
+/* ---- Panel: shared by the dialog and the page ---- */
+.panel {
+  display: grid;
+  gap: var(--space-16);
+  inline-size: 100%;
+  max-inline-size: 26rem;
+  margin-inline: auto;
+  padding: 0 var(--gutter) var(--space-32);
+}
+
+.panel[data-mode="page"] {
+  padding: var(--space-32) var(--space-24);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+@media (min-width: 48em) {
+  .panel[data-mode="dialog"] {
+    padding: var(--space-32) var(--space-24) var(--space-24);
+  }
+}
+
+.head {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+}
+
+.mark {
+  font-size: 1.5rem;
+  margin-block-end: var(--space-4);
+}
+
+.title {
+  font: 600 var(--text-h3) / 1.25 var(--font-mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.lede, .hint, .fine {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.fine {
+  font-size: var(--text-caption);
+}
+
+.address {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.notice, .error {
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-inline-start-width: 3px;
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.error {
+  border-color: var(--loss);
+}
+
+.fieldError {
+  color: var(--loss);
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+
+/* ---- Providers ---- */
+.providers {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.provider {
+  position: relative;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: var(--target);
+  padding-inline: 2.75rem;
+  font-size: var(--text-ui);
+}
+
+.provider svg {
+  position: absolute;
+  inset-inline-start: var(--space-16);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  flex-shrink: 0;
+}
+
+.provider[aria-busy="true"] {
+  cursor: progress;
+}
+
+.providerLabel {
+  overflow-wrap: anywhere;
+}
+
+.lastUsed {
+  position: absolute;
+  inset-inline-end: var(--space-8);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tag);
+  background: var(--surface-panel);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.submit .lastUsed {
+  background: color-mix(in oklab, var(--on-accent) 14%, transparent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.divider::before, .divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--line);
+}
+
+/* ---- Email and code forms ---- */
+.emailForm, .codeForm {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.label {
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.field {
+  inline-size: 100%;
+  min-block-size: var(--target);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-input);
+  color: var(--text);
+  /* 1rem or more, so iOS does not zoom in on focus. */
+  font-size: 1rem;
+}
+
+.field::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.field[aria-invalid="true"], .otp[aria-invalid="true"] {
+  border-color: var(--loss);
+}
+
+.submit {
+  position: relative;
+  inline-size: 100%;
+  margin-block-start: var(--space-4);
+  font-size: var(--text-ui);
+}
+
+.submit[aria-busy="true"], .otp[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Left empty by people, filled by bots. Off screen rather than display:none,
+   which some bots skip. */
+.honeypot {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One field, drawn as six cells. In a monospace font every digit is 1ch
+   wide; with 1ch of letter-spacing each digit sits in a 2ch slot. The slots
+   are a background, offset so each digit is centred in its cell, and the
+   field is exactly wide enough that a full code never scrolls. */
+.otp {
+  --cell: 1.75ch;
+  --pitch: 2ch;
+  box-sizing: border-box;
+  inline-size: calc(13ch + 2px);
+  min-block-size: 3.25rem;
+  padding: 0 0 0 1ch;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background:
+    repeating-linear-gradient(90deg, var(--surface-raised) 0 var(--cell), transparent var(--cell) var(--pitch))
+      0.625ch 50% / calc(6 * var(--pitch) - (var(--pitch) - var(--cell))) 2.25rem no-repeat,
+    var(--surface-input);
+  color: var(--text);
+  caret-color: var(--accent);
+  font: 600 1.5rem / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1ch;
+  text-align: start;
+}
+
+.codeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin-inline-start: calc(-1 * var(--space-12));
+}
+
+.textButton {
+  color: var(--link);
+  font-size: var(--text-small);
+}
+
+.textButton:disabled {
+  color: var(--muted);
+  opacity: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The /sign-in page ---- */
+.page {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-block-size: calc(100dvb - var(--bar-height));
+  padding: var(--space-48) var(--gutter) var(--space-56);
+}
+
+.unavailable {
+  max-inline-size: 26rem;
+  display: grid;
+  gap: var(--space-12);
+}
+
+/* ---- Toast ---- */
+.toastRegion {
+  position: fixed;
+  inset-block-end: max(var(--space-16), env(safe-area-inset-bottom));
+  inset-inline: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--gutter);
+  pointer-events: none;
+}
+
+.toast {
+  max-inline-size: 28rem;
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition: opacity 160ms var(--ease-out), translate 160ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .otp {
+    background: Field;
+  }
+
+  .lastUsed, .notice, .error, .toast {
+    border: 1px solid CanvasText;
+  }
+}

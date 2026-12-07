@@ -1,14 +1,7 @@
-import { getSignInUrl } from "@workos-inc/authkit-nextjs";
-import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
-import { pilotLessonReturnPath } from "@/lib/pilot-lesson-path";
-import { workosCallback } from "@/lib/workos-tutor-config";
+import { authHandlers } from "@/lib/auth/workos";
 
-export async function GET(request: NextRequest) {
-  const returnTo = pilotLessonReturnPath(request.nextUrl.searchParams.get("returnTo"));
-  const callback = workosCallback(request.headers.get("host"));
-  if (!callback) redirect(returnTo);
-
-  // AuthKit seals this path into its PKCE state and verifies it at callback.
-  redirect(await getSignInUrl({ returnTo, redirectUri: callback.href }));
+// Older links and the WorkOS dashboard's "initiate login" URI land on /sign-in.
+export function GET(request: NextRequest) {
+  return authHandlers.legacySignIn(request);
 }
