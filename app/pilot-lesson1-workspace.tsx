@@ -23,10 +23,11 @@ import {
   describeStatementComparison,
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
+import { composedStatementInputs, isStatementComposition, type ComposedStatementInputs } from "@/lib/pilot/statement-composition";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
-import PilotStatementWidget from "./pilot-statement-widget";
+import PilotStatementWidget, { PilotComposedStatementWidget } from "./pilot-statement-widget";
 import PilotWorkbenchShell, {
   PilotPinnedComparison,
   usePilotAssessmentProgress,
@@ -38,10 +39,11 @@ export default function PilotLesson1Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const workbench = usePreparedWidget<StatementWidgetInputs>(TUTOR_LESSON_ID);
-  const widgetInputs = workbench.pane.inputs;
+  const workbench = usePreparedWidget<StatementWidgetInputs | ComposedStatementInputs>(TUTOR_LESSON_ID);
+  const { inputs: widgetInputs, selection } = workbench.pane;
   // Transient workbench state: in memory only, never written to assessment progress.
-  const pinnedInputs = workbench.pinnedView?.inputs ?? null;
+  const pinnedView = workbench.pinnedView;
+  const pinnedInputs = pinnedView?.inputs ?? null;
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -77,7 +79,10 @@ export default function PilotLesson1Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  const comparison = pinnedInputs ? describeStatementComparison(widgetInputs, pinnedInputs) : null;
+  // The live-versus-pinned comparison reads two statement views; a Composed Widget on either side has none.
+  const comparison = pinnedInputs && "statement" in pinnedInputs && "statement" in widgetInputs
+    ? describeStatementComparison(widgetInputs, pinnedInputs)
+    : null;
 
   return (
     <PilotWorkbenchShell
@@ -92,7 +97,7 @@ export default function PilotLesson1Workspace({
       widgetRenderKey={workbench.pane.renderKey}
       onWidgetRenderFailure={workbench.renderFailed}
       onWidgetRendered={workbench.rendered}
-      widgetAriaLabel="Prepared financial statement Widget"
+      widgetAriaLabel={isStatementComposition(selection) ? "Composed financial statement Widget" : "Prepared financial statement Widget"}
       tutorReading={(
         <>
           <article className={styles.tutorTurn}>
@@ -180,7 +185,16 @@ export default function PilotLesson1Workspace({
           onSubmitOutcome={handleSubmitOutcome}
         />
       )}
-      widget={(
+      widget={isStatementComposition(selection) && "year" in widgetInputs ? (
+        <PilotComposedStatementWidget
+          selection={selection}
+          inputs={widgetInputs}
+          onYearChange={(year) => workbench.edit({ year })}
+          pinActionLabel={workbench.pinActionLabel}
+          onPin={workbench.pin}
+          onReset={() => workbench.edit(composedStatementInputs(selection))}
+        />
+      ) : "statement" in widgetInputs && (
         <PilotStatementWidget
           annotation={workbench.pane.annotation}
           inputs={widgetInputs}
@@ -208,7 +222,9 @@ export default function PilotLesson1Workspace({
           }
           onRemove={workbench.removePinnedView}
         >
-          {pinnedInputs && <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />}
+          {pinnedView && isStatementComposition(pinnedView.selection) && "year" in pinnedView.inputs
+            ? <PilotComposedStatementWidget selection={pinnedView.selection} inputs={pinnedView.inputs} variant="pinned" />
+            : pinnedInputs && "statement" in pinnedInputs && <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />}
         </PilotPinnedComparison>
       )}
     />

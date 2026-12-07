@@ -39,7 +39,7 @@ test('repeat, close, reopen, acceptance and annotation preserve learner-owned wo
 test('equivalent approved selections ignore object property order and preserve current inputs', () => {
   const initial = initialPreparedView(TUTOR_LESSON_ID);
   const edited = editPreparedView(initial, {statement:'cash',compareYears:true});
-  const reordered = {...initial.selection, kind:'prepared' as const};
+  const reordered = initial.selection as Extract<typeof initial.selection,{kind:'prepared'}>;
   const request = {preset:reordered.preset,scenarioId:reordered.scenarioId,widgetId:reordered.widgetId,kind:reordered.kind};
   const repeated = applyPreparedRequest(edited,request as typeof initial.selection);
   assert.equal(repeated.offer,null);
