@@ -3,9 +3,8 @@
 // Chromium in the caller's environment, like the other smoke scripts.
 // Usage: node scripts/smoke-pilot-lesson-bar.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 // In a cell, the one-row checks run when the window is at least 1280px wide, the wrapping checks always.
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, sizeName } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, sizeName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Use an isolated loopback origin.');
 const cell = cellFromArgv();
@@ -75,7 +74,7 @@ function assertNoOverflow(m, where) {
   assert(m.barOverflow <= 0, `${where}: the Lesson bar overflows by ${m.barOverflow}px`);
 }
 
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
   for (const {theme, size} of rowRuns) {
     const context = await cellContext(browser, {...cell, viewport: size, theme});

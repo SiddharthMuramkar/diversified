@@ -5,9 +5,8 @@
 // the caller's environment, like the other smoke scripts.
 // Usage: node scripts/smoke-pilot-workbench.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 // In a cell it runs that one viewport, theme and motion setting, dividers included.
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, sizeName, stacked as isStacked } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, sizeName, stacked as isStacked, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Use an isolated loopback origin.');
 const cell = cellFromArgv();
@@ -94,7 +93,7 @@ function assertPanes(m, where, count, stacked = m.viewport.width < 896 || m.view
   assert(m.stream <= m.measure68 + 0.5, `${where}: the Tutor's measure is ${m.stream}px, over 68ch (${m.measure68}px)`);
 }
 
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
   for (const lesson of lessons) {
     const url = new URL('/topics/numbers-and-stats/'+lesson.slug,base).href;

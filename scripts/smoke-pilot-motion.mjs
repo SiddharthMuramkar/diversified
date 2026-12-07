@@ -7,9 +7,8 @@
 // On its own it runs at 1512 × 860 with and without reduced motion. In a cell it runs the
 // cell's motion setting only. Stacked, a new pane lands below the window, so it does not
 // grow out of its marker and does not fold back into one: it fades in and out where it is.
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, stacked } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, stacked, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
@@ -49,7 +48,7 @@ function recordTransitions() {
   };
 }
 
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 /** A Lesson page whose Tutor replies are held until released, each with its workspace request. */
 async function lessonPage(lesson, requests, options = {}) {
   const motion = options.reducedMotion ?? 'no-preference';

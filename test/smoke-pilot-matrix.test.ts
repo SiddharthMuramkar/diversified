@@ -65,6 +65,19 @@ test('the runner passes when every run passes, and can be narrowed to some viewp
   assert.match(output, /4 runs: 4 passed, 0 failed/);
 });
 
+test('the same matrix can run in WebKit and Firefox; Chromium runs are unchanged', async () => {
+  const listed = await run(origin, '--list', '--browsers', 'webkit,firefox');
+  assert.equal(listed.status, 0, listed.output);
+  const planned = listed.output.trim().split('\n');
+  assert.equal(planned.length, 2 * 9 * 20);
+  assert.equal(planned.filter((line) => line.startsWith('run 390x844 light reduce webkit ')).length, 9);
+  const { status, output } = await run(origin, '--scripts', fixture('smoke-fails-in-one-cell.mjs'), '--browsers', 'chromium,firefox', '--viewports', '390x844', '--themes', 'light', '--motions', 'reduce');
+  assert.equal(status, 1, output);
+  assert.match(output, /2 runs: 1 passed, 1 failed/);
+  assert.match(output, /FAIL +390x844 light reduce +smoke-fails-in-one-cell/);
+  assert.match(output, /PASS +390x844 light reduce firefox +smoke-fails-in-one-cell/);
+});
+
 test('every pilot smoke script is in the matrix', async () => {
   const { output } = await run(origin, '--list', '--viewports', '1512x860', '--themes', 'dark', '--motions', 'reduce');
   const planned = output.trim().split('\n').map((line) => line.split(' ').at(-1)).sort();
@@ -89,15 +102,17 @@ test('the runner refuses an origin that is not loopback, an unknown option and a
 });
 
 type CellModule = {
-  parseCell: (args: string[]) => { viewport: { width: number; height: number } | null; theme: string | null; motion: string | null };
+  parseCell: (args: string[]) => { viewport: { width: number; height: number } | null; theme: string | null; motion: string | null; browser?: string | null };
   stacked: (viewport: { width: number; height: number }) => boolean;
 };
 const cellModule = async (): Promise<CellModule> => import(pathToFileURL(join(root, 'scripts', 'smoke-pilot-cell.mjs')).href);
 
 test('a script reads its cell from flags after the origin, and refuses one it does not know', async () => {
   const { parseCell } = await cellModule();
-  assert.deepEqual(parseCell([]), { viewport: null, theme: null, motion: null });
-  assert.deepEqual(parseCell(['--viewport', '1728x1000', '--motion', 'reduce', '--theme', 'light']), { viewport: { width: 1728, height: 1000 }, theme: 'light', motion: 'reduce' });
+  assert.deepEqual(parseCell([]), { viewport: null, theme: null, motion: null, browser: null });
+  assert.deepEqual(parseCell(['--viewport', '1728x1000', '--motion', 'reduce', '--theme', 'light']), { viewport: { width: 1728, height: 1000 }, theme: 'light', motion: 'reduce', browser: null });
+  assert.equal(parseCell(['--browser', 'webkit']).browser, 'webkit');
+  assert.throws(() => parseCell(['--browser', 'safari']), /Unknown browser/);
   assert.throws(() => parseCell(['--viewport', '1728']), /Unknown viewport/);
   assert.throws(() => parseCell(['--theme', 'sepia']), /Unknown theme/);
   assert.throws(() => parseCell(['--motion', 'none']), /Unknown motion setting/);

@@ -1,8 +1,7 @@
 // Lesson 1 Composed Widgets in a real browser, with synthetic Tutor replies only.
 // Usage: node scripts/smoke-pilot-lesson1-composed.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, sizeName } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, sizeName, launchBrowser } from './smoke-pilot-cell.mjs';
 
 const base = new URL(process.argv[2]);
 assert(['localhost', '127.0.0.1'].includes(base.hostname));
@@ -38,7 +37,7 @@ async function noHorizontalOverflow(page, label) {
   assert.ok(overflow <= 1, `${label}: the page scrolls sideways by ${overflow}px`);
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser(cell);
 try {
   const context = await cellContext(browser, cell, { viewport });
   const page = await context.newPage();

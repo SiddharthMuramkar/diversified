@@ -4,9 +4,8 @@
 // "Open beside", "Delete", Escape back to the button, a reload, two tabs, and no
 // button in other Lessons. Runs side by side (1512 × 860, dark) and stacked (390 × 844, light),
 // with reduced motion, or in the one cell its flags name.
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, stacked } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, stacked, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Usage: node scripts/smoke-pilot-saved-notes-panel.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]');
 const cell = cellFromArgv();
@@ -52,7 +51,7 @@ async function lessonPage(context, slug) {
     announced:() => page.locator('#widget-pane-announcements').innerText()};
 }
 
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
   for (const layout of layouts) {
     for (const {slug, change} of lessons) {

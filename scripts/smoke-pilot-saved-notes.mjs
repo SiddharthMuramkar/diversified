@@ -1,9 +1,8 @@
 // Saved notes on isolated local Lesson routes, with synthetic Tutor replies only:
 // a pinned view is saved and survives a reload, the Tutor's suggest-pin prompt,
 // the 50-note limit, and notes without browser storage.
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Usage: node scripts/smoke-pilot-saved-notes.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]');
 const cell = cellFromArgv();
@@ -60,7 +59,7 @@ function manyLesson1Notes(count) {
   })))).slice(0,count);
 }
 
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
   for (const {slug, opening} of lessons) {
     const lesson1 = slug === 'company-accounts';

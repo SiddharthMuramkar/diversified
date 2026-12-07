@@ -1,13 +1,12 @@
 // Requires Playwright and Chromium in the caller's environment. Tutor responses
 // are intercepted so no account, quota or provider calls are needed.
 // Usage: node scripts/smoke-pilot-coaching.mjs <site-origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = process.argv[2];
 assert.ok(base, 'Usage: node scripts/smoke-pilot-coaching.mjs <site-origin>');
 const cell = cellFromArgv();
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 for (const [slug, firstSelects, secondSelects, wrong, right] of [
  ['company-accounts', ['balance-sheet','inventories','as-at-31-march-2026','profit-and-loss','total-profit','year-ended-31-march-2026','cash-flow','operating-cash','year-ended-31-march-2026','consolidated-audited','inr-crore'], ['profit-and-loss-year','cash-flow-year','balance-sheet-and-cash-flow-31-march','consolidated-audited','inr-crore'], 'market-value-equals-equity','last-year-profit-neither-values-nor-forecasts'],
  ['when-a-sale-counts', ['note-54','goods-revenue-point-in-time','year-ended-31-march-2026','note-25','trade-receivables','as-at-31-march-2026','note-54','customer-advances','as-at-31-march-2026','consolidated-audited','inr-crore'], ['note-29','inventory-change-adjustment','year-ended-31-march-2026','consolidated-audited','inr-crore'], 'supplier-payment-creates-cost','june-delivery-matches-cost-july-payment-separate-and-rounding']

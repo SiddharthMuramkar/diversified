@@ -1,9 +1,8 @@
 // Isolated local Lesson routes with synthetic Tutor replies only: the Tutor folds a
 // Widget pane away, and asks before closing the learner's work.
 // Usage: node scripts/smoke-pilot-fold-away.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
@@ -11,7 +10,7 @@ const statement = preset => ({kind:'prepared',widgetId:'trent-accounts-statement
 const sale = preset => ({kind:'prepared',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',preset});
 const breakdown = {...sale('delivery-31-mar-payment-2-apr'),kind:'composed',blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},{kind:'timeline'},{kind:'readout',output:'receivable',unit:'₹'}]};
 const foldAway = pane => ({action:'fold-away',pane});
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
   for (const slug of ['company-accounts','when-a-sale-counts']) {
     const context = await cellContext(browser, cell, {viewport:{width:1512,height:860}});

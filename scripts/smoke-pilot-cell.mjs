@@ -1,10 +1,10 @@
 // One cell of the pilot browser matrix (spec #41, #52): the viewport, theme and motion
 // setting a smoke script runs in. Every `scripts/smoke-pilot-*.mjs` script accepts
 //
-//   node scripts/smoke-pilot-<topic>.mjs <origin> [--viewport 1512x860] [--theme dark|light] [--motion no-preference|reduce]
+//   node scripts/smoke-pilot-<topic>.mjs <origin> [--viewport 1512x860] [--theme dark|light] [--motion no-preference|reduce] [--browser chromium|webkit|firefox]
 //
-// Without flags a script keeps its own defaults. `scripts/smoke-pilot-matrix.mjs` runs
-// every script in every cell. Playwright stays a caller-installed tool, as before.
+// Without flags a script keeps its own defaults (Chromium). `scripts/smoke-pilot-matrix.mjs`
+// runs every script in every cell. Playwright stays a caller-installed tool, as before.
 
 /** The laptop sizes the pilot is designed for (side by side), then the stacked layout. */
 export const VIEWPORTS = [
@@ -16,17 +16,19 @@ export const VIEWPORTS = [
 ];
 export const THEMES = ['dark', 'light'];
 export const MOTIONS = ['no-preference', 'reduce'];
+/** Playwright's engines: Chromium (the default), WebKit for Safari, and Firefox. */
+export const BROWSERS = ['chromium', 'webkit', 'firefox'];
 
 export const sizeName = ({width, height}) => `${width}x${height}`;
 
 /** Below `(min-width: 56rem) and (min-height: 40rem)` the panes stack (app/pilot-workbench.module.css). */
 export const stacked = ({width, height}) => width < 56 * 16 || height < 40 * 16;
 
-const USAGE = 'flags: --viewport <width>x<height> --theme dark|light --motion no-preference|reduce';
+const USAGE = 'flags: --viewport <width>x<height> --theme dark|light --motion no-preference|reduce --browser chromium|webkit|firefox';
 
 /** The cell named by the flags after a script's origin; a field is null when its flag is absent. */
 export function parseCell(args) {
-  const cell = {viewport: null, theme: null, motion: null};
+  const cell = {viewport: null, theme: null, motion: null, browser: null};
   for (let index = 0; index < args.length; index += 2) {
     const [flag, value] = [args[index], args[index + 1]];
     if (value === undefined) throw new Error(`${flag} needs a value; ${USAGE}`);
@@ -40,6 +42,9 @@ export function parseCell(args) {
     } else if (flag === '--motion') {
       if (!MOTIONS.includes(value)) throw new Error(`Unknown motion setting "${value}"; ${USAGE}`);
       cell.motion = value;
+    } else if (flag === '--browser') {
+      if (!BROWSERS.includes(value)) throw new Error(`Unknown browser "${value}"; ${USAGE}`);
+      cell.browser = value;
     } else {
       throw new Error(`Unknown flag "${flag}"; ${USAGE}`);
     }
@@ -48,17 +53,24 @@ export function parseCell(args) {
 }
 
 /** The flags that name a cell, as the matrix passes them to a script. */
-export const cellArgs = ({viewport, theme, motion}) => [
+export const cellArgs = ({viewport, theme, motion, browser}) => [
   ...(viewport ? ['--viewport', sizeName(viewport)] : []),
   ...(theme ? ['--theme', theme] : []),
   ...(motion ? ['--motion', motion] : []),
+  ...(browser && browser !== 'chromium' ? ['--browser', browser] : []),
 ];
 
 /** The cell this script was started in: the flags after `node <script> <origin>`. */
 export const cellFromArgv = (argv = process.argv) => parseCell(argv.slice(3));
 
 /** The cell's name in logs: only the parts it sets. */
-export const cellName = (cell) => [cell.viewport && sizeName(cell.viewport), cell.theme, cell.motion].filter(Boolean).join(' ') || 'script defaults';
+export const cellName = (cell) => [cell.viewport && sizeName(cell.viewport), cell.theme, cell.motion, cell.browser !== 'chromium' && cell.browser].filter(Boolean).join(' ') || 'script defaults';
+
+/** Launches the cell's browser, headless; Chromium unless the cell names another. */
+export async function launchBrowser(cell) {
+  const playwright = await import('playwright');
+  return playwright[cell.browser ?? 'chromium'].launch({headless: true});
+}
 
 /** Context options for this run: the cell's viewport and motion setting over the script's own defaults. */
 export function contextOptions(cell, defaults = {}) {
