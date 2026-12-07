@@ -67,9 +67,19 @@
     mix-blend-mode: normal;
   }
 
-  /* A panel open over the Widget column, such as Saved notes, stays above the panes. */
+  /* A panel open over the Widget column, such as Saved notes, stays above the panes
+     and does not move or fade: it is shown live, as it is now. */
   html[data-pane-motion]::view-transition-group(.wb-overlay) {
     z-index: 3;
+    animation: none;
+  }
+
+  html[data-pane-motion]::view-transition-old(.wb-overlay) {
+    display: none;
+  }
+
+  html[data-pane-motion]::view-transition-new(.wb-overlay) {
+    animation: none;
   }
 
   @media (prefers-reduced-motion: no-preference) {

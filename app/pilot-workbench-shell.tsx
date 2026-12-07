@@ -4,7 +4,6 @@ import {
   Component,
   Fragment,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -25,6 +24,9 @@ import {
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
 import { paneTitles } from "@/lib/pilot/pane-titles";
+import { LessonBarActions } from "./_topics/lesson-bar-actions";
+import { IconButton, PaneIcon } from "./pilot-icon-button";
+import { useSavedNotesPanel, type SavedNotesPanelProps } from "./pilot-saved-notes-panel";
 import styles from "./pilot-workbench.module.css";
 
 class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>void;onRendered:()=>void},{failed:boolean}> {
@@ -117,82 +119,6 @@ export function usePilotAssessmentProgress<Progress>({
   };
 }
 
-/** Stroke icons drawn on a 16-unit grid; CSS sets their size (--wb-icon). */
-const iconPaths = {
-  tutor: "M2.5 3.5h11v7H7l-3 2v-2H2.5zM5.5 7h5",
-  widget: "M2.5 3h11v10h-11zM2.5 6h11M6 6v7",
-  pinned: "M4 2.5h8v11l-4-2.6-4 2.6z",
-  pin: "M9.6 1.9 14.1 6.4M10.7 3 6.6 6.1 3.9 6.4l5.7 5.7.3-2.7 3.1-4.1M6.7 9.3 2.3 13.7",
-  close: "m3.6 3.6 8.8 8.8m0-8.8-8.8 8.8",
-} as const;
-
-function PaneIcon({ kind }: { kind: keyof typeof iconPaths }) {
-  return (
-    <svg className={styles.paneIcon} aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none"
-      stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-      <path d={iconPaths[kind]} />
-    </svg>
-  );
-}
-
-/** A quiet icon button in a pane's title bar: muted until hover or focus, a full
- * 2.75rem target, and a tooltip on hover or keyboard focus that Escape dismisses.
- * The tooltip repeats the name, so it is hidden from assistive technology unless
- * it says more, in which case it describes the button. */
-function IconButton({
-  icon,
-  label,
-  tooltip = label,
-  onClick,
-}: {
-  icon: "pin" | "close";
-  label: string;
-  tooltip?: string;
-  onClick: () => void;
-}) {
-  const tooltipId = useId();
-  const [dismissed, setDismissed] = useState(false);
-  const [hovered, setHovered] = useState(false);
-
-  // A tooltip shown by hover is dismissed by Escape wherever focus is.
-  useEffect(() => {
-    if (!hovered) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDismissed(true);
-    };
-    document.addEventListener("keydown", dismiss);
-    return () => document.removeEventListener("keydown", dismiss);
-  }, [hovered]);
-
-  return (
-    <span
-      className={styles.iconTip}
-      data-dismissed={dismissed || undefined}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => {
-        setHovered(false);
-        setDismissed(false);
-      }}
-    >
-      <button
-        type="button"
-        className={styles.iconButton}
-        data-icon={icon}
-        aria-label={label}
-        aria-describedby={tooltip === label ? undefined : tooltipId}
-        onClick={onClick}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setDismissed(true);
-        }}
-        onBlur={() => setDismissed(false)}
-      >
-        <PaneIcon kind={icon} />
-      </button>
-      <span className={styles.tooltip} id={tooltipId} aria-hidden="true">{tooltip}</span>
-    </span>
-  );
-}
-
 type SplitMeasure = { availablePx: number; minFirstPx: number; minSecondPx: number };
 
 function WorkbenchDivider({
@@ -206,6 +132,7 @@ function WorkbenchDivider({
   firstLabel,
   secondLabel,
   helpId,
+  inert,
 }: {
   orientation: SplitOrientation;
   measure: SplitMeasure;
@@ -217,6 +144,8 @@ function WorkbenchDivider({
   firstLabel: string;
   secondLabel: string;
   helpId: string;
+  /** Out of reach while the Saved notes panel covers it. */
+  inert?: boolean;
 }) {
   const drag = useRef<{ id: number; start: number; position: number } | null>(null);
   const { availablePx, minFirstPx, minSecondPx } = measure;
@@ -246,6 +175,7 @@ function WorkbenchDivider({
       <div
         className={styles.splitter}
         data-orientation={orientation}
+        inert={inert}
         role="separator"
         tabIndex={0}
         aria-orientation={orientation}
@@ -356,6 +286,7 @@ export default function PilotWorkbenchShell({
   onReopen,
   announcement,
   composer,
+  savedNotes,
 }: {
   heading: ReactNode;
   tutorAccess?: ReactNode;
@@ -373,6 +304,8 @@ export default function PilotWorkbenchShell({
   /** The latest open, replace or close; a new key is a new announcement. */
   announcement: { text: string; key: number } | null;
   composer?: ReactNode;
+  /** Saved notes for the Lesson bar's button and the panel it opens over the Widget column. */
+  savedNotes?: SavedNotesPanelProps;
 }) {
   const workbenchRef = useRef<HTMLDivElement>(null);
   const rightColumnRef = useRef<HTMLDivElement>(null);
@@ -380,6 +313,8 @@ export default function PilotWorkbenchShell({
   const regions = useRef(new Map<string, HTMLElement>());
   /** The element that last had focus in the Widget column, and the pane it was in. */
   const focused = useRef<{ element: Element; pane: string | null } | null>(null);
+  // While the Saved notes panel covers the Widget panes they are inert, so focus never lands behind it.
+  const notesPanel = useSavedNotesPanel(savedNotes, (pane) => regions.current.get(pane) ?? null);
   const [top, bottom] = panes;
   const titles = paneTitles(panes);
   const [widthFraction, setWidthFraction] = useState<number>(OPENING_SPLIT.tutorWidth);
@@ -480,7 +415,7 @@ export default function PilotWorkbenchShell({
 
   return (
     <div className={styles.shell}>
-      {heading}
+      <LessonBarActions actions={notesPanel.button}>{heading}</LessonBarActions>
 
       <div
         className={styles.workbench}
@@ -559,7 +494,7 @@ export default function PilotWorkbenchShell({
           style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, heightMeasure.availablePx, OPENING_SPLIT.topPaneHeight) : undefined}
         >
           {!top && (
-            <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed">
+            <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed" inert={notesPanel.open}>
               <div>
                 <h3>Widget closed</h3>
                 <p className={styles.metaLine}>
@@ -592,9 +527,10 @@ export default function PilotWorkbenchShell({
                     firstLabel={titles[0]}
                     secondLabel={title}
                     helpId="height-resize-help"
+                    inert={notesPanel.open}
                   />
                 )}
-                <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key}>
+                <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key} inert={notesPanel.open}>
                   <header className={styles.paneHead}>
                     <div className={styles.paneName}>
                       <PaneIcon kind={pane.view === "pinned" ? "pinned" : "widget"} />
@@ -636,6 +572,8 @@ export default function PilotWorkbenchShell({
               </Fragment>
             );
           })}
+
+          {notesPanel.panel}
         </div>
       </div>
 

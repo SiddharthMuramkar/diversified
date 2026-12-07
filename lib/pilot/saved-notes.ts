@@ -26,6 +26,14 @@ export const MAX_SAVED_NOTES = 50;
 /** The learner's own line on a note. */
 export const MAX_NOTE_LINE_LENGTH = 140;
 
+/** A learner line cut to `MAX_NOTE_LINE_LENGTH` UTF-16 units (as an input's `maxlength`
+ * counts them), leaving out a character that would be split. */
+export function fitNoteLine(line: string): string {
+  if (line.length <= MAX_NOTE_LINE_LENGTH) return line;
+  const cut = line.slice(0, MAX_NOTE_LINE_LENGTH);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 /** The browser storage key for one Lesson's notes. */
 export function savedNotesKey(lessonId: string): string {
   return `diversify-pilot-notes:${lessonId}:v${SAVED_NOTES_VERSION}`;
@@ -121,6 +129,38 @@ export function savedNote<T extends WidgetInputs>(selection: PreparedSelection, 
     caption: pinnedViewCaption(describePinnedView(selection, inputs)),
     line,
   });
+}
+
+// ---- Two tabs ----
+
+/** The same notes, lines and order. */
+export const sameSavedNotes = (a: readonly SavedNote[], b: readonly SavedNote[]) =>
+  a.length === b.length && a.every((note, index) => note.id === b[index].id && note.line === b[index].line);
+
+/** This tab's notes brought together with what storage holds now, judged against
+ * `base`: the list this tab last read from or wrote to storage (null before its first read).
+ * - A note storage lacks was deleted in another tab if this tab had seen it there;
+ *   otherwise it was pinned here and is kept. So a deletion sticks in every tab.
+ * - A note only storage holds was deleted here if this tab had seen it; otherwise it
+ *   was pinned in another tab and is kept.
+ * - A note both hold keeps this tab's line if only this tab changed it since `base`,
+ *   and storage's line otherwise.
+ * Notes pinned here come first, then storage's order, at most `MAX_SAVED_NOTES`.
+ * Returns `stored` itself when that is the result, then `here` itself, so callers can
+ * tell when there is nothing to write. */
+export function mergeSavedNotes(here: readonly SavedNote[], stored: readonly SavedNote[], base: readonly SavedNote[] | null): readonly SavedNote[] {
+  const seen = (id: string) => base?.find((note) => note.id === id);
+  const mine = new Map(here.map((note) => [note.id, note]));
+  const inStorage = new Set(stored.map((note) => note.id));
+  const pinnedHere = here.filter((note) => !inStorage.has(note.id) && !seen(note.id));
+  const kept = stored.flatMap((note) => {
+    const held = mine.get(note.id);
+    const before = seen(note.id);
+    if (!held) return before ? [] : [note];
+    return [before && held.line !== before.line && note.line === before.line ? held : note];
+  });
+  const merged = [...pinnedHere, ...kept].slice(0, MAX_SAVED_NOTES);
+  return sameSavedNotes(merged, stored) ? stored : sameSavedNotes(merged, here) ? here : merged;
 }
 
 // ---- Browser storage ----
