@@ -1,17 +1,20 @@
 // Isolated local Lesson routes with synthetic Tutor replies only: the Tutor folds a
 // Widget pane away, and asks before closing the learner's work.
-import { chromium } from 'playwright';
+// Usage: node scripts/smoke-pilot-fold-away.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
+const cell = cellFromArgv();
 const statement = preset => ({kind:'prepared',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',preset});
 const sale = preset => ({kind:'prepared',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',preset});
 const breakdown = {...sale('delivery-31-mar-payment-2-apr'),kind:'composed',blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},{kind:'timeline'},{kind:'readout',output:'receivable',unit:'₹'}]};
 const foldAway = pane => ({action:'fold-away',pane});
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
   for (const slug of ['company-accounts','when-a-sale-counts']) {
-    const page = await browser.newPage({viewport:{width:1512,height:860}});
+    const context = await cellContext(browser, cell, {viewport:{width:1512,height:860}});
+    const page = await context.newPage();
     const lesson1 = slug === 'company-accounts';
     // Each fixture turn: the workspace request the Tutor sends, and whether the reply is held back.
     const turns = [
@@ -39,6 +42,7 @@ try {
         ...(fixture.request ? {workspaceRequest:fixture.request} : {})}});
     });
     await page.goto(new URL('/topics/numbers-and-stats/'+slug,base).href);
+    await assertCell(page, cell);
     const top = page.locator('#widget-pane');
     const bottom = page.locator('#widget-pane-bottom');
     const column = page.locator('#widget-workspace');
@@ -168,7 +172,7 @@ try {
     assert.equal(await selected(top),changedBottom,'the bottom pane moved up as the learner left it');
     await fullHeight(top);
     await recorded('fixture-8',{action:'fold-away',pane:'top',outcome:'folded'});
-    await page.close();
-    console.log(slug,'fold-away fixtures passed');
+    await context.close();
+    console.log(slug,'fold-away fixtures passed',`(${cellName(cell)})`);
   }
 } finally { await browser.close(); }

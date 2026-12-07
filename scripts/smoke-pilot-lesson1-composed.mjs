@@ -1,10 +1,12 @@
 // Lesson 1 Composed Widgets in a real browser, with synthetic Tutor replies only.
-// Usage: node scripts/smoke-pilot-lesson1-composed.mjs http://127.0.0.1:<port>
-import { chromium } from 'playwright';
+// Usage: node scripts/smoke-pilot-lesson1-composed.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
+import { assertCell, cellContext, cellFromArgv, cellName, sizeName, launchBrowser } from './smoke-pilot-cell.mjs';
 
 const base = new URL(process.argv[2]);
 assert(['localhost', '127.0.0.1'].includes(base.hostname));
+const cell = cellFromArgv();
+const viewport = cell.viewport ?? { width: 1280, height: 900 };
 
 const widgetId = 'trent-accounts-statement';
 const scenarioId = 'trent-fy26-fy25';
@@ -35,9 +37,10 @@ async function noHorizontalOverflow(page, label) {
   assert.ok(overflow <= 1, `${label}: the page scrolls sideways by ${overflow}px`);
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser(cell);
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const context = await cellContext(browser, cell, { viewport });
+  const page = await context.newPage();
   const records = [];
   page.on('console', async (message) => {
     if (!message.text().startsWith('tutor_widget')) return;
@@ -53,6 +56,7 @@ try {
     } });
   });
   await page.goto(new URL('/topics/numbers-and-stats/company-accounts', base).href);
+  await assertCell(page, cell);
 
   const widget = page.locator('#widget-pane');
   // A Pinned view of the top pane shows in the bottom Widget pane.
@@ -85,7 +89,7 @@ try {
   assert.equal(await card.getByText('Tutor reference').count(), 0);
   assert.deepEqual(outcome('fixture-1'), ['displayed']);
   assert.deepEqual(records.find((record) => record.turnId === 'fixture-1').request, replies[0]);
-  await noHorizontalOverflow(page, 'composed Widget at 1280 × 900');
+  await noHorizontalOverflow(page, `composed Widget at ${sizeName(viewport)}`);
 
   // 2. Pin it, then switch the year: the live Widget changes, the Pinned view does not.
   await widget.getByRole('button', { name: 'Pin this view' }).click(); // the pin is in the pane's title bar
@@ -131,8 +135,8 @@ try {
   await pinned.getByRole('article', { name: 'Trent Limited composed figures' }).scrollIntoViewIfNeeded();
   await noHorizontalOverflow(page, 'composed Pinned view at 390 × 844');
 
-  await page.close();
-  console.log('company-accounts Lesson 1 Composed Widget fixture passed');
+  await context.close();
+  console.log('company-accounts Lesson 1 Composed Widget fixture passed', `(${cellName(cell)})`);
 } finally {
   await browser.close();
 }

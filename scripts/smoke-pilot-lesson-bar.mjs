@@ -1,12 +1,25 @@
 // The Lesson bar and the slimmer site bar on every kind of Lesson page, and the
 // unchanged site bar elsewhere. Local built routes only. Requires Playwright and
 // Chromium in the caller's environment, like the other smoke scripts.
-import { chromium } from 'playwright';
+// Usage: node scripts/smoke-pilot-lesson-bar.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
+// In a cell, the one-row checks run when the window is at least 1280px wide, the wrapping checks always.
 import assert from 'node:assert/strict';
+import { assertCell, cellContext, cellFromArgv, sizeName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Use an isolated loopback origin.');
+const cell = cellFromArgv();
+const inCell = Boolean(cell.viewport || cell.theme || cell.motion);
+const cellSize = cell.viewport ?? {width:1512,height:860};
+/** One-row checks: both themes at 1512 × 860, or the cell's theme when the cell is at least 1280px wide. */
+const rowRuns = inCell
+  ? (cellSize.width >= 1280 ? [{theme: cell.theme ?? 'dark', size: cellSize}] : [])
+  : ['dark','light'].map(theme => ({theme, size:{width:1512,height:860}}));
+/** Wrapping checks: three narrower windows, or the cell's own. */
+const wrapRuns = inCell
+  ? [{theme: cell.theme, size: cellSize}]
+  : [{width:1280,height:650},{width:820,height:700},{width:390,height:844}].map(size => ({theme: null, size}));
 
-const HEADER_BUDGET = 90; // px above the panes at 1512 × 860 (spec #41)
+const HEADER_BUDGET = 90; // px above the panes on a laptop (spec #41)
 const TARGET = 44; // the project's 2.75rem target, in px
 const near = (actual, expected) => Math.abs(actual - expected) <= 0.5;
 const lessons = [
@@ -61,15 +74,16 @@ function assertNoOverflow(m, where) {
   assert(m.barOverflow <= 0, `${where}: the Lesson bar overflows by ${m.barOverflow}px`);
 }
 
-const browser = await chromium.launch({headless:true});
+const browser = await launchBrowser(cell);
 try {
-  for (const theme of ['dark','light']) {
-    const page = await browser.newPage({viewport:{width:1512,height:860}});
-    await page.addInitScript(theme=>localStorage.setItem('diversify-theme',theme),theme);
+  for (const {theme, size} of rowRuns) {
+    const context = await cellContext(browser, {...cell, viewport: size, theme});
+    const page = await context.newPage();
 
     for (const [name, path, pane] of lessons) {
-      const where = `${name} ${theme} 1512×860`;
+      const where = `${name} ${theme} ${sizeName(size)}`;
       await page.goto(new URL(path,base).href);
+      await assertCell(page, {...cell, viewport: size, theme});
       const m = await page.evaluate(measure, pane);
       assert.equal(m.theme, theme);
       assert.equal(m.h1Count, 1, `${where}: one h1`);
@@ -93,28 +107,33 @@ try {
       assert.equal(m.bar, undefined, `${path}: no Lesson bar`);
       assert(m.header.height >= 53.6 - 0.5 && m.headerRule === '1px', `${path} ${theme}: keeps the 3.35rem site bar and its rule`);
     }
-    console.log(theme, 'other pages keep their site bar');
-    await page.close();
+    console.log(theme, sizeName(size), cell.motion ?? '', 'other pages keep their site bar');
+    await context.close();
   }
 
   // Narrower windows: the bar wraps by its own width and nothing scrolls sideways.
-  for (const size of [{width:1280,height:650},{width:820,height:700},{width:390,height:844}]) {
-    const page = await browser.newPage({viewport:size});
+  for (const {theme, size} of wrapRuns) {
+    const context = await cellContext(browser, {...cell, viewport: size, theme});
+    const page = await context.newPage();
     for (const [name, path, pane] of lessons) {
-      const where = `${name} ${size.width}×${size.height}`;
+      const where = `${name} ${theme ?? ''} ${sizeName(size)}`;
       await page.goto(new URL(path,base).href);
+      await assertCell(page, {...cell, viewport: size, theme});
       const m = await page.evaluate(measure, pane);
       assert.equal(m.h1Count, 1, `${where}: one h1`);
       assertTargets(m, where);
       assertNoOverflow(m, where);
-      if (size.width >= 1280) assert(m.bar.bottom <= HEADER_BUDGET + 0.5, `${where}: header ends at ${m.bar.bottom}px`);
+      if (size.width >= 1280) {
+        assert(m.bar.bottom <= HEADER_BUDGET + 0.5, `${where}: header ends at ${m.bar.bottom}px`);
+        if (pane) assert(m.paneTop <= HEADER_BUDGET + 0.5, `${where}: the panes start at ${m.paneTop}px`);
+      }
       if (size.width < 640) {
         assert(m.title.top >= m.firstCrumb.bottom - 0.5, `${where}: the title wraps below the trail`);
         assert(m.tag.top >= m.title.bottom - 0.5, `${where}: the tag wraps below the title`);
       }
     }
-    console.log(`${size.width}×${size.height}`, 'Lesson bar wraps without overflow passed');
-    await page.close();
+    console.log(sizeName(size), theme ?? '', cell.motion ?? '', 'Lesson bar wraps without overflow passed');
+    await context.close();
   }
 } finally {
   await browser.close();

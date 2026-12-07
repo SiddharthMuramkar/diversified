@@ -1,15 +1,18 @@
 // Requires Playwright and Chromium in the caller's environment. Tutor responses
 // are intercepted so no account, quota or provider calls are needed.
-import { chromium } from 'playwright';
+// Usage: node scripts/smoke-pilot-coaching.mjs <site-origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
 const base = process.argv[2];
 assert.ok(base, 'Usage: node scripts/smoke-pilot-coaching.mjs <site-origin>');
-const browser = await chromium.launch({headless:true});
+const cell = cellFromArgv();
+const browser = await launchBrowser(cell);
 for (const [slug, firstSelects, secondSelects, wrong, right] of [
  ['company-accounts', ['balance-sheet','inventories','as-at-31-march-2026','profit-and-loss','total-profit','year-ended-31-march-2026','cash-flow','operating-cash','year-ended-31-march-2026','consolidated-audited','inr-crore'], ['profit-and-loss-year','cash-flow-year','balance-sheet-and-cash-flow-31-march','consolidated-audited','inr-crore'], 'market-value-equals-equity','last-year-profit-neither-values-nor-forecasts'],
  ['when-a-sale-counts', ['note-54','goods-revenue-point-in-time','year-ended-31-march-2026','note-25','trade-receivables','as-at-31-march-2026','note-54','customer-advances','as-at-31-march-2026','consolidated-audited','inr-crore'], ['note-29','inventory-change-adjustment','year-ended-31-march-2026','consolidated-audited','inr-crore'], 'supplier-payment-creates-cost','june-delivery-matches-cost-july-payment-separate-and-rounding']
 ]) {
- const page=await browser.newPage();
+ const context=await cellContext(browser, cell);
+ const page=await context.newPage();
  const failures = [[401, "sign_in_required"], [429, "quota_exhausted"], [503, "retrieval_unavailable"], [503, "tutor_unavailable"], [502, "incomplete_response"]];
  let requests=0;
  let coachingQuestion;
@@ -24,6 +27,7 @@ for (const [slug, firstSelects, secondSelects, wrong, right] of [
   await route.fulfill({status:failure?.[0] ?? 200, json:failure ? {status:failure[1]} : {status:'completed',answer:'Consider when the statement measures the event.',citations:[],widgetStatus:'failed'}});
  });
  await page.goto(new URL('/topics/numbers-and-stats/'+slug, base).href);
+ await assertCell(page, cell);
  await page.getByRole('button',{name:'Start Final assessment'}).click();
  const panel=page.getByRole('tabpanel');
  async function fill(selects) {
@@ -64,7 +68,7 @@ for (const [slug, firstSelects, secondSelects, wrong, right] of [
  await page.getByRole('button',{name:'Ask Tutor', exact:true}).click();
  await page.getByText('Consider when the statement measures the event.').waitFor();
  assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), beforeTeaching);
- console.log(slug,'passed');
- await page.close();
+ console.log(slug,'passed',`(${cellName(cell)})`);
+ await context.close();
 }
 await browser.close();
