@@ -45,7 +45,7 @@ const browserStorage = (): NotesStorage => window.localStorage;
  * Lesson stay in step: each write is a turn under the Lesson's Web Lock in which
  * what another tab wrote is merged in first, and another tab's write is merged in
  * as soon as it happens, so a pin or a deletion in either tab is kept. */
-export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonData) {
+export function usePilotWorkbench<T extends WidgetInputs>(lesson: PilotLessonData) {
   /** What the Widget panes show. A change that adds, removes or replaces a pane reaches it inside a View Transition. */
   const [state, setState] = useState(() => initialWorkbenchState<T>(lesson));
   /** What the Tutor conversation and Saved notes show: always the latest state, so a

@@ -11,7 +11,7 @@
  * never this list (see `workspace-request.ts`). */
 
 import { z } from 'zod';
-import { selectionKey, selectionSchema, type PreparedSelection } from './prepared-request';
+import { selectionKey, selectionSchema, type WidgetSelection } from './widget-selection';
 import { describeStatementComposition, isStatementComposition, type StatementCompositionLeaf } from './statement-composition';
 import { resolveTrentStatementView } from './statement-widget';
 import { TRENT_ISSUER, type TrentStatementKey, type TrentYear } from './trent-accounts';
@@ -44,7 +44,7 @@ export function savedNotesKey(lessonId: string): string {
  * so one view is kept once. */
 export type SavedNote<T extends WidgetInputs = WidgetInputs> = Readonly<{
   id: string;
-  selection: PreparedSelection;
+  selection: WidgetSelection;
   inputs: T;
   caption: string;
   line: string;
@@ -81,7 +81,7 @@ function blockReads(leaf: StatementCompositionLeaf, year: TrentYear | null): { s
 }
 
 /** Company, statement or scenario, year or years, and source page of a view. */
-export function describePinnedView(selection: PreparedSelection, inputs: WidgetInputs): PinnedViewDescription {
+export function describePinnedView(selection: WidgetSelection, inputs: WidgetInputs): PinnedViewDescription {
   if (isStatementComposition(selection)) {
     const year = 'year' in inputs ? inputs.year : null;
     const reads = selection.blocks.flatMap((block) => (block.kind === 'group' ? block.children : [block])).map((leaf) => blockReads(leaf, year));
@@ -114,13 +114,13 @@ export function pinnedViewCaption(description: PinnedViewDescription): string {
 }
 
 /** A note's identity: the view itself, whatever order its inputs were written in. */
-export function noteId(selection: PreparedSelection, inputs: WidgetInputs): string {
+export function noteId(selection: WidgetSelection, inputs: WidgetInputs): string {
   const entries = Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b));
   return `${selectionKey(selection)}#${entries.map(([key, value]) => `${key}=${String(value)}`).join(';')}`;
 }
 
 /** A frozen note of this view. Later edits to the live Widget cannot change it. */
-export function savedNote<T extends WidgetInputs>(selection: PreparedSelection, inputs: T, line = ''): SavedNote<T> {
+export function savedNote<T extends WidgetInputs>(selection: WidgetSelection, inputs: T, line = ''): SavedNote<T> {
   const frozen = capturePinSnapshot({ selection, inputs });
   return Object.freeze({
     id: noteId(selection, inputs),

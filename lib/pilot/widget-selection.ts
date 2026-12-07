@@ -30,7 +30,7 @@ const composedRequest = z.strictObject({
 });
 export type ComposedSelection = z.infer<typeof composedRequest>;
 /** What a Widget pane shows: a Prepared Widget view or a Composed Widget of either Lesson. */
-export type PreparedSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection | StatementComposedSelection;
+export type WidgetSelection = z.infer<typeof statementRequest> | z.infer<typeof saleRequest> | ComposedSelection | StatementComposedSelection;
 
 /** The figure the Tutor points at: one reviewed statement line in one year. */
 export const annotationTarget = z.strictObject({statement,line,year:z.enum(statementYears)});
@@ -40,13 +40,13 @@ type Inputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatement
 
 /** The selections a Widget pane may show in each pilot Lesson, one strict schema per Lesson.
  * A Lesson's new kind of selection is one more member of its union here. */
-export function selectionSchema(lesson: string): z.ZodType<PreparedSelection> {
+export function selectionSchema(lesson: string): z.ZodType<WidgetSelection> {
   return lesson===TUTOR_LESSON_ID ? z.union([statementRequest,statementCompositionRequest])
     : lesson===TUTOR_LESSON2_ID ? z.union([saleRequest,composedRequest])
     : z.never();
 }
 
-export function parseSelection(lesson: string, raw: unknown): PreparedSelection | null {
+export function parseSelection(lesson: string, raw: unknown): WidgetSelection | null {
   const parsed = selectionSchema(lesson).safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
@@ -64,18 +64,18 @@ export function annotationTargetExists(target: AnnotationTarget): boolean {
 }
 
 /** The inputs a Widget opens with for a selection. */
-export function selectionInputs(selection: PreparedSelection): Inputs {
+export function selectionInputs(selection: WidgetSelection): Inputs {
   if (isStatementComposition(selection)) return composedStatementInputs(selection);
   return selection.widgetId===statementWidgetId
     ? {statement:selection.preset,compareYears:false}
     : {scenarioId:selection.preset};
 }
 
-export function selectionKey(selection: PreparedSelection): string {
+export function selectionKey(selection: WidgetSelection): string {
   if (isStatementComposition(selection)) return statementCompositionKey(selection);
   const key = (block: CompositionBlock): string => block.kind === 'group' ? `group(${block.children.map(key).join(',')})` : block.kind === 'readout' ? `readout:${block.output}` : block.kind;
   return [selection.kind, selection.widgetId, selection.scenarioId, selection.preset, ...(selection.kind === 'composed' ? selection.blocks.map(key) : [])].join('|');
 }
-export function selectionsEqual(a: PreparedSelection, b: PreparedSelection): boolean {
+export function selectionsEqual(a: WidgetSelection, b: WidgetSelection): boolean {
   return selectionKey(a) === selectionKey(b);
 }

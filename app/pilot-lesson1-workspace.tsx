@@ -1,6 +1,6 @@
 "use client";
 
-import { usePreparedWidget } from "./use-prepared-widget";
+import { usePilotWorkbench } from "./use-pilot-workbench";
 import { type ReactNode } from "react";
 import { TUTOR_LESSON_ID } from "@/lib/tutor/corpus";
 import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
@@ -39,7 +39,7 @@ export default function PilotLesson1Workspace({
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   // Widget panes live in memory; Pinned views are kept in Saved notes, never in assessment progress.
-  const workbench = usePreparedWidget<StatementWidgetInputs | ComposedStatementInputs>(PILOT_LESSON1);
+  const workbench = usePilotWorkbench<StatementWidgetInputs | ComposedStatementInputs>(PILOT_LESSON1);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,

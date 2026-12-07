@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { paneTitles, widgetTitle } from '../lib/pilot/pane-titles';
 import { PILOT_LESSON1, PILOT_LESSON2 } from '../lib/pilot/lesson-data';
-import type { PreparedSelection } from '../lib/pilot/prepared-request';
+import type { WidgetSelection } from '../lib/pilot/widget-selection';
 
 const statementComposition = (blocks: unknown[], year?: string) =>
-  ({ kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', ...(year ? { year } : {}), blocks }) as PreparedSelection;
+  ({ kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', ...(year ? { year } : {}), blocks }) as WidgetSelection;
 
 test('a Widget pane is titled by the Widget it holds', () => {
   assert.equal(widgetTitle(PILOT_LESSON1.openingPanes[0]), 'Trent’s statements');
@@ -13,7 +13,7 @@ test('a Widget pane is titled by the Widget it holds', () => {
   assert.equal(widgetTitle({
     kind: 'composed', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset: 'delivery-31-mar-payment-2-apr',
     blocks: [{ kind: 'event-order', input: 'scenarioId', action: 'select-scenario' }, { kind: 'timeline' }],
-  } as PreparedSelection), 'Sale timing breakdown');
+  } as WidgetSelection), 'Sale timing breakdown');
 });
 
 test('a Lesson 1 Composed Widget is titled by its blocks, or as a composition when it has many', () => {

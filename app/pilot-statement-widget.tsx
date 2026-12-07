@@ -9,7 +9,7 @@ import {
   statementOptions,
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
-import type { Annotation } from "@/lib/pilot/prepared-request";
+import type { Annotation } from "@/lib/pilot/widget-selection";
 import {
   buildComposedStatementSpec,
   compositionShowsYear,

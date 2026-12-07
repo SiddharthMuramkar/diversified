@@ -34,8 +34,8 @@ import {
   selectionKey,
   selectionsEqual,
   type AnnotationTarget,
-  type PreparedSelection,
-} from './prepared-request';
+  type WidgetSelection,
+} from './widget-selection';
 import { buildComposedSaleTimingSpec } from './sale-timing-widget';
 import {
   buildComposedStatementSpec,
@@ -60,7 +60,7 @@ import {
 export type { PanePosition, PaneSummary, SavedNote, WidgetInputs, WorkspaceRequest };
 
 /** A frozen copy of a Widget's view, as a pane shows it. Saved notes keep every one the learner pinned. */
-export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: PreparedSelection }>;
+export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: WidgetSelection }>;
 
 /** What became of a Tutor request or a learner action, as written to the console. */
 export type WorkbenchOutcome =
@@ -86,7 +86,7 @@ type Mark = { readonly clock: number; readonly paneIds: readonly number[] };
 type TutorTurn = { readonly turnId: string; readonly question: string; readonly askedAt: Mark | null };
 
 /** A selection for the pane the Tutor named by its position when the question was sent. */
-type Placement = { readonly pane: PanePosition; readonly selection: PreparedSelection; readonly request: WorkspaceRequest };
+type Placement = { readonly pane: PanePosition; readonly selection: WidgetSelection; readonly request: WorkspaceRequest };
 
 /** From the Tutor. */
 export type TutorEvent = TutorTurn & (
@@ -138,7 +138,7 @@ type EventOf<Type extends WorkbenchEvent['type']> = Extract<WorkbenchEvent, { re
 
 type Live = {
   readonly view: 'live';
-  readonly selection: PreparedSelection;
+  readonly selection: WidgetSelection;
   readonly inputs: WidgetInputs;
   /** Edited, reset, or closed and reopened by the learner. Pinning is not a change. */
   readonly changed: boolean;
@@ -215,7 +215,7 @@ type Pending = {
 
 type Data = {
   /** What the Lesson opens with, top first; "Reopen Widget" falls back to the first. */
-  readonly opening: readonly PreparedSelection[];
+  readonly opening: readonly WidgetSelection[];
   /** Top first; never more than two. */
   readonly panes: readonly Pane[];
   readonly nextId: number;
@@ -256,7 +256,7 @@ export type WorkbenchState<T extends WidgetInputs = WidgetInputs> = { readonly [
 const read = (state: WorkbenchState): Data => state as unknown as Data;
 const seal = <T extends WidgetInputs>(data: Data) => data as unknown as WorkbenchState<T>;
 
-const live = (selection: PreparedSelection): Live => ({ view: 'live', selection, inputs: selectionInputs(selection), changed: false, annotation: null });
+const live = (selection: WidgetSelection): Live => ({ view: 'live', selection, inputs: selectionInputs(selection), changed: false, annotation: null });
 
 /** The Lesson names its opening Widget panes; each starts open and untouched. Its
  * Saved notes, newest first, are kept; they open no pane. */
@@ -291,7 +291,7 @@ export type TutorReply = { readonly workspaceRequest?: unknown; readonly evidenc
 export type TutorQuestion = { readonly question: string; readonly paneSummary?: PaneSummary; readonly askedAt?: WorkbenchMark };
 
 /** Every selection a pane shows must compile to a Widget. */
-function compiles(selection: PreparedSelection): boolean {
+function compiles(selection: WidgetSelection): boolean {
   try {
     if (isStatementComposition(selection)) buildComposedStatementSpec(selection, composedStatementInputs(selection));
     else if (selection.kind === 'composed') buildComposedSaleTimingSpec(selection);
@@ -366,16 +366,16 @@ function contentKey(content: Content): string {
     ? selectionKey(content.selection)
     : `pinned|${selectionKey(content.pinned.selection)}|${JSON.stringify(content.pinned.inputs)}`;
 }
-const selectionOf = (content: Content): PreparedSelection => (content.view === 'live' ? content.selection : content.pinned.selection);
+const selectionOf = (content: Content): WidgetSelection => (content.view === 'live' ? content.selection : content.pinned.selection);
 /** Whether a pane or an offer shows this Saved note as a Pinned view. */
 const showsNote = (content: Content, note: SavedNote['id']) =>
   content.view === 'pinned' && noteId(content.pinned.selection, content.pinned.inputs) === note;
 
 /** Whether the learner closed this Widget earlier in the session. */
-function closedByLearner(state: Data, selection: PreparedSelection): boolean {
+function closedByLearner(state: Data, selection: WidgetSelection): boolean {
   return state.closed.some((pane) => selectionsEqual(selectionOf(pane.content), selection));
 }
-const withoutClosed = (state: Data, selection: PreparedSelection) =>
+const withoutClosed = (state: Data, selection: WidgetSelection) =>
   state.closed.filter((pane) => !selectionsEqual(selectionOf(pane.content), selection));
 /** The learner closes a pane: a live Widget is remembered as they left it, and counts as changed. */
 function learnerClose(state: Data, pane: Pane): Pick<Data, 'panes' | 'offer' | 'pending' | 'pinPrompt' | 'closed'> {
@@ -438,7 +438,7 @@ function asked(state: Data, turn: TutorTurn): Data {
 /** A shown Tutor change withdraws the Tutor's earlier offer; the learner's own Pinned view offer stays. */
 const keepLearnerOffer = (offer: Offer | null) => (offer?.turnId === null ? offer : null);
 
-const describe = (selection: PreparedSelection) =>
+const describe = (selection: WidgetSelection) =>
   isStatementComposition(selection) ? `a composed view of ${describeStatementComposition(selection)}`
   : `${selection.kind === 'composed' ? 'a composed view of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
 
@@ -987,7 +987,7 @@ export type WidgetPaneView<T extends WidgetInputs = WidgetInputs> = {
   readonly key: PaneKey;
   readonly position: PanePosition;
   readonly view: 'live' | 'pinned';
-  readonly selection: PreparedSelection;
+  readonly selection: WidgetSelection;
   readonly inputs: T;
   /** What "Reset live view" restores: the inputs this pane's Widget opened with. */
   readonly resetInputs: T;
@@ -1057,7 +1057,7 @@ export function selectPinFeedback(state: WorkbenchState, position: PanePosition)
 }
 
 /** The offer waiting for the learner: the pane it would change, or `new` when accepting opens a pane. */
-export type WorkbenchOffer = { readonly at: PanePosition | 'new'; readonly view: 'live' | 'pinned'; readonly selection: PreparedSelection };
+export type WorkbenchOffer = { readonly at: PanePosition | 'new'; readonly view: 'live' | 'pinned'; readonly selection: WidgetSelection };
 export function selectOffer(state: WorkbenchState): WorkbenchOffer | null {
   const data = read(state);
   const { offer: pending } = data;

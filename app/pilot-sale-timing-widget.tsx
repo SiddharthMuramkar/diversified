@@ -10,7 +10,7 @@ import {
   saleTimingOptions,
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
-import type { ComposedSelection } from "@/lib/pilot/prepared-request";
+import type { ComposedSelection } from "@/lib/pilot/widget-selection";
 import type { SaleCutoffScenarioId } from "@/lib/pilot/trent-revenue";
 import PilotWidgetHeading from "./pilot-widget-heading";
 import styles from "./pilot-workbench.module.css";

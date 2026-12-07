@@ -2,12 +2,12 @@
  * Each Lesson names the Widget pane or panes it opens with, top first. */
 
 import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from '../tutor/corpus';
-import type { PreparedSelection } from './prepared-request';
+import type { WidgetSelection } from './widget-selection';
 import { DEFAULT_SALE_TIMING_WIDGET_INPUTS } from './sale-timing-widget';
 import { saleScenarioId, saleWidgetId, statementScenarioId, statementWidgetId } from './widget-contract';
 
 /** One or two selections: the top pane, then the bottom pane. */
-export type OpeningPanes = readonly [PreparedSelection] | readonly [PreparedSelection, PreparedSelection];
+export type OpeningPanes = readonly [WidgetSelection] | readonly [WidgetSelection, WidgetSelection];
 
 export type PilotLessonData = {
   readonly lessonId: string;

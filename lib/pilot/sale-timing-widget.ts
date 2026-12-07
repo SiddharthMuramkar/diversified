@@ -1,7 +1,7 @@
 import { defineCatalog, type Spec } from '@json-render/core';
 import { schema } from '@json-render/react/schema';
 import { z } from 'zod';
-import type { ComposedSelection, CompositionLeaf } from './prepared-request';
+import type { ComposedSelection, CompositionLeaf } from './widget-selection';
 import {
   HYPOTHETICAL_ORDER_UNIT,
   TRENT_REVENUE_FILING,

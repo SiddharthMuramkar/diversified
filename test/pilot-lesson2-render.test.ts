@@ -166,7 +166,7 @@ test('PilotLesson2Assessment renders all three DMart filing links and both outco
 
 test('composed event order, timeline and receivable readout render app-owned results for the three reviewed scenarios',async()=>{
   const {default:PilotSaleTimingWidget}=await import('../app/pilot-sale-timing-widget');
-  const {parseSelection}=await import("../lib/pilot/prepared-request");
+  const {parseSelection}=await import("../lib/pilot/widget-selection");
   const {TUTOR_LESSON2_ID}=await import('../lib/tutor/corpus');
   const composition=parseSelection(TUTOR_LESSON2_ID,{
     kind:'composed',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',

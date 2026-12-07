@@ -2,7 +2,7 @@
 // through the Lesson-scoped selection schema the server and the browser share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSelection } from '../lib/pilot/prepared-request';
+import { parseSelection } from '../lib/pilot/widget-selection';
 import { PILOT_LESSON1 } from '../lib/pilot/lesson-data';
 import {
   applyWorkbenchEvent,

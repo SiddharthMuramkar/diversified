@@ -1,7 +1,7 @@
 /** Titles for the pilot Widget panes. A pane's title bar names the Widget it holds,
  * and the close button is "Close ⟨that title⟩", so the two panes stay apart. */
 
-import type { PreparedSelection } from './prepared-request';
+import type { WidgetSelection } from './widget-selection';
 import { describeStatementComposition, isStatementComposition } from './statement-composition';
 import { statementWidgetId } from './widget-contract';
 
@@ -11,7 +11,7 @@ const BLOCKS_IN_A_TITLE = 2;
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The name of the Widget a selection shows. */
-export function widgetTitle(selection: PreparedSelection): string {
+export function widgetTitle(selection: WidgetSelection): string {
   if (isStatementComposition(selection)) {
     const leaves = selection.blocks.flatMap((block) => (block.kind === 'group' ? block.children : [block]));
     return leaves.length > BLOCKS_IN_A_TITLE ? 'Composed from Trent’s accounts' : sentence(describeStatementComposition(selection));
