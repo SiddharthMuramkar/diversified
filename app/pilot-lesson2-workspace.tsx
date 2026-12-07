@@ -22,7 +22,6 @@ import {
   describeSaleTimingComparison,
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
-import { pinActionLabel } from "@/lib/pilot/workbench";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
@@ -40,13 +39,13 @@ export default function PilotLesson2Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const prepared = usePreparedWidget<SaleTimingWidgetInputs>(TUTOR_LESSON2_ID);
-  const widgetInputs = prepared.view.inputs;
-  const composition = prepared.view.selection.kind === "composed" ? prepared.view.selection : undefined;
+  const workbench = usePreparedWidget<SaleTimingWidgetInputs>(TUTOR_LESSON2_ID);
+  const { inputs: widgetInputs, selection } = workbench.pane;
+  const composition = selection.kind === "composed" ? selection : undefined;
   // Transient workbench state: in memory only, never written to assessment progress.
-  const pin = prepared.pin;
-  const pinnedInputs = pin?.inputs ?? null;
-  const pinnedComposition = pin?.selection.kind === "composed" ? pin.selection : undefined;
+  const pinnedView = workbench.pinnedView;
+  const pinnedInputs = pinnedView?.inputs ?? null;
+  const pinnedComposition = pinnedView?.selection.kind === "composed" ? pinnedView.selection : undefined;
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson2Progress>({
       storageKey: PILOT_LESSON2_PROGRESS_KEY,
@@ -54,7 +53,7 @@ export default function PilotLesson2Workspace({
       parseProgress: parseLesson2Progress,
     });
 
-  const conversation = usePilotTutorConversation(prepared.view.closed ? undefined : widgetInputs, TUTOR_LESSON2_ID, prepared.receive);
+  const conversation = usePilotTutorConversation(workbench.tutorWidgetInputs, TUTOR_LESSON2_ID, workbench.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -82,7 +81,6 @@ export default function PilotLesson2Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  const pinIsCurrent = prepared.pinIsCurrent;
   const comparison = pinnedInputs ? describeSaleTimingComparison(widgetInputs, pinnedInputs) : null;
 
   return (
@@ -92,12 +90,12 @@ export default function PilotLesson2Workspace({
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
       storageStatus={storageStatus}
-      controlledWidgetClosed={prepared.view.closed}
-      onWidgetClosed={prepared.close}
-      widgetFeedback={prepared.feedback(conversation.submit,conversation.state.sending)}
-      widgetRenderKey={prepared.renderKey}
-      onWidgetRenderFailure={prepared.renderFailed}
-      onWidgetRendered={prepared.rendered}
+      controlledWidgetClosed={workbench.pane.closed}
+      onWidgetClosed={workbench.setClosed}
+      widgetFeedback={workbench.feedback(conversation.submit, conversation.state.sending)}
+      widgetRenderKey={workbench.pane.renderKey}
+      onWidgetRenderFailure={workbench.renderFailed}
+      onWidgetRendered={workbench.rendered}
       widgetAriaLabel="Hypothetical ₹100 order timing Widget"
       tutorReading={(
         <>
@@ -253,10 +251,10 @@ export default function PilotLesson2Workspace({
         <PilotSaleTimingWidget
           inputs={widgetInputs}
           composition={composition}
-          onPatch={(patch) => prepared.edit({ ...widgetInputs, ...patch })}
-          pinActionLabel={pinActionLabel(pinnedInputs !== null, pinIsCurrent)}
-          onPin={prepared.pinCurrent}
-          onReset={() => prepared.edit(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
+          onPatch={(patch) => workbench.edit({ ...widgetInputs, ...patch })}
+          pinActionLabel={workbench.pinActionLabel}
+          onPin={workbench.pin}
+          onReset={() => workbench.edit(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
         />
       )}
       pinned={(
@@ -273,7 +271,7 @@ export default function PilotLesson2Workspace({
                 }
               : null
           }
-          onRemove={prepared.removePin}
+          onRemove={workbench.removePinnedView}
         >
           {pinnedInputs && <PilotSaleTimingWidget inputs={pinnedInputs} composition={pinnedComposition} variant="pinned" />}
         </PilotPinnedComparison>

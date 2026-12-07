@@ -23,7 +23,6 @@ import {
   describeStatementComparison,
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
-import { pinActionLabel } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
@@ -39,10 +38,10 @@ export default function PilotLesson1Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const prepared = usePreparedWidget<StatementWidgetInputs>(TUTOR_LESSON_ID);
-  const widgetInputs = prepared.view.inputs;
+  const workbench = usePreparedWidget<StatementWidgetInputs>(TUTOR_LESSON_ID);
+  const widgetInputs = workbench.pane.inputs;
   // Transient workbench state: in memory only, never written to assessment progress.
-  const pinnedInputs = prepared.pin?.inputs ?? null;
+  const pinnedInputs = workbench.pinnedView?.inputs ?? null;
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -50,7 +49,7 @@ export default function PilotLesson1Workspace({
       parseProgress: parseLesson1Progress,
     });
 
-  const conversation = usePilotTutorConversation(prepared.view.closed ? undefined : widgetInputs, TUTOR_LESSON_ID, prepared.receive);
+  const conversation = usePilotTutorConversation(workbench.tutorWidgetInputs, TUTOR_LESSON_ID, workbench.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -78,7 +77,6 @@ export default function PilotLesson1Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  const pinIsCurrent = prepared.pinIsCurrent;
   const comparison = pinnedInputs ? describeStatementComparison(widgetInputs, pinnedInputs) : null;
 
   return (
@@ -88,12 +86,12 @@ export default function PilotLesson1Workspace({
       storageStatus={storageStatus}
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
-      controlledWidgetClosed={prepared.view.closed}
-      onWidgetClosed={prepared.close}
-      widgetFeedback={prepared.feedback(conversation.submit,conversation.state.sending)}
-      widgetRenderKey={prepared.renderKey}
-      onWidgetRenderFailure={prepared.renderFailed}
-      onWidgetRendered={prepared.rendered}
+      controlledWidgetClosed={workbench.pane.closed}
+      onWidgetClosed={workbench.setClosed}
+      widgetFeedback={workbench.feedback(conversation.submit, conversation.state.sending)}
+      widgetRenderKey={workbench.pane.renderKey}
+      onWidgetRenderFailure={workbench.renderFailed}
+      onWidgetRendered={workbench.rendered}
       widgetAriaLabel="Prepared financial statement Widget"
       tutorReading={(
         <>
@@ -184,12 +182,12 @@ export default function PilotLesson1Workspace({
       )}
       widget={(
         <PilotStatementWidget
-          annotation={prepared.view.annotation}
+          annotation={workbench.pane.annotation}
           inputs={widgetInputs}
-          onPatch={(patch) => prepared.edit({ ...widgetInputs, ...patch })}
-          pinActionLabel={pinActionLabel(pinnedInputs !== null, pinIsCurrent)}
-          onPin={prepared.pinCurrent}
-          onReset={() => prepared.edit(DEFAULT_STATEMENT_WIDGET_INPUTS)}
+          onPatch={(patch) => workbench.edit({ ...widgetInputs, ...patch })}
+          pinActionLabel={workbench.pinActionLabel}
+          onPin={workbench.pin}
+          onReset={() => workbench.edit(DEFAULT_STATEMENT_WIDGET_INPUTS)}
         />
       )}
       pinned={(
@@ -208,7 +206,7 @@ export default function PilotLesson1Workspace({
                 }
               : null
           }
-          onRemove={prepared.removePin}
+          onRemove={workbench.removePinnedView}
         >
           {pinnedInputs && <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />}
         </PilotPinnedComparison>
