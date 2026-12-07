@@ -36,7 +36,7 @@ const conversation: TutorClientState = {
     { question: 'What is inventory?', answer: 'Synthetic answer one.', citations: [], turnId: 'turn-1' },
     { question: 'Got it', answer: 'Synthetic answer two.', citations: [], turnId: 'turn-2' },
   ],
-  pending: null, sending: false, notice: null,
+  pending: null, sending: false, notice: null, awaitingSignIn: false,
 };
 
 async function transcript(workbench: WorkbenchState) {

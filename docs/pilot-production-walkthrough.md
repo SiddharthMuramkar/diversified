@@ -32,14 +32,14 @@ observed. The checklist is in [Live Tutor](tutor-live.md#dynamic-widget-panes-an
   6 supported cases and 5/5 abstentions in both keyword-only and hybrid modes.
   This does not evaluate real provider embeddings.
 - Start an isolated loopback build with no production credentials. For
-  sign-in link rendering, set non-secret dummy AuthKit configuration at
-  **build and start** (variables described in [WorkOS](workos-auth.md)).
-  Do not follow links to the hosted service with dummy values.
+  sign-in rendering, set non-secret dummy sign-in configuration at
+  **build and start** (variables described in [sign-in](workos-auth.md)).
+  Do not follow provider buttons with dummy values.
   `npm run start -- --hostname 127.0.0.1 --port 3427`.
   Actual unauthenticated POST returned 401/sign_in_required, no-store.
-  With the dummy build, `node scripts/smoke-tutor-sign-in.mjs http://127.0.0.1:3427 http://localhost:3427`
-  passed desktop and mobile links on homepage and both Lessons; this is
-  not a hosted auth round trip.
+  With the dummy build, run `node scripts/smoke-auth.mjs http://localhost:3427`
+  and the alias check `node scripts/smoke-auth.mjs http://127.0.0.1:3427 http://localhost:3427`;
+  this is not a hosted auth round trip.
 - With Playwright and Chromium in the caller's environment, run
   `node scripts/smoke-pilot-coaching.mjs http://127.0.0.1:3427`.
   Passed both routes using only intercepted Tutor API: failed coaching
@@ -154,11 +154,12 @@ the live Tutor.
    `/topics/numbers-and-stats`. Open `company-accounts` first and
    `when-a-sale-counts` second. On each, read signed out, operate a Widget,
    start the Final assessment without Checkpoints, independently earn one
-   outcome with the named DMart filing. Sign in via hosted WorkOS; verify
-   exact return route and credit. Use disposable test session expiry as
+   outcome with the named DMart filing. Sign in from the Tutor's
+   **Sign in to send** (email code, then a provider); verify you stay on the
+   Lesson with its credit, and the kept question sends. Use disposable test session expiry as
    documented in [WorkOS](workos-auth.md) (do not delete the cookie as a
    substitute for expiry). Verify missing and expired sessions gate retrieval
-   and paid work, and sign-out retains public access.
+   and paid work, and sign-out in place retains public access.
 3. **L1 live:** ask all three prompts in the spec (inventory at 31 March,
    inventory as a date rather than period, cash falling with positive profit).
    Open official Trent PDF pp. 213 and 215; independently compare units,

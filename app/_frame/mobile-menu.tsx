@@ -4,11 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { TopicMenuEntry } from "@/lib/topic-menu";
-import type { TutorSignInEntry } from "@/lib/tutor-sign-in-link";
 import { ABOUT_HREF, TOPICS_HREF, HOME_HREF, navCurrent } from "@/lib/site-nav";
+import AccountControl from "./account-control";
 import TopicRow from "./topic-row";
 import ThemeToggle from "./theme-toggle";
-import TutorSignInLink from "./tutor-sign-in-link";
 
 const MENU_ID = "site-menu";
 // Keep in step with the bar's breakpoint in globals.css.
@@ -19,10 +18,7 @@ const WIDE_BAR = "(min-width: 48em)";
 // It is a native modal dialog. The browser keeps focus inside it, closes it
 // on Escape or the back gesture, and returns focus to the "Menu" button, so
 // none of that is written here.
-export default function MobileMenu({ topics, tutorSignIn }: {
-  topics: TopicMenuEntry[];
-  tutorSignIn: TutorSignInEntry | null;
-}) {
+export default function MobileMenu({ topics }: { topics: TopicMenuEntry[] }) {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
@@ -69,9 +65,6 @@ export default function MobileMenu({ topics, tutorSignIn }: {
             <li>
               <Link className="site-menu-link" href={HOME_HREF} aria-current={navCurrent(HOME_HREF, pathname)} onClick={close}>Home</Link>
             </li>
-            {tutorSignIn && (
-              <li><TutorSignInLink entry={tutorSignIn} className="site-menu-link" onClick={close} /></li>
-            )}
             <li>
               <Link className="site-menu-link" href={TOPICS_HREF} aria-current={navCurrent(TOPICS_HREF, pathname)} onClick={close}>Topics</Link>
               <ul>
@@ -87,6 +80,10 @@ export default function MobileMenu({ topics, tutorSignIn }: {
             </li>
           </ul>
         </nav>
+        <section className="page-shell site-menu-account" aria-label="Account">
+          {/* The sign-in dialog opens over the page, so the menu closes first. */}
+          <AccountControl variant="menu" onBeforeSignIn={close} />
+        </section>
         <div className="page-shell site-menu-actions">
           <ThemeToggle />
         </div>

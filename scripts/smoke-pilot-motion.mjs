@@ -228,6 +228,8 @@ try {
   for (const reducedMotion of MOTIONS) {
     const {context, page, reply} = await lessonPage(lessons[0], [{action:'open', selection:lessons[0].open}, {action:'fold-away', pane:'bottom'}], {withoutViewTransitions:true, reducedMotion});
     const column = page.locator('#widget-workspace');
+    // The mark is set once the page has hydrated, which can come after the server-rendered pane shows.
+    await page.locator('#widget-workspace[data-pane-motion-fallback]').waitFor({state:'attached'});
     assert.equal(await column.getAttribute('data-pane-motion-fallback'), '', 'the column is marked for the CSS fallback');
     const sent = await reply();
     const bottom = page.locator('#widget-pane-bottom');

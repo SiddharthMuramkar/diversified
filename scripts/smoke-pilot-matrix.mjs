@@ -68,8 +68,11 @@ const cells = chosen.browsers.flatMap((browser) => chosen.viewports.flatMap((vie
 const scripts = chosen.scripts.map(scriptFor);
 const runs = cells.flatMap((cell) => scripts.map((script) => ({cell, ...script, name: cellName(cell)})));
 
+/** Write to stdout and wait until it is taken: process.exit drops what a slow pipe has not read yet. */
+const print = (text) => new Promise((resolve) => process.stdout.write(`${text}\n`, resolve));
+
 if (chosen.list) {
-  for (const run of runs) console.log(`run ${run.name} ${run.label}`);
+  await print(runs.map((run) => `run ${run.name} ${run.label}`).join('\n'));
   process.exit(0);
 }
 
@@ -124,7 +127,7 @@ const table = [
     return `| ${cell.browser} | ${sizeName(cell.viewport)} | ${cell.theme} | ${cell.motion} | ${row.join(' | ')} |`;
   }),
 ].join('\n');
-console.log(`\n${table}\n\n${summary}`);
+await print(`\n${table}\n\n${summary}`);
 
 if (chosen.out) {
   let commit = 'unknown';

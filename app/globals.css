@@ -659,6 +659,16 @@
     color: var(--accent);
   }
 
+  .site-menu-account {
+    display: flex;
+    padding-block: var(--space-16);
+    border-block-start: 1px solid var(--line);
+  }
+
+  .site-menu-account:empty {
+    display: none;
+  }
+
   .site-menu-actions {
     display: flex;
     flex-wrap: wrap;

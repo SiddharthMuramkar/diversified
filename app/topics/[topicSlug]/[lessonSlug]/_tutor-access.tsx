@@ -1,35 +1,40 @@
-import { signOutOfTutor } from "@/app/_auth/sign-out";
-import { DEFAULT_PILOT_LESSON_PATH } from "@/lib/pilot-lesson-path";
-import { tutorAuthState } from "@/lib/workos-tutor-auth";
+"use client";
+
+import { useAuth } from "@/app/_auth/auth-provider";
 import styles from "./_tutor-access.module.css";
 
-const accessMessage = {
-  "signed-out": "Sign in to try account access for the live Tutor. Live replies aren’t available yet. You can use this Lesson without an account.",
-  "signed-in": "You’re signed in. Use the Tutor composer in the Lesson workspace where live turns are enabled.",
-  unavailable: "Sign-in is unavailable here. You can still use this Lesson without an account.",
-};
+const MESSAGE = {
+  "signed-out": "Sign in to ask the live Tutor follow-up questions about Trent’s accounts. You can read, explore Widgets and take the Final assessment without an account.",
+  unavailable: "Sign-in isn’t available on this address. You can still use this Lesson without an account.",
+} as const;
 
-export default async function TutorAccess({ returnTo }: { returnTo: string }) {
-  const state = await tutorAuthState();
-  const message = state === "signed-out" && returnTo === DEFAULT_PILOT_LESSON_PATH
-    ? "Sign in to ask the live Tutor follow-up questions about Trent’s accounts. You can read, explore Widgets and take the Final assessment without an account."
-    : accessMessage[state];
+// Whether the live Tutor can answer, above a pilot Lesson's workspace. It
+// reads the account state in the browser, so the Lesson page stays static.
+export default function TutorAccess() {
+  const { auth, openSignIn } = useAuth();
+
+  if (auth.status === "checking") {
+    // Holds the panel's place without claiming either state.
+    return <aside className={styles.panel} aria-busy="true" aria-label="Live Tutor"><p className={styles.placeholder}>Checking your account…</p></aside>;
+  }
 
   return (
     <aside className={styles.panel} aria-labelledby="tutor-access-title">
       <div>
         <h2 id="tutor-access-title" className={styles.title}>Live Tutor</h2>
-        <p id="tutor-access-message">{message}</p>
+        <p id="tutor-access-message">
+          {auth.status === "signed-in" ? <>Signed in as <strong className={styles.who}>{auth.user.name}</strong>. Ask the Tutor below.</> : MESSAGE[auth.status]}
+        </p>
       </div>
-      {state === "signed-out" && (
-        <a className={`button ${styles.action}`} href={`/auth/sign-in?${new URLSearchParams({ returnTo })}`}
-          aria-describedby="tutor-access-message">Sign in with WorkOS</a>
-      )}
-      {state === "signed-in" && (
-        <form action={signOutOfTutor} aria-labelledby="tutor-sign-out">
-          <input type="hidden" name="returnTo" value={returnTo} />
-          <button id="tutor-sign-out" className={`button ${styles.action}`} type="submit">Sign out</button>
-        </form>
+      {auth.status === "signed-out" && (
+        <button
+          className={`button ${styles.action}`}
+          type="button"
+          aria-describedby="tutor-access-message"
+          onClick={() => openSignIn({ focusAfter: () => document.querySelector<HTMLElement>("textarea[name='question']") })}
+        >
+          Sign in to ask the Tutor
+        </button>
       )}
     </aside>
   );

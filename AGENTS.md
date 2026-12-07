@@ -22,6 +22,12 @@ Use `./scripts/worktree-add <branch> [<start-point>]` from the root of any check
 
 When using a tool that calls Git directly, set its worktree destination to the same path under the primary checkout. Git ignores `.worktree/`.
 
+## Mac/VPS environment and secrets
+
+- **Default: no local secrets.** The Mac and VPS use independent worktrees. Routine coding, builds, tests, and PRs must work without `.env.local` or real credentials. Use fixtures or mocks, track variable names and placeholders in `.env.example`, and leave other sessions' worktrees and env files alone.
+- **Deployed app:** manage variables in Vercel project `diversified`. Store credentials as Secrets scoped to their intended environment; never pull or copy Production secrets to the Mac, VPS, or Preview. Keep social OAuth client secrets in WorkOS. Verify required variable names and scopes before a manual deployment; saved changes do not affect existing deployments.
+- **Live integration tests only:** use an approved protected environment with separate Staging credentials. If localhost is required, inject Staging credentials into one process rather than writing or syncing an env file. A generic Vercel Preview does not test canonical-origin sign-in. If credentials are unavailable, continue routine checks and report the blocked live test by variable name and environment only. Never print or commit secret values.
+
 ## Show a browser preview
 
 When the user asks to see a prototype or UI running on the VPS, serve it over the private SSH preview tunnel:
