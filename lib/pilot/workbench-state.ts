@@ -55,6 +55,7 @@ export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ input
 /** What became of a Tutor request or a learner action, as written to the console. */
 export type WorkbenchOutcome =
   | 'displayed' | 'offered' | 'invalid' | 'ignored' | 'render_failed'
+  | 'asked' | 'folded'
   | 'accepted' | 'declined'
   | 'interaction' | 'closed' | 'reopened';
 /** One console record. Tutor requests carry their action and the pane they reached. */
@@ -82,6 +83,7 @@ export type TutorEvent = TutorTurn & (
   | ({ readonly type: 'open' } & Placement)
   | ({ readonly type: 'replace' } & Placement)
   | { readonly type: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget; readonly request: WorkspaceRequest; readonly seenWhenAsked: boolean }
+  | { readonly type: 'foldAway'; readonly pane: PanePosition; readonly request: WorkspaceRequest }
   | { readonly type: 'invalid' }
 );
 
@@ -95,7 +97,9 @@ export type LearnerEvent<T extends WidgetInputs = WidgetInputs> =
   | { readonly type: 'reopen' }
   | { readonly type: 'pin'; readonly pane: PaneKey }
   | { readonly type: 'acceptOffer' }
-  | { readonly type: 'declineOffer' };
+  | { readonly type: 'declineOffer' }
+  | { readonly type: 'closeIt'; readonly turnId: string }
+  | { readonly type: 'keepIt'; readonly turnId: string };
 
 /** From rendering, for one pane. */
 export type RenderEvent = { readonly type: 'rendered'; readonly pane: PaneKey } | { readonly type: 'renderFailed'; readonly pane: PaneKey };
@@ -135,6 +139,18 @@ type Offer = {
   readonly request: WorkspaceRequest | null;
 };
 
+/** A Tutor fold-away of the learner's work, waiting for "Close it" or "Keep it" under the Tutor message that asked. */
+type CloseQuestion = {
+  readonly turnId: string;
+  readonly paneId: number;
+  readonly request: WorkspaceRequest;
+  /** What the pane showed when the Tutor asked. */
+  readonly view: Content['view'];
+  readonly content: string;
+  /** The learner's answer, and where the pane was when they gave it. */
+  readonly answer: { readonly kind: 'closed' | 'kept'; readonly at: PanePosition } | null;
+};
+
 /** A change shown but not yet confirmed by the pane's renderer, and what to go back to if it fails. */
 type Pending = {
   readonly paneId: number;
@@ -155,6 +171,8 @@ type Data = {
   /** Live panes the learner closed, most recent last, one per selection. */
   readonly closed: readonly Pane[];
   readonly offer: Offer | null;
+  /** One per Tutor turn that asked before closing a pane, oldest first. */
+  readonly closeQuestions: readonly CloseQuestion[];
   readonly pending: readonly Pending[];
   /** What became of the most recent Tutor request. */
   readonly outcome: RequestOutcome;
@@ -168,7 +186,7 @@ type Data = {
   /** What the event that produced this state recorded. */
   readonly evidence: readonly WorkbenchEvidence[];
 };
-export type RequestOutcome = 'idle' | 'displayed' | 'offered' | 'invalid' | 'ignored';
+export type RequestOutcome = 'idle' | 'displayed' | 'offered' | 'invalid' | 'ignored' | 'asked' | 'folded';
 
 declare const inputsOf: unique symbol;
 /** Opaque on purpose: React code and tests read it only through the selectors. */
@@ -191,6 +209,7 @@ export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(les
     pinnedViews: [],
     closed: [],
     offer: null,
+    closeQuestions: [],
     pending: [],
     outcome: 'idle',
     retryQuestion: null,
@@ -230,6 +249,7 @@ export function tutorRequestEvent(lessonId: string, reply: TutorReply, asked: Tu
     const seenWhenAsked = !!entry && entry.view === 'live' && entry.selection.kind === 'prepared' && annotationVisible(entry.inputs, request.target);
     return { type: 'annotate', ...turn, pane: request.pane, target: request.target, request, seenWhenAsked };
   }
+  if (request.action === 'fold-away') return { type: 'foldAway', ...turn, pane: request.pane, request };
   if (!compiles(request.selection)) return { type: 'invalid', ...turn };
   const placement = { ...turn, pane: request.pane, selection: request.selection, request };
   return request.action === 'open' ? { type: 'open', ...placement } : { type: 'replace', ...placement };
@@ -258,6 +278,14 @@ function byKey(state: Data, key: PaneKey): { pane: Pane; index: number } | null 
 function withPane(panes: readonly Pane[], pane: Pane): readonly Pane[] {
   return panes.map((candidate) => (candidate.id === pane.id ? pane : candidate));
 }
+/** A pane leaves the screen and the bottom pane moves up. An offer or staged render aimed at it goes too. */
+function withoutPane(state: Data, pane: Pane): Pick<Data, 'panes' | 'offer' | 'pending'> {
+  return {
+    panes: state.panes.filter((candidate) => candidate.id !== pane.id),
+    offer: state.offer?.target === pane.id ? null : state.offer,
+    pending: state.pending.filter((pending) => pending.paneId !== pane.id),
+  };
+}
 
 /** The same Widget view: a live Widget by its selection, a Pinned view by its selection and inputs. */
 function sameContent(a: Content, b: Content): boolean {
@@ -277,6 +305,13 @@ function closedByLearner(state: Data, selection: PreparedSelection): boolean {
 }
 const withoutClosed = (state: Data, selection: PreparedSelection) =>
   state.closed.filter((pane) => !selectionsEqual(selectionOf(pane.content), selection));
+/** The learner closes a pane: a live Widget is remembered as they left it, and counts as changed. */
+function learnerClose(state: Data, pane: Pane): Pick<Data, 'panes' | 'offer' | 'pending' | 'closed'> {
+  const closed = pane.content.view === 'live'
+    ? [...withoutClosed(state, pane.content.selection), { ...pane, content: { ...pane.content, changed: true, annotation: null }, actedAt: state.clock + 1 }]
+    : state.closed;
+  return { ...withoutPane(state, pane), closed };
+}
 
 /** The pane a Tutor request names: the one that held that position when the question was sent. */
 function namedPane(state: Data, position: PanePosition, askedAt: Mark | null): Pane | undefined {
@@ -395,6 +430,34 @@ function annotate(state: Data, event: EventOf<'annotate'>): Data {
   return stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
 }
 
+/** An untouched live Widget folds away and the other pane takes the column. A changed
+ * Widget, a Pinned view or a pane the learner acted on after the question is never
+ * closed silently: the learner is asked under the Tutor's message. A pane that has
+ * gone, or the only pane left, is not folded away. */
+function foldAway(state: Data, event: EventOf<'foldAway'>): Data {
+  const { turnId, request } = event;
+  const pane = namedPane(state, event.pane, event.askedAt);
+  const index = pane ? indexOf(state, pane.id) : -1;
+  if (!pane || state.panes.length < 2) {
+    return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'fold-away', pane: event.pane, request, outcome: 'ignored' });
+  }
+  const { content } = pane;
+  if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt)) {
+    const at = positionAt(index);
+    return advance(asked(state, event), {
+      outcome: 'asked',
+      closeQuestions: [...state.closeQuestions, { turnId, paneId: pane.id, request, view: content.view, content: contentKey(content), answer: null }],
+      announcement: announce(state, `The Tutor asks whether to close the ${at} Widget pane. Answer under its reply.`),
+    }, { turnId, action: 'fold-away', pane: at, request, outcome: 'asked' });
+  }
+  const text = index === 0 ? 'The Tutor folded away the top Widget pane. The bottom pane moved up.' : 'The Tutor folded away the bottom Widget pane.';
+  return advance(asked(state, event), {
+    ...withoutPane(state, pane),
+    outcome: 'folded',
+    announcement: announce(state, text),
+  }, { turnId, action: 'fold-away', pane: positionAt(index), request, outcome: 'folded' });
+}
+
 // ---- From the learner ----
 
 /** A learner action on a pane, recorded only once a Tutor turn has put that pane's Widget on screen. */
@@ -419,20 +482,55 @@ function close(state: Data, event: EventOf<'close'>): Data {
   const found = byKey(state, event.pane);
   if (!found) return state;
   const { pane, index } = found;
-  const panes = state.panes.filter((candidate) => candidate.id !== pane.id);
-  const closed = pane.content.view === 'live'
-    ? [...withoutClosed(state, pane.content.selection), { ...pane, content: { ...pane.content, changed: true, annotation: null }, actedAt: state.clock + 1 }]
-    : state.closed;
-  const text = panes.length === 0 ? 'Widget pane closed.'
+  return learnerAction(state, pane, index, 'closed', { ...learnerClose(state, pane), announcement: announce(state, closedText(state, index)) });
+}
+
+/** What the live region says when the learner closes the pane at `index`. */
+function closedText(state: Data, index: number): string {
+  return state.panes.length === 1 ? 'Widget pane closed.'
     : index === 0 ? 'Top Widget pane closed. The bottom pane moved up.'
     : 'Bottom Widget pane closed.';
-  return learnerAction(state, pane, index, 'closed', {
-    panes,
-    closed,
-    offer: state.offer?.target === pane.id ? null : state.offer,
-    pending: state.pending.filter((pending) => pending.paneId !== pane.id),
-    announcement: announce(state, text),
-  });
+}
+
+/** The unanswered question under the Tutor message of `turnId`, while its pane still shows
+ * what the Tutor saw and the Tutor has not asked about that pane again since. */
+function openQuestion(state: Data, turnId: string | undefined): { question: CloseQuestion; pane: Pane; index: number } | null {
+  const question = state.closeQuestions.findLast((candidate) => candidate.turnId === turnId);
+  if (!question || question.answer) return null;
+  if (state.closeQuestions.findLast((candidate) => candidate.paneId === question.paneId) !== question) return null;
+  const index = indexOf(state, question.paneId);
+  const pane = state.panes[index];
+  return pane && contentKey(pane.content) === question.content ? { question, pane, index } : null;
+}
+const answering = (state: Data, question: CloseQuestion, answer: CloseQuestion['answer']) =>
+  state.closeQuestions.map((candidate) => (candidate === question ? { ...candidate, answer } : candidate));
+
+/** "Close it": the learner closes the pane the Tutor asked about, as with their own close. */
+function closeIt(state: Data, event: EventOf<'closeIt'>): Data {
+  const asked = openQuestion(state, event.turnId);
+  if (!asked) return state;
+  const { question: { turnId, request }, pane, index } = asked;
+  const at = positionAt(index);
+  return advance(state, {
+    clock: state.clock + 1,
+    ...learnerClose(state, pane),
+    closeQuestions: answering(state, asked.question, { kind: 'closed', at }),
+    announcement: announce(state, closedText(state, index)),
+  }, { turnId, pane: at, outcome: 'accepted' }, { turnId, action: 'fold-away', pane: at, request, outcome: 'folded' });
+}
+
+/** "Keep it": nothing changes on screen. It is a learner action on that pane, so a late fold-away of it asks again. */
+function keepIt(state: Data, event: EventOf<'keepIt'>): Data {
+  const asked = openQuestion(state, event.turnId);
+  if (!asked) return state;
+  const { question: { turnId }, pane, index } = asked;
+  const at = positionAt(index);
+  return advance(state, {
+    clock: state.clock + 1,
+    panes: withPane(state.panes, { ...pane, actedAt: state.clock + 1 }),
+    closeQuestions: answering(state, asked.question, { kind: 'kept', at }),
+    announcement: announce(state, `You kept the ${at} Widget pane.`),
+  }, { turnId, pane: at, outcome: 'declined' });
 }
 
 /** With every pane closed, the learner can bring back the last Widget they closed, as they left it. */
@@ -573,6 +671,7 @@ function transition(state: Data, event: WorkbenchEvent): Data {
     case 'open': return open(state, event);
     case 'replace': return replace(state, event);
     case 'annotate': return annotate(state, event);
+    case 'foldAway': return foldAway(state, event);
     case 'invalid': return invalid(state, event);
     case 'edit': return edit(state, event);
     case 'close': return close(state, event);
@@ -580,6 +679,8 @@ function transition(state: Data, event: WorkbenchEvent): Data {
     case 'pin': return pin(state, event);
     case 'acceptOffer': return acceptOffer(state);
     case 'declineOffer': return declineOffer(state);
+    case 'closeIt': return closeIt(state, event);
+    case 'keepIt': return keepIt(state, event);
     case 'rendered': return rendered(state, event);
     case 'renderFailed': return renderFailed(state, event);
   }
@@ -642,6 +743,40 @@ export function selectOffer(state: WorkbenchState): WorkbenchOffer | null {
   if (!pending) return null;
   const index = indexOf(data, pending.target);
   return { at: index < 0 ? 'new' : positionAt(index), view: pending.content.view, selection: selectionOf(pending.content) };
+}
+
+/** A close question under one Tutor message. */
+export type CloseQuestionView = {
+  /** `withdrawn` once the pane it asked about has closed or shows something else, or the Tutor asked again. */
+  readonly status: 'pending' | 'closed' | 'kept' | 'withdrawn';
+  /** Where the pane it asks about is now, or was when the learner answered. */
+  readonly at: PanePosition | null;
+  readonly view: 'live' | 'pinned';
+  readonly text: string;
+  /** For a pending question: why it asks, and what closing keeps. */
+  readonly detail: string | null;
+};
+
+/** The close question under the Tutor message of `turnId`, or null when that message asked none. */
+export function selectCloseQuestion(state: WorkbenchState, turnId: string | undefined): CloseQuestionView | null {
+  const data = read(state);
+  const question = data.closeQuestions.findLast((candidate) => candidate.turnId === turnId);
+  if (!question) return null;
+  const { view, answer } = question;
+  if (answer?.kind === 'closed') {
+    return { status: 'closed', at: answer.at, view, text: `You closed the ${answer.at} Widget pane.${view === 'pinned' ? ' Your Pinned view is kept.' : ''}`, detail: null };
+  }
+  if (answer?.kind === 'kept') return { status: 'kept', at: answer.at, view, text: `You kept the ${answer.at} Widget pane.`, detail: null };
+  const open = openQuestion(data, turnId);
+  if (!open) return { status: 'withdrawn', at: null, view, text: 'This question no longer applies: the Widget pane has changed.', detail: null };
+  const at = positionAt(open.index);
+  return {
+    status: 'pending',
+    at,
+    view,
+    text: `Close the ${at} Widget pane?`,
+    detail: view === 'pinned' ? 'It shows your Pinned view, which is kept either way.' : 'You have worked in this Widget, so the Tutor asks first.',
+  };
 }
 
 /** What became of the most recent Tutor request; `idle` when none is outstanding. */
