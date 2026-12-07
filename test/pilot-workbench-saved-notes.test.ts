@@ -164,12 +164,15 @@ test('notes read from storage after the page opens join any pinned before they a
   assert.equal(selectSavedNotes(loaded), stored, 'nothing new to keep, so nothing to write back');
   assert.deepEqual(shown(loaded), shown(opening));
 
-  const early = play(opening, pin(opening, 'top'));
+  const pinnedOnce = play(opening, pin(opening, 'top'));
+  const moved = play(pinnedOnce, edit(pinnedOnce, 'top', { statement: 'income', compareYears: false }));
+  const early = play(moved, pin(moved, 'top'));
   const merged = play(early, { type: 'savedNotesLoaded', notes: [...stored, savedNote(statement('balance'), { statement: 'balance', compareYears: false }, 'From another tab')] });
   assert.deepEqual(listed(merged), [
+    { caption: 'Trent Limited · Income statement · FY 2025–26 · PDF p. 213', line: '' },
     { caption: 'Trent Limited · Cash flow statement · FY 2024–25 and FY 2025–26 · PDF p. 215', line: 'Cash fell' },
     { caption: 'Trent Limited · Balance sheet · 31 March 2026 · PDF p. 213', line: 'From another tab' },
-  ], 'a stored note wins over the same view pinned here, and nothing is dropped');
+  ], 'a note only pinned here is kept, a stored note wins over the same view pinned here, and nothing is dropped');
 });
 
 test('the pane summary carries what the panes show and never the Saved notes list', () => {
@@ -241,6 +244,11 @@ test('the prompt goes when its pane closes or shows another Widget', () => {
   const suggested = play(two, lesson1(two, 'turn-2', suggestPin('bottom')));
   const closed = play(suggested, close(suggested, 'bottom'));
   assert.equal(selectPinFeedback(closed, 'top').suggestion, null, 'it never moves to another pane');
+  const single = opened1();
+  const suggestedOnly = play(single, lesson1(single, 'turn-2', suggestPin('top')));
+  const reopened = play(suggestedOnly, close(suggestedOnly, 'top'), { type: 'reopen' });
+  assert.equal(selectPanes(reopened).length, 1);
+  assert.equal(selectPinFeedback(reopened, 'top').suggestion, null, 'nor comes back with a reopened pane');
   const replaced = renderAll(play(suggested, lesson1(suggested, 'turn-3', replace('bottom', statement('income')))));
   assert.deepEqual(shown(replaced)[1].inputs, { statement: 'income', compareYears: false });
   assert.equal(selectPinFeedback(replaced, 'bottom').suggestion, null);

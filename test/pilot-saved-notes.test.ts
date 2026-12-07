@@ -111,16 +111,18 @@ test('legacy or malformed stored data is ignored without failing', () => {
 });
 
 test('a stored note that no longer fits the Lesson is dropped and the others are kept', () => {
+  // Each unfit note is a view not otherwise kept, so only its own check can drop it.
+  const incomeNote = { selection: statement('income'), inputs: { statement: 'income', compareYears: false }, line: '' };
   const unfit = [
-    { ...balanceNote, line: 'x'.repeat(141) },
-    { ...balanceNote, comment: 'extra' },
-    { ...balanceNote, inputs: { statement: 'balance', compareYears: false, amount: 1 } },
-    { ...balanceNote, selection: { ...statement('balance'), preset: 'profit' } },
-    { ...balanceNote, selection: { ...statement('balance'), scenarioId: 'trent-fy25-fy24' } },
+    { ...incomeNote, line: 'x'.repeat(141) },
+    { ...incomeNote, comment: 'extra' },
+    { ...incomeNote, inputs: { statement: 'income', compareYears: false, amount: 1 } },
+    { ...incomeNote, selection: { ...statement('income'), preset: 'profit' } },
+    { ...incomeNote, selection: { ...statement('income'), scenarioId: 'trent-fy25-fy24' } },
     { selection: sale('delivery-31-mar-payment-2-apr'), inputs: { scenarioId: 'delivery-31-mar-payment-2-apr' }, line: '' },
-    { ...balanceNote, inputs: { year: '2026' } },
+    { ...incomeNote, inputs: { year: '2026' } },
     { selection: { kind: 'composed', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', year: '2026', blocks: [{ kind: 'balance-check' }] }, inputs: { year: null }, line: '' },
-    { ...balanceNote, line: null },
+    { ...incomeNote, line: null },
     'a string',
   ];
   const { storage } = stubStorage({ [key]: stored([balanceNote, ...unfit, cashNote, balanceNote]) });
