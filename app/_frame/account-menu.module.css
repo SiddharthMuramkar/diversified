@@ -1,0 +1,163 @@
+/* The account control: avatar and panel in the bar, a section in the
+   small-screen menu. Existing tokens only (docs/DESIGN.md). */
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: 600 0.75rem / 1 var(--font-mono);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.avatar[data-size="large"] {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  font-size: 0.9375rem;
+}
+
+.avatar img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.trigger {
+  padding: 0;
+  border-radius: 50%;
+}
+
+.trigger[aria-expanded="true"] .avatar {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* ---- First check: a placeholder where the avatar will be ---- */
+.skeleton {
+  display: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin-inline: calc((var(--target) - 1.75rem) / 2);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+
+.skeleton[data-variant="menu"] {
+  inline-size: 100%;
+  block-size: var(--target);
+  margin: 0;
+  border-radius: var(--radius-control);
+}
+
+:global(html[data-auth="likely"]) .skeleton {
+  display: inline-block;
+}
+
+:global(html[data-auth="likely"]) .signIn[data-checking] {
+  display: none;
+}
+
+.signIn[data-variant="menu"] {
+  inline-size: 100%;
+}
+
+/* ---- The panel under the avatar ---- */
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  inline-size: max-content;
+  min-inline-size: 15rem;
+  max-inline-size: min(22rem, calc(100vi - 2 * var(--gutter)));
+  padding: var(--space-12);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popover);
+}
+
+@supports (position-area: block-end) {
+  .trigger {
+    anchor-name: --account-trigger;
+  }
+
+  .menu {
+    position-anchor: --account-trigger;
+    position-area: block-end span-inline-start;
+    margin-block-start: var(--space-8);
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+.menu:popover-open {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+
+.who {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.name {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.signOut {
+  inline-size: 100%;
+}
+
+/* ---- In the small-screen menu ---- */
+.menuAccount {
+  display: grid;
+  gap: var(--space-12);
+  inline-size: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu {
+    transition: translate 120ms var(--ease-out), opacity 120ms var(--ease-out), display 120ms allow-discrete, overlay 120ms allow-discrete;
+    translate: 0 -3px;
+    opacity: 0;
+  }
+
+  .menu:popover-open {
+    translate: 0 0;
+    opacity: 1;
+
+    @starting-style {
+      translate: 0 -3px;
+      opacity: 0;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .avatar, .menu {
+    border: 1px solid CanvasText;
+  }
+}

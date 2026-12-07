@@ -18,8 +18,8 @@ Production PostgreSQL is self-hosted on the VPS. See [VPS database operations](t
    psql "$DATABASE_URL" -f db/migrations/0001_tutor_corpus.sql
    ```
 
-2. Set `DATABASE_URL`, `OPENAI_API_KEY` and the WorkOS variables from
-   [`.env.example`](../.env.example) and [WorkOS setup](workos-auth.md).
+2. Set `DATABASE_URL`, `OPENAI_API_KEY` and the sign-in variables from
+   [`.env.example`](../.env.example) and [sign-in setup](workos-auth.md).
    Provider project spending limits remain the backstop for the app quotas.
 3. Seed the approved corpus (full 3,072-dimensional embeddings; activation is
    atomic, so a failed seed leaves the previous revision live):
@@ -41,7 +41,7 @@ Production PostgreSQL is self-hosted on the VPS. See [VPS database operations](t
 
 ## Walk through the actual Lesson
 
-Open `/topics/numbers-and-stats/company-accounts` on the configured WorkOS
+Open `/topics/numbers-and-stats/company-accounts` on the configured sign-in
 origin, sign in, and confirm the revised corpus is active. Use the following
 public walkthrough prompts from issue #16; these are test cases, not a script
 the Tutor must recite.

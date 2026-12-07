@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { TopicMenuEntry } from "@/lib/topic-menu";
 import TopicRow from "./topic-row";
 import { ABOUT_HREF, TOPICS_HREF, navCurrent } from "@/lib/site-nav";
+import { useAnchoredPopover } from "./use-anchored-popover";
 
 const MENU_ID = "topics-menu";
-
-function supportsAnchorPositioning() {
-  return typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("position-area", "block-end");
-}
 
 // The links in the bar on wide screens: a Topics menu and About.
 //
@@ -24,54 +21,17 @@ export default function SiteNav({ topics }: { topics: TopicMenuEntry[] }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const preview = useRef(false);
-  const [open, setOpen] = useState(false);
-  const [fallbackStyle, setFallbackStyle] = useState<CSSProperties | undefined>(undefined);
-
-  const updateFallbackPosition = useCallback(() => {
-    if (supportsAnchorPositioning()) {
-      setFallbackStyle(undefined);
-      return;
-    }
-    const triggerEl = trigger.current;
-    const menuEl = menuRef.current;
-    if (!triggerEl || !menuEl) return;
-    const anchor = triggerEl.getBoundingClientRect();
-    const menuRect = menuEl.getBoundingClientRect();
-    const margin = 12;
-    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - menuRect.width - margin));
-    const fitsBelow = anchor.bottom + 8 + menuRect.height <= window.innerHeight - margin;
-    const top = fitsBelow ? anchor.bottom + 8 : Math.max(margin, anchor.top - menuRect.height - 8);
-    setFallbackStyle({ left: `${left}px`, top: `${top}px`, right: "auto", bottom: "auto" });
-  }, []);
+  const { open, style, onToggle, hide } = useAnchoredPopover(trigger, menuRef);
 
   const hideMenu = useCallback(() => {
     preview.current = false;
-    const menuEl = menuRef.current;
-    if (menuEl?.matches(":popover-open")) {
-      try {
-        menuEl.hidePopover();
-      } catch {
-        // Ignore where the element is not yet in the active document.
-      }
-    }
-  }, []);
+    hide();
+  }, [hide]);
 
   // Close the popover whenever route navigation completes.
   useEffect(() => {
     hideMenu();
   }, [pathname, hideMenu]);
-
-  // Reposition fallback coordinates on resize/scroll when Anchor Positioning is absent.
-  useEffect(() => {
-    if (!open || supportsAnchorPositioning()) return;
-    updateFallbackPosition();
-    window.addEventListener("resize", updateFallbackPosition);
-    window.addEventListener("scroll", updateFallbackPosition, { passive: true });
-    return () => {
-      window.removeEventListener("resize", updateFallbackPosition);
-      window.removeEventListener("scroll", updateFallbackPosition);
-    };
-  }, [open, updateFallbackPosition]);
 
   const inTopics = navCurrent(TOPICS_HREF, pathname) !== undefined;
 
@@ -128,14 +88,10 @@ export default function SiteNav({ topics }: { topics: TopicMenuEntry[] }) {
             className="topics-menu"
             id={MENU_ID}
             popover="auto"
-            style={fallbackStyle}
+            style={style}
             onToggle={(event) => {
-              const nextOpen = event.newState === "open";
-              if (!nextOpen) preview.current = false;
-              setOpen(nextOpen);
-              if (nextOpen && !supportsAnchorPositioning()) {
-                requestAnimationFrame(updateFallbackPosition);
-              }
+              if (event.newState !== "open") preview.current = false;
+              onToggle(event);
             }}
           >
             <ul>

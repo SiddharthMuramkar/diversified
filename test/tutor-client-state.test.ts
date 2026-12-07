@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  TUTOR_HANDOFF_TTL_MS,
+  awaitSignIn,
   initialTutorState,
+  restoreTutorHandoff,
   retryPending,
   submitQuestion,
   turnFailed,
   turnSucceeded,
+  tutorHandoff,
+  tutorHandoffKey,
 } from '../lib/tutor/client-state';
 
 const TURN = {
@@ -86,4 +91,63 @@ test('Lesson 2 retry retains the original confirmed scenario after a failed turn
   const { state } = submitQuestion(initialTutorState(), 'What if the customer pays first?', inputs);
   const failed = turnFailed(state, 'Retry');
   assert.deepEqual(retryPending(failed).requestToSend?.widgetInputs, inputs);
+});
+
+test('a signed-out question waits for sign-in and then sends unchanged', () => {
+  let state = submitQuestion(initialTutorState(), TURN.question).state;
+  state = turnSucceeded(state, TURN);
+  const { requestToSend } = submitQuestion(state, 'And in 2025?');
+  const waiting = awaitSignIn(state, requestToSend);
+  assert.equal(waiting.awaitingSignIn, true);
+  assert.equal(waiting.sending, false);
+  assert.equal(waiting.pending, requestToSend);
+
+  const retry = retryPending(waiting);
+  assert.equal(retry.requestToSend, requestToSend);
+  assert.equal(retry.state.awaitingSignIn, false);
+  assert.equal(retry.state.sending, true);
+});
+
+test('a refused send (401) keeps the pending question and waits for sign-in', () => {
+  const sent = submitQuestion(initialTutorState(), TURN.question).state;
+  const waiting = awaitSignIn(sent);
+  assert.equal(waiting.pending?.question, TURN.question);
+  assert.equal(waiting.awaitingSignIn, true);
+  assert.equal(turnFailed(waiting, 'Provider failed.').awaitingSignIn, false);
+});
+
+test('a sign-in redirect hands over the conversation, pending question and draft once', () => {
+  const now = Date.parse('2026-12-07T10:00:00Z');
+  let state = submitQuestion(initialTutorState(), TURN.question).state;
+  state = turnSucceeded(state, TURN);
+  const inputs = { statement: 'cash', compareYears: true } as const;
+  state = awaitSignIn(state, submitQuestion(state, 'Why is cash different?', inputs).requestToSend);
+
+  const raw = tutorHandoff(state, 'Draft follow-up', now);
+  assert.ok(raw);
+  const restored = restoreTutorHandoff(raw, now + 60_000);
+  assert.deepEqual(restored?.state, state);
+  assert.equal(restored?.draft, 'Draft follow-up');
+  assert.equal(restored?.state.sending, false, 'nothing sends itself after a page load');
+  assert.equal(tutorHandoffKey('company-accounts'), 'dv-tutor-handoff:company-accounts');
+});
+
+test('an empty conversation is not handed over', () => {
+  assert.equal(tutorHandoff(initialTutorState(), '   ', 0), null);
+});
+
+test('a stale, future, malformed or tampered handoff is ignored', () => {
+  const now = Date.parse('2026-12-07T10:00:00Z');
+  const raw = tutorHandoff(turnSucceeded(submitQuestion(initialTutorState(), TURN.question).state, TURN), '', now)!;
+  assert.ok(restoreTutorHandoff(raw, now));
+  assert.equal(restoreTutorHandoff(raw, now + TUTOR_HANDOFF_TTL_MS + 1), null);
+  assert.equal(restoreTutorHandoff(raw, now - 1), null);
+  assert.equal(restoreTutorHandoff('{', now), null);
+  assert.equal(restoreTutorHandoff(null, now), null);
+  const tampered = JSON.parse(raw);
+  tampered.confirmed[0].citations[0].filingUrl = 'javascript:alert(1)';
+  assert.equal(restoreTutorHandoff(JSON.stringify(tampered), now), null);
+  const oversized = JSON.parse(raw);
+  oversized.draft = 'x'.repeat(5000);
+  assert.equal(restoreTutorHandoff(JSON.stringify(oversized), now), null);
 });
