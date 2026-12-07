@@ -110,9 +110,9 @@ export type LearnerEvent<T extends WidgetInputs = WidgetInputs> =
 export type RenderEvent = { readonly type: 'rendered'; readonly pane: PaneKey } | { readonly type: 'renderFailed'; readonly pane: PaneKey };
 
 /** From browser storage: the Lesson's Saved notes, read after the page opened or written by another tab. */
-export type StorageEvent = { readonly type: 'savedNotesLoaded'; readonly notes: readonly SavedNote[] };
+export type SavedNotesEvent = { readonly type: 'savedNotesLoaded'; readonly notes: readonly SavedNote[] };
 
-export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent | StorageEvent;
+export type WorkbenchEvent<T extends WidgetInputs = WidgetInputs> = TutorEvent | LearnerEvent<T> | RenderEvent | SavedNotesEvent;
 type EventOf<Type extends WorkbenchEvent['type']> = Extract<WorkbenchEvent, { readonly type: Type }>;
 
 type Live = {

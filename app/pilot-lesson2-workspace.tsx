@@ -41,7 +41,7 @@ export default function PilotLesson2Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  // Widget panes and Pinned views are in memory only, never written to assessment progress.
+  // Widget panes live in memory; Pinned views are kept in Saved notes, never in assessment progress.
   const workbench = usePreparedWidget<SaleTimingWidgetInputs>(PILOT_LESSON2);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson2Progress>({
@@ -127,6 +127,7 @@ export default function PilotLesson2Workspace({
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
       storageStatus={storageStatus}
+      notesStorageStatus={workbench.notesStorage}
       panes={panes}
       closedFeedback={workbench.feedback("top", conversation.submit, sending)}
       onReopen={workbench.reopen}
