@@ -50,11 +50,21 @@ test('PilotLesson1Workspace opens with one Widget pane and no Pinned comparison 
   assert.match(html, /aria-pressed="true">One year/);
   assert.doesNotMatch(html, /Pinned comparison|No pinned statement|Empty frame|pinned-pane/);
   assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
+  // The Tutor opens at 40% of the width, and the divider resets there.
+  assert.match(html, /aria-orientation="vertical"[^>]*aria-valuenow="40" aria-valuetext="40% Tutor, 60% Widget panes"/);
+  assert.match(html, /title="Resize panes · Double-click to reset to 40:60"/);
+  assert.match(html, /Enter resets the split to 40:60\./);
   assert.doesNotMatch(html, /aria-orientation="horizontal"/, 'the height divider appears with a second pane');
-  assert.match(html, /aria-label="Close Widget"/);
-  assert.match(html, /Pin this view/);
+  // The pane's title bar names its Widget and holds the pin and close icons, each with a tooltip.
+  assert.match(html, /<h2 id="widget-pane-title"[^>]*>Trent’s statements<\/h2>/);
+  assert.equal(html.match(/aria-label="Pin this view"/g)?.length, 1, 'one pin, in the title bar');
+  assert.ok(html.indexOf('aria-label="Pin this view"') < html.indexOf('aria-label="Prepared financial statement Widget"'), 'pin sits above the Widget');
+  assert.doesNotMatch(html, />Pin this view<\/button>/, 'no text pin button in the Widget');
+  assert.match(html, /aria-label="Close Trent’s statements"/);
+  assert.match(html, /aria-hidden="true">Pin this view<\/span>/);
+  assert.match(html, /aria-hidden="true">Close Trent’s statements<\/span>/);
   assert.match(html, /Reset live view/);
-  assert.match(html, /Jump to Widget ↓/);
+  assert.match(html, /href="#widget-pane-title">Jump to Trent’s statements ↓/);
   assert.match(html, /<p[^>]*role="status"[^>]*id="widget-pane-announcements"[^>]*><\/p>/, 'a polite live region waits for pane changes');
   assert.match(html, /Start Final assessment/);
   assert.match(html, /Ask Tutor/);
@@ -65,8 +75,9 @@ test('PilotLesson1Workspace opens with one Widget pane and no Pinned comparison 
 test('two Widget panes stack top then bottom with the height divider between them, each with its own close and jump links', async () => {
   const { default: PilotWorkbenchShell } = await import('../app/pilot-workbench-shell');
   const pane = (key: string, position: 'top' | 'bottom', view: 'live' | 'pinned', text: string) => ({
-    key, position, view, regionLabel: `${text} region`, feedback: null, renderKey: key,
+    key, position, view, widgetTitle: 'Trent’s statements', regionLabel: `${text} region`, feedback: null, renderKey: key,
     onClose: () => {}, onRendered: () => {}, onRenderFailure: () => {}, children: createElement('p', null, text),
+    ...(view === 'live' ? { onPin: () => {}, pinLabel: 'Replace pinned view' } : {}),
   });
   const html = renderToStaticMarkup(createElement(PilotWorkbenchShell, {
     heading: createElement('h1', { id: 'lesson-title' }, 'Company accounts'),
@@ -79,11 +90,20 @@ test('two Widget panes stack top then bottom with the height divider between the
   const bottom = html.indexOf('<section class="pane" id="widget-pane-bottom"');
   assert.ok(top >= 0 && top < divider && divider < bottom, 'top pane, height divider, bottom pane');
   assert.ok(html.indexOf('Live statement') < html.indexOf('Pinned statement'));
-  assert.match(html, /<h2 id="widget-pane-title"[^>]*>Widget<\/h2>/);
+  assert.match(html, /<h2 id="widget-pane-title"[^>]*>Trent’s statements<\/h2>/);
   assert.match(html, /<h2 id="widget-pane-bottom-title"[^>]*>Pinned view<\/h2>/);
-  assert.match(html, /aria-label="Close Widget"/);
+  assert.match(html, /aria-label="Close Trent’s statements"/);
   assert.match(html, /aria-label="Close Pinned view"/);
+  // Only the live pane can be pinned; its tooltip says the pin replaces the Pinned view below.
+  assert.equal(html.match(/aria-label="Pin this view"/g)?.length, 1);
+  assert.ok(html.indexOf('aria-label="Pin this view"') < bottom);
+  const described = html.match(/aria-label="Pin this view" aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(described && new RegExp(`id="${described}"[^>]*>Replace pinned view<`).test(html), 'the tooltip describes the pin');
+  assert.match(html, /href="#widget-pane-title">Jump to Trent’s statements ↓/);
   assert.match(html, /aria-controls="widget-pane widget-pane-bottom"/);
+  assert.match(html, /aria-orientation="horizontal"[^>]*aria-valuenow="50"/);
+  assert.match(html, /title="Resize panes · Double-click to reset to 50:50"/);
+  assert.match(html, /Enter resets the split to 50:50\./);
   assert.match(html, /href="#widget-pane-bottom-title">Jump to Pinned view ↓/);
   assert.match(html, /role="region" aria-label="Pinned statement region"/);
   assert.match(html, /id="widget-pane-announcements"[^>]*><span>Pinned view shown in the bottom Widget pane\.<\/span>/);
@@ -95,7 +115,8 @@ test('two Widget panes stack top then bottom with the height divider between the
   }));
   assert.match(closed, /aria-label="Widget closed"/);
   assert.match(closed, /Closed feedback/);
-  assert.match(closed, />Reopen Widget</);
+  // Offers, close questions and the closed card share one quiet button style.
+  assert.match(closed, /<button type="button" class="quietButton">Reopen Widget<\/button>/);
   assert.doesNotMatch(closed, /role="separator"[^>]*aria-orientation="horizontal"/);
 });
 
@@ -131,19 +152,18 @@ test('PilotStatementWidget renders all three statements and Compare years throug
   assert.match(cfHtml, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=215/);
 });
 
-test('PilotStatementWidget live view offers Pin and Reset, pinned view is a disabled fixed snapshot', async () => {
+test('PilotStatementWidget live view offers Reset, pinned view is a disabled fixed snapshot', async () => {
   const { default: PilotStatementWidget } = await import('../app/pilot-statement-widget');
 
   const liveHtml = renderToStaticMarkup(
     createElement(PilotStatementWidget, {
       inputs: { statement: 'cash', compareYears: false },
       onPatch: () => {},
-      onPin: () => {},
       onReset: () => {},
     }),
   );
   assert.match(liveHtml, /Live view/);
-  assert.match(liveHtml, /Pin this view/);
+  assert.doesNotMatch(liveHtml, /Pin this view/, 'the pin is in the pane title bar');
   assert.match(liveHtml, /Reset live view/);
 
   const pinnedHtml = renderToStaticMarkup(

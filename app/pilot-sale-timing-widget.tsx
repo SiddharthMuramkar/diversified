@@ -18,9 +18,7 @@ type SaleTimingContext = {
   inputs: SaleTimingWidgetInputs;
   updateInputs: (patch: Partial<SaleTimingWidgetInputs>) => void;
   variant: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 };
 
 const WidgetContext = createContext<SaleTimingContext | null>(null);
@@ -176,7 +174,7 @@ function CutoffReadout({output}:{output?: 'revenue'|'receipt'|'receivable'|'adva
 }
 
 function SaleTimingFrame({children}:{children:ReactNode}) {
-  const {inputs,variant,onPin,onReset,pinActionLabel}=useSaleTimingContext();
+  const {inputs,variant,onReset}=useSaleTimingContext();
   const pinned=variant==='pinned';
   const view=resolveSaleTimingWidgetView(inputs);
   const {scenario, filingEvidence}=view;
@@ -193,18 +191,11 @@ function SaleTimingFrame({children}:{children:ReactNode}) {
       )}
       <p className={styles.metaLine}>{view.hypotheticalDisclosure}</p>
 
-      {!pinned && (onPin || onReset) && (
+      {!pinned && onReset && (
         <div className={styles.widgetActions}>
-          {onPin && (
-            <button type="button" className={styles.toggleButton} onClick={onPin}>
-              {pinActionLabel ?? "Pin this view"}
-            </button>
-          )}
-          {onReset && (
-            <button type="button" className={styles.toggleButton} onClick={onReset}>
-              Reset live view
-            </button>
-          )}
+          <button type="button" className={styles.toggleButton} onClick={onReset}>
+            Reset live view
+          </button>
         </div>
       )}
 
@@ -240,24 +231,20 @@ export default function PilotSaleTimingWidget({
   inputs,
   onPatch,
   variant = "live",
-  onPin,
   onReset,
-  pinActionLabel,
   composition,
 }: {
   inputs: SaleTimingWidgetInputs;
   onPatch?: (patch: Partial<SaleTimingWidgetInputs>) => void;
   variant?: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
   composition?: ComposedSelection;
 }) {
   const spec = composition ? buildComposedSaleTimingSpec(composition) : buildSaleTimingWidgetSpec(inputs);
 
   return (
     <WidgetContext.Provider
-      value={{ inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
+      value={{ inputs, updateInputs: onPatch ?? (() => {}), variant, onReset }}
     >
       <JSONUIProvider registry={registry}>
         {composition ? <SaleTimingFrame><Renderer spec={spec} registry={registry} /></SaleTimingFrame> : <Renderer spec={spec} registry={registry} />}

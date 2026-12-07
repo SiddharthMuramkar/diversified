@@ -38,7 +38,7 @@ async function render(blocks: unknown[], inputs: { year: '2025' | '2026' | null 
     ...(inputs.year ? { year: inputs.year } : {}), blocks,
   });
   assert.ok(selection && isStatementComposition(selection), 'the composition is valid');
-  return renderToStaticMarkup(createElement(PilotComposedStatementWidget, { selection, inputs, variant, onPin: () => {}, onReset: () => {} }));
+  return renderToStaticMarkup(createElement(PilotComposedStatementWidget, { selection, inputs, variant, onReset: () => {} }));
 }
 
 /** The text of the markup, with tags removed, for reading order and wording. */
@@ -97,7 +97,7 @@ test('year compare shows the chosen lines in two columns with the change', async
   assert.ok(html.includes(`href="${cashFlowPage}"`));
 });
 
-test('the frame holds the blocks in order, with the year control, pin and reset, and a pinned copy is fixed', async () => {
+test('the frame holds the blocks in order, with the year control and reset, and a pinned copy is fixed', async () => {
   const blocks = [
     { kind: 'balance-check' },
     { kind: 'group', children: [{ kind: 'cash-walk' }, { kind: 'year-compare', statement: 'income', lines: ['revenue'] }] },
@@ -111,7 +111,7 @@ test('the frame holds the blocks in order, with the year control, pin and reset,
   assert.match(live, /role="group" aria-label="Year for the balance check and cash walk"/);
   assert.match(live, /aria-pressed="true"[^>]*>FY 2025–26</);
   assert.match(live, /aria-pressed="false"[^>]*>FY 2024–25</);
-  assert.match(words, /Pin this view/);
+  assert.doesNotMatch(words, /Pin this view/, 'the pin is in the pane title bar');
   assert.match(words, /Reset live view/);
   assert.doesNotMatch(live, /Tutor reference/, 'Composed Widgets carry no annotations');
 

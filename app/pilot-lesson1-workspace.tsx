@@ -21,6 +21,7 @@ import {
 import { describeStatementComparison, type StatementWidgetInputs } from "@/lib/pilot/statement-widget";
 import { isStatementComposition, type ComposedStatementInputs } from "@/lib/pilot/statement-composition";
 import { PILOT_LESSON1 } from "@/lib/pilot/lesson-data";
+import { widgetTitle } from "@/lib/pilot/pane-titles";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
@@ -87,8 +88,6 @@ export default function PilotLesson1Workspace({
           selection={selection}
           inputs={inputs}
           onYearChange={(year) => workbench.edit(key, { year })}
-          pinActionLabel={pane.pinActionLabel}
-          onPin={() => workbench.pin(key)}
           onReset={() => workbench.edit(key, pane.resetInputs)}
         />
       ) : <PilotComposedStatementWidget selection={selection} inputs={inputs} variant="pinned" />;
@@ -99,8 +98,6 @@ export default function PilotLesson1Workspace({
         annotation={pane.annotation}
         inputs={inputs}
         onPatch={(patch) => workbench.edit(key, { ...inputs, ...patch })}
-        pinActionLabel={pane.pinActionLabel}
-        onPin={() => workbench.pin(key)}
         onReset={() => workbench.edit(key, pane.resetInputs)}
       />
     ) : <PilotStatementWidget inputs={inputs} variant="pinned" />;
@@ -117,10 +114,12 @@ export default function PilotLesson1Workspace({
       key: pane.key,
       position: pane.position,
       view: pane.view,
+      widgetTitle: widgetTitle(pane.selection),
       regionLabel: pane.view === "pinned" ? "Pinned financial statement view"
         : composed ? "Composed financial statement Widget" : "Prepared financial statement Widget",
       feedback: workbench.feedback(pane.position, conversation.submit, sending),
       renderKey: pane.renderKey,
+      ...(pane.view === "live" && { onPin: () => workbench.pin(pane.key), pinLabel: pane.pinActionLabel }),
       onClose: () => workbench.close(pane.key),
       onRendered: () => workbench.rendered(pane.key),
       onRenderFailure: () => workbench.renderFailed(pane.key),

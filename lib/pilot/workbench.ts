@@ -12,6 +12,16 @@ export const HEIGHT_SPLIT_MIN_REM = { first: 10, second: 10 } as const;
 export type SplitOrientation = 'vertical' | 'horizontal';
 export type SplitBounds = { readonly minPx: number; readonly maxPx: number };
 
+/** Where the dividers start, and where reset returns them: the Tutor's share of the
+ * width beside the Widget panes, and the top Widget pane's share of their column.
+ * Starting values from the pane prototype (#42); tuning either is a change here. */
+export const OPENING_SPLIT = { tutorWidth: 0.4, topPaneHeight: 0.5 } as const;
+
+/** The first pane's opening share for a divider: the width divider sits beside the Tutor. */
+export function openingSplitFraction(orientation: SplitOrientation): number {
+  return orientation === 'vertical' ? OPENING_SPLIT.tutorWidth : OPENING_SPLIT.topPaneHeight;
+}
+
 export function splitBounds(availablePx: number, minFirstPx: number, minSecondPx: number): SplitBounds {
   const available = Math.max(0, availablePx);
   const minPx = Math.min(minFirstPx, available / 2);
@@ -29,8 +39,14 @@ export function clampSplitPx(
   return Math.max(minPx, Math.min(maxPx, positionPx));
 }
 
-export function resetSplitPx(availablePx: number, minFirstPx: number, minSecondPx: number): number {
-  return clampSplitPx(availablePx / 2, availablePx, minFirstPx, minSecondPx);
+/** The opening split for this divider, kept inside both panes' minimums. */
+export function resetSplitPx(
+  orientation: SplitOrientation,
+  availablePx: number,
+  minFirstPx: number,
+  minSecondPx: number,
+): number {
+  return clampSplitPx(availablePx * openingSplitFraction(orientation), availablePx, minFirstPx, minSecondPx);
 }
 
 export function splitPercent(positionPx: number, availablePx: number): number {
@@ -77,7 +93,7 @@ export function applySplitKey(
     case 'max':
       return maxPx;
     case 'reset':
-      return resetSplitPx(availablePx, minFirstPx, minSecondPx);
+      return resetSplitPx(orientation, availablePx, minFirstPx, minSecondPx);
   }
 }
 

@@ -4,6 +4,7 @@ import {
   Component,
   Fragment,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,14 +14,17 @@ import {
 } from "react";
 import {
   HEIGHT_SPLIT_MIN_REM,
+  OPENING_SPLIT,
   SPLIT_TRACK_REM,
   WIDTH_SPLIT_MIN_REM,
   applySplitKey,
   clampSplitPx,
+  openingSplitFraction,
   splitBounds,
   splitPercent,
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
+import { paneTitles } from "@/lib/pilot/pane-titles";
 import styles from "./pilot-workbench.module.css";
 
 class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>void;onRendered:()=>void},{failed:boolean}> {
@@ -113,25 +117,79 @@ export function usePilotAssessmentProgress<Progress>({
   };
 }
 
-function PaneIcon({ kind }: { kind: "tutor" | "widget" | "pin" }) {
+/** Stroke icons drawn on a 16-unit grid; CSS sets their size (--wb-icon). */
+const iconPaths = {
+  tutor: "M2.5 3.5h11v7H7l-3 2v-2H2.5zM5.5 7h5",
+  widget: "M2.5 3h11v10h-11zM2.5 6h11M6 6v7",
+  pinned: "M4 2.5h8v11l-4-2.6-4 2.6z",
+  pin: "M9.6 1.9 14.1 6.4M10.7 3 6.6 6.1 3.9 6.4l5.7 5.7.3-2.7 3.1-4.1M6.7 9.3 2.3 13.7",
+  close: "m3.6 3.6 8.8 8.8m0-8.8-8.8 8.8",
+} as const;
+
+function PaneIcon({ kind }: { kind: keyof typeof iconPaths }) {
   return (
-    <svg className={styles.paneIcon} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-      {kind === "tutor" && (
-        <>
-          <path d="M2.5 3.5h11v7H7l-3 2v-2H2.5z" stroke="currentColor" strokeLinejoin="round" />
-          <path d="M5.5 7h5" stroke="currentColor" strokeLinecap="round" />
-        </>
-      )}
-      {kind === "widget" && (
-        <>
-          <rect x="2.25" y="2.5" width="11.5" height="11" rx="1.5" stroke="currentColor" />
-          <path d="M2.5 6h11M6 6v7" stroke="currentColor" />
-        </>
-      )}
-      {kind === "pin" && (
-        <path d="M3 4.5h10v7H3zM5.5 7.25h5m-5 2h3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-      )}
+    <svg className={styles.paneIcon} aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none"
+      stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d={iconPaths[kind]} />
     </svg>
+  );
+}
+
+/** A quiet icon button in a pane's title bar: muted until hover or focus, a full
+ * 2.75rem target, and a tooltip on hover or keyboard focus that Escape dismisses.
+ * The tooltip repeats the name, so it is hidden from assistive technology unless
+ * it says more, in which case it describes the button. */
+function IconButton({
+  icon,
+  label,
+  tooltip = label,
+  onClick,
+}: {
+  icon: "pin" | "close";
+  label: string;
+  tooltip?: string;
+  onClick: () => void;
+}) {
+  const tooltipId = useId();
+  const [dismissed, setDismissed] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  // A tooltip shown by hover is dismissed by Escape wherever focus is.
+  useEffect(() => {
+    if (!hovered) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDismissed(true);
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [hovered]);
+
+  return (
+    <span
+      className={styles.iconTip}
+      data-dismissed={dismissed || undefined}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => {
+        setHovered(false);
+        setDismissed(false);
+      }}
+    >
+      <button
+        type="button"
+        className={styles.iconButton}
+        data-icon={icon}
+        aria-label={label}
+        aria-describedby={tooltip === label ? undefined : tooltipId}
+        onClick={onClick}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setDismissed(true);
+        }}
+        onBlur={() => setDismissed(false)}
+      >
+        <PaneIcon kind={icon} />
+      </button>
+      <span className={styles.tooltip} id={tooltipId} aria-hidden="true">{tooltip}</span>
+    </span>
   );
 }
 
@@ -165,7 +223,10 @@ function WorkbenchDivider({
   const bounds = splitBounds(availablePx, minFirstPx, minSecondPx);
   const percent = (value: number, fallback: number) =>
     availablePx ? splitPercent(value, availablePx) : fallback;
-  const currentPercent = percent(positionPx, 50);
+  // Before the first measure the panes sit at the opening split, so that is what the divider reports.
+  const openingPercent = Math.round(openingSplitFraction(orientation) * 100);
+  const openingRatio = `${openingPercent}:${100 - openingPercent}`;
+  const currentPercent = percent(positionPx, openingPercent);
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -195,7 +256,7 @@ function WorkbenchDivider({
         aria-valuenow={currentPercent}
         aria-valuetext={`${currentPercent}% ${firstLabel}, ${100 - currentPercent}% ${secondLabel}`}
         aria-describedby={helpId}
-        title="Resize panes · Double-click to reset to 50:50"
+        title={`Resize panes · Double-click to reset to ${openingRatio}`}
         onKeyDown={(event) => {
           const next = applySplitKey(
             positionPx,
@@ -230,9 +291,7 @@ function WorkbenchDivider({
       >
         <span aria-hidden="true" />
         <span id={helpId} className={styles.visuallyHidden}>
-          {orientation === "vertical"
-            ? "Left and Right arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to 50:50."
-            : "Up and Down arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to 50:50."}
+          {`${orientation === "vertical" ? "Left and Right" : "Up and Down"} arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to ${openingRatio}.`}
         </span>
       </div>
     </>
@@ -255,20 +314,32 @@ export type ShellWidgetPane = {
   key: string;
   position: "top" | "bottom";
   view: "live" | "pinned";
+  /** The name of the Widget the pane holds; the title bar and close button use it. */
+  widgetTitle: string;
   /** Names the pane's scroll region. */
   regionLabel: string;
   feedback: ReactNode;
   /** A new value mounts the pane's Widget afresh. */
   renderKey: string;
+  /** Pins the pane's live view; a Pinned view has no pin. */
+  onPin?: () => void;
+  /** What pinning does here, shown in the pin's tooltip ("Replace pinned view" when it replaces one). */
+  pinLabel?: string;
   onClose: () => void;
   onRendered: () => void;
   onRenderFailure: () => void;
   children: ReactNode;
 };
 
+/** The two tracks either side of a divider: the measured size of the first, or before
+ * the first measure (and in the server render) the opening split as fractions. */
+function splitTracks(first: string, second: string, firstPx: number | null, opening: number): CSSProperties {
+  return (firstPx === null
+    ? { [first]: `${opening}fr`, [second]: `${1 - opening}fr` }
+    : { [first]: `${firstPx}px`, [second]: "1fr" }) as CSSProperties;
+}
+
 const paneId = (position: ShellWidgetPane["position"]) => (position === "top" ? "widget-pane" : "widget-pane-bottom");
-const paneTitle = ({ position, view }: Pick<ShellWidgetPane, "position" | "view">) =>
-  view === "pinned" ? "Pinned view" : position === "top" ? "Widget" : "Widget below";
 
 /** Shared pilot Lesson workspace: the Tutor beside one or two Widget panes, top then bottom. */
 export default function PilotWorkbenchShell({
@@ -309,8 +380,9 @@ export default function PilotWorkbenchShell({
   /** The element that last had focus in the Widget column, and the pane it was in. */
   const focused = useRef<{ element: Element; pane: string | null } | null>(null);
   const [top, bottom] = panes;
-  const [widthFraction, setWidthFraction] = useState(0.5);
-  const [heightFraction, setHeightFraction] = useState(0.5);
+  const titles = paneTitles(panes);
+  const [widthFraction, setWidthFraction] = useState<number>(OPENING_SPLIT.tutorWidth);
+  const [heightFraction, setHeightFraction] = useState<number>(OPENING_SPLIT.topPaneHeight);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
     availablePx: 0,
     minFirstPx: WIDTH_SPLIT_MIN_REM.first * 16,
@@ -412,11 +484,7 @@ export default function PilotWorkbenchShell({
       <div
         className={styles.workbench}
         ref={workbenchRef}
-        style={
-          widthMeasure.availablePx
-            ? ({ "--split-left": `${tutorPx}px` } as CSSProperties)
-            : undefined
-        }
+        style={splitTracks("--split-left", "--split-right", widthMeasure.availablePx ? tutorPx : null, OPENING_SPLIT.tutorWidth)}
       >
         <section className={styles.pane} id="tutor-pane" tabIndex={-1} aria-labelledby="tutor-pane-title">
           <header className={styles.paneHead}>
@@ -424,9 +492,11 @@ export default function PilotWorkbenchShell({
               <PaneIcon kind="tutor" />
               <h2 id="tutor-pane-title">Tutor</h2>
             </div>
-            <a className={styles.jumpLink} href={top ? "#widget-pane-title" : "#widget-closed"}>
-              Jump to Widget ↓
-            </a>
+            <div className={styles.paneJumps}>
+              <a className={styles.jumpLink} href={top ? "#widget-pane-title" : "#widget-closed"}>
+                Jump to {top ? titles[0] : "Widget closed"} ↓
+              </a>
+            </div>
           </header>
 
           <div
@@ -461,11 +531,11 @@ export default function PilotWorkbenchShell({
           measure={widthMeasure}
           positionPx={tutorPx}
           onPositionPx={(px) => moveSplit(widthMeasure, setWidthFraction, px)}
-          onReset={() => setWidthFraction(0.5)}
+          onReset={() => setWidthFraction(OPENING_SPLIT.tutorWidth)}
           labelledBy="tutor-pane-title"
           controls="tutor-pane widget-workspace"
           firstLabel="Tutor"
-          secondLabel="Widget workspace"
+          secondLabel="Widget panes"
           helpId="width-resize-help"
         />
 
@@ -484,11 +554,7 @@ export default function PilotWorkbenchShell({
               if (focused.current?.element === element && element.isConnected) focused.current = null;
             });
           }}
-          style={
-            bottom && heightMeasure.availablePx
-              ? ({ "--widget-top": `${widgetTopPx}px` } as CSSProperties)
-              : undefined
-          }
+          style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, OPENING_SPLIT.topPaneHeight) : undefined}
         >
           {!top && (
             <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed">
@@ -500,7 +566,7 @@ export default function PilotWorkbenchShell({
                 </p>
               </div>
               {closedFeedback}
-              <button type="button" className={styles.toggleButton} ref={reopenRef} onClick={onReopen}>
+              <button type="button" className={styles.quietButton} ref={reopenRef} onClick={onReopen}>
                 Reopen Widget
               </button>
             </div>
@@ -508,7 +574,7 @@ export default function PilotWorkbenchShell({
 
           {panes.map((pane, index) => {
             const id = paneId(pane.position);
-            const title = paneTitle(pane);
+            const title = titles[index];
             const below = index === 0 ? bottom : undefined;
             return (
               <Fragment key={pane.key}>
@@ -518,10 +584,10 @@ export default function PilotWorkbenchShell({
                     measure={heightMeasure}
                     positionPx={widgetTopPx}
                     onPositionPx={(px) => moveSplit(heightMeasure, setHeightFraction, px)}
-                    onReset={() => setHeightFraction(0.5)}
+                    onReset={() => setHeightFraction(OPENING_SPLIT.topPaneHeight)}
                     labelledBy="widget-pane-title"
                     controls="widget-pane widget-pane-bottom"
-                    firstLabel={paneTitle(top)}
+                    firstLabel={titles[0]}
                     secondLabel={title}
                     helpId="height-resize-help"
                   />
@@ -529,22 +595,19 @@ export default function PilotWorkbenchShell({
                 <section className={styles.pane} id={id} aria-labelledby={`${id}-title`} data-pane-key={pane.key}>
                   <header className={styles.paneHead}>
                     <div className={styles.paneName}>
-                      <PaneIcon kind={pane.view === "pinned" ? "pin" : "widget"} />
+                      <PaneIcon kind={pane.view === "pinned" ? "pinned" : "widget"} />
                       <h2 id={`${id}-title`} tabIndex={-1}>{title}</h2>
                     </div>
-                    <div className={styles.paneHeadActions}>
-                      <button
-                        type="button"
-                        className={styles.closeButton}
-                        aria-label={`Close ${title}`}
-                        title={`Close ${title}`}
-                        onClick={pane.onClose}
-                      >
-                        <span aria-hidden="true">×</span>
-                      </button>
+                    <div className={styles.paneActions}>
+                      {pane.onPin && (
+                        <IconButton icon="pin" label="Pin this view" tooltip={pane.pinLabel} onClick={pane.onPin} />
+                      )}
+                      <IconButton icon="close" label={`Close ${title}`} onClick={pane.onClose} />
+                    </div>
+                    <div className={styles.paneJumps}>
                       {below && (
                         <a className={styles.jumpLink} href={`#${paneId(below.position)}-title`}>
-                          Jump to {paneTitle(below)} ↓
+                          Jump to {titles[1]} ↓
                         </a>
                       )}
                       <a className={styles.jumpLink} href="#tutor-pane">

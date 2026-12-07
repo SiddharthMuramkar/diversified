@@ -88,7 +88,7 @@ try {
   await noHorizontalOverflow(page, 'composed Widget at 1280 × 900');
 
   // 2. Pin it, then switch the year: the live Widget changes, the Pinned view does not.
-  await card.getByRole('button', { name: 'Pin this view' }).click();
+  await widget.getByRole('button', { name: 'Pin this view' }).click(); // the pin is in the pane's title bar
   const pinnedCard = pinned.getByRole('article', { name: 'Trent Limited composed figures' });
   await pinnedCard.waitFor();
   assert.match(await textOf(pinnedCard), /Pinned view · Fixed snapshot/);

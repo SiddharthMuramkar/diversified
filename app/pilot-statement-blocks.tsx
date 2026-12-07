@@ -177,26 +177,23 @@ export function CashWalkBlock({ year }: { year: TrentYear }) {
   );
 }
 
-/** The card around a Lesson 1 Composed Widget: its scope and unit, the learner's
- * year control when a balance check or cash walk is present, and pin and reset. */
+/** The card around a Lesson 1 Composed Widget: its scope and unit, and the learner's
+ * year control and reset when a balance check or cash walk is present. The pin is in
+ * the pane's title bar. */
 export function ComposedStatementFrame({
   children,
   showsYear,
   year,
   onYearChange,
   variant,
-  onPin,
   onReset,
-  pinActionLabel,
 }: {
   children: ReactNode;
   showsYear: boolean;
   year: TrentYear | null;
   onYearChange?: (year: TrentYear) => void;
   variant: "live" | "pinned";
-  onPin?: () => void;
   onReset?: () => void;
-  pinActionLabel?: string;
 }) {
   const pinned = variant === "pinned";
   return (
@@ -229,18 +226,11 @@ export function ComposedStatementFrame({
         </div>
       )}
 
-      {!pinned && (onPin || (showsYear && onReset)) && (
+      {!pinned && showsYear && onReset && (
         <div className={styles.widgetActions}>
-          {onPin && (
-            <button type="button" className={styles.toggleButton} onClick={onPin}>
-              {pinActionLabel ?? "Pin this view"}
-            </button>
-          )}
-          {showsYear && onReset && (
-            <button type="button" className={styles.toggleButton} onClick={onReset}>
-              Reset live view
-            </button>
-          )}
+          <button type="button" className={styles.toggleButton} onClick={onReset}>
+            Reset live view
+          </button>
         </div>
       )}
 

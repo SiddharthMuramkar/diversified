@@ -58,8 +58,9 @@ test('the close question sits under the Tutor message that asked, after its answ
   assert.ok(second.indexOf('Synthetic answer two.') < second.indexOf('Close the bottom Widget pane?'));
   assert.match(second, /role="group" aria-labelledby="([^"]+)"[^>]*>[\s\S]*<p id="\1"[^>]*>Close the bottom Widget pane\?<\/p>/);
   assert.match(second, /It shows your Pinned view, which is kept either way\./);
-  assert.match(second, /<button type="button"[^>]*>Close it<\/button>/);
-  assert.match(second, /<button type="button"[^>]*>Keep it<\/button>/);
+  // Close questions use the same quiet button as offers.
+  assert.match(second, /<button type="button" class="quietButton"[^>]*>Close it<\/button>/);
+  assert.match(second, /<button type="button" class="quietButton"[^>]*>Keep it<\/button>/);
   assert.ok(second.indexOf('Close it') < second.indexOf('Keep it'));
 });
 
