@@ -112,6 +112,7 @@ try {
         await top.waitFor();
         assert.equal(await top.getByRole('heading',{level:2}).innerText(), lesson.widget, `${where}: the pane is titled by its Widget`);
 
+        assert.equal(await vertical.isVisible(), !stacked, `${where}: the panes should be ${stacked ? 'stacked' : 'side by side'}`);
         // One pane: it takes the whole Widget column.
         let m = await page.evaluate(measure);
         assertPanes(m, `${where} one pane`, 1);
