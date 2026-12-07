@@ -136,8 +136,9 @@ console errors. Seen on screen and not checked by any script:
 - At 1280 × 650 with two panes, each pane shows about 220px under its title
   bar, so neither Widget's key figure is in view without scrolling the pane
   (as #42 and #50 found).
-- Pressing "Ask Tutor" disables it while the Tutor answers, so focus on it
-  falls to the page (this predates spec #41).
+- Pressing "Ask Tutor" disabled it while the Tutor answered, so focus on it
+  fell to the page (this predated spec #41). Since the review fixes it is
+  `aria-disabled` and keeps focus; `widget-requests` checks it by keyboard.
 
 Not run here: Safari (WebKit cannot start on this machine) and Firefox (not
 installed), a real Mac display, a screen reader (announcements are asserted
