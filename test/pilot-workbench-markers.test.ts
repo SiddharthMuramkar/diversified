@@ -3,41 +3,11 @@
 // events and read through its selectors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  applyWorkbenchEvent,
-  initialWorkbenchState,
-  selectMarker,
-  selectPanes,
-  selectQuestionContext,
-  tutorRequestEvent,
-  type WorkbenchEvent,
-  type WorkbenchState,
-} from '../lib/pilot/workbench-state';
-import { PILOT_LESSON1 } from '../lib/pilot/lesson-data';
-import { TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import { selectMarker, type WorkbenchEvent } from '../lib/pilot/workbench-state';
+import { keyAt, lesson1, open, opened1, play, renderAll, statement, tutor } from './fixtures/workbench-driver';
 
-const statement = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset });
-const open = (selection: unknown, pane?: string) => ({ action: 'open', selection, ...(pane ? { pane } : {}) });
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-
-/** The Tutor's reply to a question asked while `asked` was on screen. */
-function reply(asked: WorkbenchState, turnId: string, workspaceRequest: unknown): WorkbenchEvent {
-  const event = tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest, evidence: { turnId } }, { question: 'Why?', ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
-/** The Tutor replies to a question asked on `state`, and every pane renders. */
-const tutor = (state: WorkbenchState, turnId: string, workspaceRequest: unknown) => renderAll(play(state, reply(state, turnId, workspaceRequest)));
-const opened = () => renderAll(initialWorkbenchState(PILOT_LESSON1));
+const reply = lesson1;
+const opened = opened1;
 
 test('a Tutor message that opens a pane below carries "Opened below", which leads to that pane', () => {
   const two = tutor(opened(), 'turn-1', open(statement('cash')));

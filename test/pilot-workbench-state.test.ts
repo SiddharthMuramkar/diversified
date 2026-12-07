@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyWorkbenchEvent,
   initialWorkbenchState,
   selectAnnouncement,
   selectEvidence,
@@ -14,49 +13,32 @@ import {
   selectQuestionContext,
   selectRequestOutcome,
   tutorRequestEvent,
-  type WorkbenchEvent,
-  type WorkbenchState,
 } from '../lib/pilot/workbench-state';
 import { PILOT_LESSON1, PILOT_LESSON2 } from '../lib/pilot/lesson-data';
-import { TUTOR_LESSON2_ID, TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import { TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import {
+  close,
+  edit,
+  failRender,
+  keyAt,
+  lesson1,
+  lesson2,
+  open,
+  opened1,
+  opened2,
+  pin,
+  play,
+  renderAll,
+  replace,
+  sale,
+  shown,
+  statement,
+} from './fixtures/workbench-driver';
 
 const quiet = { answering: null, failure: null, retryQuestion: null, offer: null };
-const statement = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset });
-const sale = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset });
 const eventOrder = { kind: 'event-order', input: 'scenarioId', action: 'select-scenario' };
 const composed = (preset: string, ...blocks: unknown[]) => ({ ...sale(preset), kind: 'composed', blocks: [eventOrder, ...blocks] });
 const receivable = { kind: 'readout', output: 'receivable', unit: '₹' };
-const open = (selection: unknown, pane?: string) => ({ action: 'open', ...(pane ? { pane } : {}), selection });
-const replace = (pane: string, selection: unknown) => ({ action: 'replace', pane, selection });
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-/** What each pane shows, top first. */
-const shown = (state: WorkbenchState) => selectPanes(state).map(({ position, view, selection, inputs }) => ({ position, view, selection, inputs }));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-/** The learner's own events, naming a pane by where it is now. */
-const edit = (state: WorkbenchState, position: 'top' | 'bottom', inputs: object): WorkbenchEvent => ({ type: 'edit', pane: keyAt(state, position), inputs } as WorkbenchEvent);
-const close = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'close', pane: keyAt(state, position) });
-const pin = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'pin', pane: keyAt(state, position) });
-/** Every open pane confirms its render, as the React boundaries do after each commit. */
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
-const failRender = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'renderFailed', pane: keyAt(state, position) });
-
-/** The Tutor's reply to a question asked while `asked` was on screen. */
-function reply(lessonId: string, asked: WorkbenchState, turnId: string, workspaceRequest: unknown, question = 'Why?'): WorkbenchEvent {
-  const event = tutorRequestEvent(lessonId, { workspaceRequest, evidence: { turnId } }, { question, ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
-const lesson1 = (asked: WorkbenchState, turnId: string, request: unknown, question?: string) => reply(TUTOR_LESSON_ID, asked, turnId, request, question);
-const lesson2 = (asked: WorkbenchState, turnId: string, request: unknown, question?: string) => reply(TUTOR_LESSON2_ID, asked, turnId, request, question);
-const opened1 = () => renderAll(initialWorkbenchState(PILOT_LESSON1));
-const opened2 = () => renderAll(initialWorkbenchState(PILOT_LESSON2));
 
 test('Lesson 1 opens one untouched pane: the Trent statements Widget on Balance sheet, One year', () => {
   const opening = initialWorkbenchState(PILOT_LESSON1);

@@ -3,8 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyWorkbenchEvent,
-  initialWorkbenchState,
   selectAnnouncement,
   selectCloseQuestion,
   selectEvidence,
@@ -13,42 +11,23 @@ import {
   selectPinnedViews,
   selectQuestionContext,
   selectRequestOutcome,
-  tutorRequestEvent,
-  type WorkbenchEvent,
-  type WorkbenchState,
 } from '../lib/pilot/workbench-state';
-import { PILOT_LESSON1, PILOT_LESSON2 } from '../lib/pilot/lesson-data';
-import { TUTOR_LESSON2_ID, TUTOR_LESSON_ID } from '../lib/tutor/corpus';
-
-const statement = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset });
-const open = (selection: unknown) => ({ action: 'open', selection });
-const foldAway = (pane: string) => ({ action: 'fold-away', pane });
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-/** What each pane shows, top first. */
-const shown = (state: WorkbenchState) => selectPanes(state).map(({ position, view, selection, inputs }) => ({ position, view, selection, inputs }));
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-/** The learner's own events, naming a pane by where it is now. */
-const edit = (state: WorkbenchState, position: 'top' | 'bottom', inputs: object): WorkbenchEvent => ({ type: 'edit', pane: keyAt(state, position), inputs } as WorkbenchEvent);
-const pin = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'pin', pane: keyAt(state, position) });
-const close = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'close', pane: keyAt(state, position) });
-
-/** The Tutor's reply to a question asked while `asked` was on screen. */
-function lesson1(asked: WorkbenchState, turnId: string, workspaceRequest: unknown): WorkbenchEvent {
-  const event = tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest, evidence: { turnId } }, { question: 'Why?', ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
-const opened1 = () => renderAll(initialWorkbenchState(PILOT_LESSON1));
-/** Lesson 1 with the Tutor's cash flow statement open below the learner's Balance sheet. */
-const twoPanes = () => renderAll(play(opened1(), lesson1(opened1(), 'turn-1', open(statement('cash')))));
+import {
+  close,
+  edit,
+  foldAway,
+  lesson1,
+  lesson2,
+  open,
+  opened1,
+  opened2,
+  pin,
+  play,
+  renderAll,
+  shown,
+  statement,
+  twoPanes,
+} from './fixtures/workbench-driver';
 
 test('fold-away on an untouched bottom pane folds it away and the top pane is left alone', () => {
   const two = twoPanes();
@@ -251,9 +230,7 @@ test('"Close it" on a changed Widget is the learner\'s close: the Tutor can brin
 });
 
 test('Lesson 2 folds away an untouched Composed Widget pane', () => {
-  const opening = renderAll(initialWorkbenchState(PILOT_LESSON2));
-  const lesson2 = (asked: WorkbenchState, turnId: string, workspaceRequest: unknown) =>
-    tutorRequestEvent(TUTOR_LESSON2_ID, { workspaceRequest, evidence: { turnId } }, { question: 'Why?', ...selectQuestionContext(asked) })!;
+  const opening = opened2();
   const breakdown = {
     kind: 'composed', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset: 'delivery-31-mar-payment-2-apr',
     blocks: [{ kind: 'event-order', input: 'scenarioId', action: 'select-scenario' }, { kind: 'timeline' }, { kind: 'readout', output: 'receivable', unit: '₹' }],

@@ -4,35 +4,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyWorkbenchEvent,
   initialWorkbenchState,
   selectAnnouncement,
   selectNotePane,
   selectPanes,
   selectPinFeedback,
-  selectQuestionContext,
   selectSavedNotes,
-  tutorRequestEvent,
   type WorkbenchEvent,
   type WorkbenchState,
 } from '../lib/pilot/workbench-state';
 import { PILOT_LESSON1 } from '../lib/pilot/lesson-data';
 import { savedNote, type SavedNote } from '../lib/pilot/saved-notes';
-import { TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import { close, keyAt, lesson1, opened1, play, renderAll, shown, statement } from './fixtures/workbench-driver';
 
-const statement = (preset: 'balance' | 'income' | 'cash') => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset }) as const;
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-const shown = (state: WorkbenchState) => selectPanes(state).map(({ position, view, selection, inputs }) => ({ position, view, selection, inputs }));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-const close = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'close', pane: keyAt(state, position) });
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
 const openBeside = (note: SavedNote): WorkbenchEvent => ({ type: 'openNoteBeside', note: note.id });
 
 /** Three notes, newest first, none of them on screen. */
@@ -40,7 +24,7 @@ const cashNote = savedNote(statement('balance'), { statement: 'cash', compareYea
 const incomeNote = savedNote(statement('balance'), { statement: 'income', compareYears: false });
 const balanceNote = savedNote(statement('balance'), { statement: 'balance', compareYears: true }, 'Both years');
 const notes = [cashNote, incomeNote, balanceNote];
-const opened = (saved: readonly SavedNote[] = notes) => renderAll(initialWorkbenchState(PILOT_LESSON1, saved));
+const opened = (saved: readonly SavedNote[] = notes) => opened1(saved);
 
 test('"Open beside" shows a note as a Pinned view in a new bottom pane beside the live Widget', () => {
   const opening = opened();
@@ -55,11 +39,7 @@ test('"Open beside" shows a note as a Pinned view in a new bottom pane beside th
   assert.equal(selectNotePane(beside, incomeNote.id), null);
 });
 
-function reply(asked: WorkbenchState, turnId: string, workspaceRequest: unknown): WorkbenchEvent {
-  const event = tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest, evidence: { turnId } }, { question: 'Why?', ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
+const reply = lesson1;
 /** The learner's Balance sheet on top and the Tutor's Income statement below, untouched. */
 const twoPanes = () => {
   const opening = opened();

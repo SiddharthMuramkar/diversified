@@ -18,14 +18,14 @@ import { TUTOR_LESSON2_ID, TUTOR_LESSON_ID } from '../../lib/tutor/corpus';
 export type Position = 'top' | 'bottom';
 
 /** A Prepared view of Trent's statements (Lesson 1) or of the hypothetical ₹100 order (Lesson 2). */
-export const statement = (preset: string) => ({ kind: 'prepared', widgetId: statementWidgetId, scenarioId: statementScenarioId, preset });
-export const sale = (preset: string) => ({ kind: 'prepared', widgetId: saleWidgetId, scenarioId: saleScenarioId, preset });
+export const statement = <P extends string>(preset: P) => ({ kind: 'prepared', widgetId: statementWidgetId, scenarioId: statementScenarioId, preset }) as const;
+export const sale = <P extends string>(preset: P) => ({ kind: 'prepared', widgetId: saleWidgetId, scenarioId: saleScenarioId, preset }) as const;
 
-/** Workspace requests, as the Tutor writes them. */
-export const open = (selection: unknown, pane?: Position) => ({ action: 'open', ...(pane ? { pane } : {}), selection });
-export const replace = (pane: Position, selection: unknown) => ({ action: 'replace', pane, selection });
-export const foldAway = (pane: Position) => ({ action: 'fold-away', pane });
-export const suggestPin = (pane: Position) => ({ action: 'suggest-pin', pane });
+/** Workspace requests, as the Tutor writes them: untrusted, so any pane name goes. */
+export const open = (selection: unknown, pane?: string) => ({ action: 'open', ...(pane ? { pane } : {}), selection });
+export const replace = (pane: string, selection: unknown) => ({ action: 'replace', pane, selection });
+export const foldAway = (pane: string) => ({ action: 'fold-away', pane });
+export const suggestPin = (pane: string) => ({ action: 'suggest-pin', pane });
 
 export function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
   return events.reduce(applyWorkbenchEvent, state);

@@ -4,41 +4,17 @@
 // workbench states, so any event that adds or removes a pane gets its motion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  applyWorkbenchEvent,
-  initialWorkbenchState,
-  selectPanes,
-  selectQuestionContext,
-  tutorRequestEvent,
-  type WorkbenchEvent,
-  type WorkbenchState,
-} from '../lib/pilot/workbench-state';
+import type { WorkbenchEvent, WorkbenchState } from '../lib/pilot/workbench-state';
 import { motionView, planPaneMotion } from '../lib/pilot/pane-motion';
-import { PILOT_LESSON1 } from '../lib/pilot/lesson-data';
-import { TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import { keyAt, lesson1, opened1, play, statement, twoPanes } from './fixtures/workbench-driver';
 
-const statement = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset });
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-function reply(asked: WorkbenchState, turnId: string, workspaceRequest: unknown): WorkbenchEvent {
-  const event = tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest, evidence: { turnId } }, { question: 'Why?', ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
+const reply = lesson1;
 /** The motion for one event applied to `state`, and the state it leads to. */
 function step(state: WorkbenchState, event: WorkbenchEvent) {
   const next = play(state, event);
   return { next, motion: planPaneMotion(motionView(state), motionView(next)) };
 }
-const opened = () => renderAll(initialWorkbenchState(PILOT_LESSON1));
+const opened = opened1;
 
 test('a pane the Tutor opens grows out of that message\'s marker, and the other pane stays', () => {
   const one = opened();
@@ -52,12 +28,6 @@ test('a pane the Tutor opens grows out of that message\'s marker, and the other 
     inPlace: false,
   });
 });
-
-/** Lesson 1 with the Tutor's cash flow statement open below the Balance sheet (turn-1). */
-const twoPanes = () => {
-  const one = opened();
-  return renderAll(play(one, reply(one, 'turn-1', { action: 'open', selection: statement('cash') })));
-};
 
 test('a Widget the Tutor replaces in place grows out of the replacing message\'s marker', () => {
   const two = twoPanes();
