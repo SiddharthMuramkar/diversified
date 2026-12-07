@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Component,
   useEffect,
   useRef,
   useState,
@@ -19,6 +20,20 @@ import {
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
 import styles from "./pilot-workbench.module.css";
+
+class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure?:()=>void;onRendered?:()=>void},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  componentDidMount(){if(!this.state.failed) this.props.onRendered?.();}
+  componentDidCatch(){this.props.onFailure?.();}
+  render(){
+    if(!this.state.failed) return this.props.children;
+    return <div role="status" className={styles.widgetActions}>
+      <p>Widget display failed. Your Lesson, draft and pinned comparison are unchanged.</p>
+      <button type="button" className={styles.toggleButton} onClick={()=>this.setState({failed:false})}>Retry Widget display</button>
+    </div>;
+  }
+}
 
 export type PilotStorageStatus = "loading" | "local" | "memory-only";
 
@@ -276,6 +291,9 @@ export default function PilotWorkbenchShell({
   controlledWidgetClosed,
   onWidgetClosed,
   widgetFeedback,
+  widgetRenderKey,
+  onWidgetRenderFailure,
+  onWidgetRendered,
   widget,
   pinned,
   composer,
@@ -290,6 +308,9 @@ export default function PilotWorkbenchShell({
   controlledWidgetClosed?: boolean;
   onWidgetClosed?: (closed: boolean) => void;
   widgetFeedback?: ReactNode;
+  widgetRenderKey?: string;
+  onWidgetRenderFailure?:()=>void;
+  onWidgetRendered?:()=>void;
   widget: ReactNode;
   pinned: ReactNode;
   composer?: ReactNode;
@@ -523,7 +544,7 @@ export default function PilotWorkbenchShell({
                 </header>
                 <div className={styles.paneScroll} role="region" aria-label={widgetAriaLabel} tabIndex={0}>
                   {widgetFeedback}
-                  {widget}
+                  <WidgetRenderBoundary key={widgetRenderKey} onFailure={onWidgetRenderFailure} onRendered={onWidgetRendered}>{widget}</WidgetRenderBoundary>
                 </div>
               </section>
 

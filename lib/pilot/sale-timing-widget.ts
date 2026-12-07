@@ -1,6 +1,7 @@
 import { defineCatalog, type Spec } from '@json-render/core';
 import { schema } from '@json-render/react/schema';
 import { z } from 'zod';
+import type { ComposedSelection, CompositionLeaf } from './prepared-request';
 import {
   HYPOTHETICAL_ORDER_UNIT,
   TRENT_REVENUE_FILING,
@@ -33,8 +34,12 @@ export const DEFAULT_SALE_TIMING_WIDGET_INPUTS: SaleTimingWidgetInputs = {
 export const saleTimingOptions: readonly { value: SaleCutoffScenarioId; label: string }[] =
   listHypotheticalSaleScenarios().map(({ id, label }) => ({ value: id, label }));
 
-export const pilotLesson2Catalog = defineCatalog(schema, {
+const catalog = defineCatalog(schema, {
   components: {
+    Group: {props:z.strictObject({}),description:'Group reviewed teaching blocks'},
+    EventOrder: {props:z.strictObject({}),description:'Select a reviewed event order'},
+    Timeline: {props:z.strictObject({}),description:'Reviewed order timeline'},
+    Readout: {props:z.strictObject({output:z.enum(['revenue','receipt','receivable','advance'])}),description:'Reviewed cutoff result'},
     TrentSaleTimingOrder: {
       props: z.strictObject({
         scenario: z.literal(SALE_TIMING_SCENARIO_ID),
@@ -46,6 +51,23 @@ export const pilotLesson2Catalog = defineCatalog(schema, {
   },
   actions: {},
 });
+
+// The library's multi-component spec validator unions props independently of
+// the selected type. Check the exact selected component schema as well.
+const validateCatalogSpec = catalog.validate.bind(catalog);
+catalog.validate = function(spec: unknown): ReturnType<typeof catalog.validate> {
+    const result = validateCatalogSpec(spec);
+    if (!result.success) return result;
+    const checked = z.object({elements:z.record(z.string(),z.object({
+      type:z.enum(['Group','EventOrder','Timeline','Readout','TrentSaleTimingOrder']),
+      props:z.unknown(),
+    }).superRefine((value,ctx)=>{
+      if (!catalog.data.components[value.type].props.safeParse(value.props).success)
+        ctx.addIssue({code:'custom',message:'Invalid props for selected component'});
+    }))}).safeParse(spec);
+    return checked.success ? result : {success:false,error:checked.error};
+};
+export const pilotLesson2Catalog = catalog;
 
 /** Validate learner or caller inputs for the prepared Lesson 2 Widget. */
 export function parseSaleTimingWidgetInputs(input: unknown): SaleTimingWidgetInputs | null {
@@ -76,6 +98,27 @@ export function buildSaleTimingWidgetSpec(inputs: SaleTimingWidgetInputs): Spec 
   if (!checked.success) {
     throw new Error(`Invalid json-render spec: ${checked.error?.message ?? 'validation failed'}`);
   }
+  return spec;
+}
+
+/** Compile only the validated teaching arrangement into app-owned renderer elements. */
+export function buildComposedSaleTimingSpec(selection: ComposedSelection): Spec {
+  const elements: Spec['elements'] = {root:{type:'Group',props:{},children:[]}};
+  let count=0;
+  function add(block: CompositionLeaf | ComposedSelection['blocks'][number], parent: string) {
+    const id = 'block-' + ++count;
+    elements[parent].children!.push(id);
+    if(block.kind==='group'){
+      elements[id]={type:'Group',props:{},children:[]};
+      block.children.forEach(child=>add(child,id));
+    } else {
+      elements[id]={type:block.kind==='event-order'?'EventOrder':block.kind==='timeline'?'Timeline':'Readout',
+        props:block.kind==='readout'?{output:block.output}:{},children:[]};
+    }
+  }
+  selection.blocks.forEach(block=>add(block,'root'));
+  const spec:Spec={root:'root',elements};
+  if(!pilotLesson2Catalog.validate(spec).success) throw new Error('Invalid composed Widget.');
   return spec;
 }
 

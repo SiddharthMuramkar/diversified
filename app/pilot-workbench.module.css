@@ -1052,3 +1052,11 @@
   font-size: 0.7rem;
   font-weight: normal;
 }
+
+/* Composed blocks use the same space and sizing as prepared Widget sections. */
+.composedGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-inline-size: 0;
+}

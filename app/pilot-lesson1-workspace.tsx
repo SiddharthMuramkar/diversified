@@ -90,7 +90,10 @@ export default function PilotLesson1Workspace({
       composer={<PilotTutorComposer {...conversation} />}
       controlledWidgetClosed={prepared.view.closed}
       onWidgetClosed={prepared.close}
-      widgetFeedback={prepared.feedback}
+      widgetFeedback={prepared.feedback(conversation.submit,conversation.state.sending)}
+      widgetRenderKey={JSON.stringify(prepared.view.selection)}
+      onWidgetRenderFailure={prepared.renderFailed}
+      onWidgetRendered={prepared.rendered}
       widgetAriaLabel="Prepared financial statement Widget"
       tutorReading={(
         <>
