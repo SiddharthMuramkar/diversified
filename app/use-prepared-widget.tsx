@@ -118,8 +118,8 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
         {pinning.suggestion && paneKey && (
           <div className={notesStyles.pinPrompt} data-pin-prompt="">
             <p>{pinning.suggestion}</p>
-            <button type="button" className={styles.toggleButton} onClick={() => dispatch({ type: "pin", pane: paneKey })}>Pin this view</button>
-            <button type="button" className={notesStyles.quietButton} onClick={() => dispatch({ type: "dismissPinPrompt" })}>Not now</button>
+            <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "pin", pane: paneKey })}>Pin this view</button>
+            <button type="button" className={styles.quietButton} onClick={() => dispatch({ type: "dismissPinPrompt" })}>Not now</button>
           </div>
         )}
         {pinning.full && <p className={notesStyles.notesFull} data-notes-full="">{pinning.full}</p>}

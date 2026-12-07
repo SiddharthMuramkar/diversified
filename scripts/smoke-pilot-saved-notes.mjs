@@ -118,7 +118,10 @@ try {
     await tampered.top.getByRole('button',{name:'Pin this view'}).click();
     await tampered.bottom.getByRole('heading',{name:'Pinned view'}).waitFor();
     await editTop(tampered.top, lesson1 ? 'income' : 1);
-    await tampered.top.getByRole('button',{name:'Replace pinned view'}).click();
+    // The title-bar pin is "Pin this view"; its tooltip describes that it replaces the Pinned view.
+    const replacePin = tampered.top.getByRole('button',{name:'Pin this view'});
+    assert.equal(await replacePin.evaluate(button=>document.getElementById(button.getAttribute('aria-describedby'))?.textContent), 'Replace pinned view');
+    await replacePin.click();
     const rewritten = JSON.parse(await tampered.stored());
     assert.equal(rewritten.notes.length, 2, 'the new note and the one valid stored note');
     assert.deepEqual(rewritten.notes[1], {...opening,line:'Kept'}, 'the valid note keeps its line');

@@ -13,6 +13,7 @@
   text-wrap: pretty;
 }
 
+/* Its buttons use the workbench's .quietButton, like offers and close questions. */
 .pinPrompt {
   display: flex;
   flex-wrap: wrap;
@@ -29,32 +30,9 @@
   border-inline-start-color: var(--wb-warn);
 }
 
-/* A text-weight action beside the pin button; it keeps the 2.75rem target. */
-.quietButton {
-  min-block-size: 2.75rem;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid transparent;
-  border-radius: var(--wb-control-radius);
-  background: none;
-  color: var(--wb-ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.8125rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.quietButton:hover {
-  background: var(--wb-hover);
-}
-
 @media (forced-colors: active) {
   .pinPrompt,
   .notesFull {
     border-inline-start-color: CanvasText;
-  }
-
-  .quietButton {
-    border-color: ButtonText;
   }
 }
