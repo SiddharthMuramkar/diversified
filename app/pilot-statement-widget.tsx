@@ -24,6 +24,7 @@ import {
   StatementLinesBlock,
   YearCompareBlock,
 } from "./pilot-statement-blocks";
+import PilotWidgetHeading from "./pilot-widget-heading";
 import styles from "./pilot-workbench.module.css";
 
 type StatementWidgetContext = {
@@ -72,15 +73,7 @@ function TrentAccountsStatementView({
 
   return (
     <article className={styles.widgetCard} aria-label="Trent Limited consolidated statements">
-      <div className={styles.widgetIntro}>
-        <h3 className={styles.widgetTitle}>Read Trent’s accounts</h3>
-        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
-          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
-        </span>
-      </div>
-      {pinned && (
-        <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>
-      )}
+      <PilotWidgetHeading title="Read Trent’s accounts" pinned={pinned} />
       <p className={styles.metaLine}>
         {view.issuer} · {view.scope} · {view.unit}
       </p>

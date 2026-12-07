@@ -12,6 +12,7 @@ import {
 } from "@/lib/pilot/sale-timing-widget";
 import type { ComposedSelection } from "@/lib/pilot/prepared-request";
 import type { SaleCutoffScenarioId } from "@/lib/pilot/trent-revenue";
+import PilotWidgetHeading from "./pilot-widget-heading";
 import styles from "./pilot-workbench.module.css";
 
 type SaleTimingContext = {
@@ -180,15 +181,7 @@ function SaleTimingFrame({children}:{children:ReactNode}) {
   const {scenario, filingEvidence}=view;
   return (
     <article className={styles.widgetCard} aria-label="Hypothetical ₹100 order timing around cutoff">
-      <div className={styles.widgetIntro}>
-        <h3 className={styles.widgetTitle}>Delivery, payment, and cost around cutoff</h3>
-        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
-          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
-        </span>
-      </div>
-      {pinned && (
-        <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>
-      )}
+      <PilotWidgetHeading title="Delivery, payment, and cost around cutoff" pinned={pinned} />
       <p className={styles.metaLine}>{view.hypotheticalDisclosure}</p>
 
       {!pinned && onReset && (

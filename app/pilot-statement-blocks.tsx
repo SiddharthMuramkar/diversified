@@ -10,6 +10,7 @@ import {
 } from "@/lib/pilot/statement-composition";
 import { TRENT_ISSUER, TRENT_SCOPE, TRENT_UNIT, formatCroreNumber, type TrentStatementKey, type TrentYear } from "@/lib/pilot/trent-accounts";
 import Waterfall from "./waterfall";
+import PilotWidgetHeading from "./pilot-widget-heading";
 import styles from "./pilot-workbench.module.css";
 import blockStyles from "./pilot-statement-blocks.module.css";
 
@@ -198,13 +199,7 @@ export function ComposedStatementFrame({
   const pinned = variant === "pinned";
   return (
     <article className={styles.widgetCard} aria-label="Trent Limited composed figures">
-      <div className={styles.widgetIntro}>
-        <h3 className={styles.widgetTitle}>Composed from Trent’s accounts</h3>
-        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
-          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
-        </span>
-      </div>
-      {pinned && <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>}
+      <PilotWidgetHeading title="Composed from Trent’s accounts" pinned={pinned} />
       <p className={styles.metaLine}>{TRENT_ISSUER} · {TRENT_SCOPE} · {TRENT_UNIT}</p>
 
       {showsYear && (

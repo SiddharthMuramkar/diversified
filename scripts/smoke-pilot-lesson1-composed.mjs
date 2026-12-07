@@ -95,7 +95,7 @@ try {
   await widget.getByRole('button', { name: 'Pin this view' }).click(); // the pin is in the pane's title bar
   const pinnedCard = pinned.getByRole('article', { name: 'Trent Limited composed figures' });
   await pinnedCard.waitFor();
-  assert.match(await textOf(pinnedCard), /Pinned view · Fixed snapshot/);
+  assert.match(await textOf(pinnedCard), /Pinned view · Frozen/);
   await years.getByRole('button', { name: 'FY 2024–25' }).click();
   const earlier = await textOf(card);
   assert.match(earlier, /Balances: 9,419\.64 = 3,836\.28 \+ 5,583\.36/);

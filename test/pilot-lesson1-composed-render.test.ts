@@ -116,7 +116,9 @@ test('the frame holds the blocks in order, with the year control and reset, and 
   assert.doesNotMatch(live, /Tutor reference/, 'Composed Widgets carry no annotations');
 
   const pinned = await render(blocks, { year: '2026' }, 'pinned');
-  assert.match(text(pinned), /Pinned view · Fixed snapshot/);
+  assert.match(text(pinned), /Pinned view · Frozen/);
+  assert.match(text(pinned), /A frozen copy to compare with the live view\. Changing the live view will not update this Pinned view\./);
+  assert.doesNotMatch(text(pinned), /Fixed snapshot/, "the glossary term is Pinned view");
   assert.doesNotMatch(text(pinned), /Pin this view|Reset live view/);
   assert.match(pinned, /aria-pressed="false" disabled=""[^>]*>FY 2024–25</);
 });

@@ -189,7 +189,7 @@ the live Tutor.
    independent/coached transfer protocol using L2's named DMart filing.
 6. **Both workbenches:** ask same request after input edit; confirm no reset.
    Edit and dismiss during delayed reply; retry/reopen, decline/accept new
-   offer, verify exact callouts and stale annotations, fixed snapshots,
+   offer, verify exact callouts and stale annotations, frozen Pinned views,
    no unsolicited focus shift, and both splitters in both themes/viewport
    modes. Use isolated same-build faults only: retrieval outage, provider
    failure, incomplete output, invalid binding, first-load and update

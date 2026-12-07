@@ -224,7 +224,7 @@ export type StatementHeadlineFigure = {
   readonly formatted: string;
 };
 
-/** The one 2026 headline figure used to compare a live view with a pinned snapshot. */
+/** The one 2026 headline figure used to compare a live view with a Pinned view. */
 export function statementHeadlineFigure(inputs: StatementWidgetInputs): StatementHeadlineFigure {
   const { statement } = statementDescriptors[inputs.statement];
   const found = statement.rows.find((entry) => entry.key === headlineRowKeys[inputs.statement]);
@@ -256,7 +256,7 @@ function statementViewLabel(inputs: StatementWidgetInputs): string {
   return `${view.title} · ${inputs.compareYears ? 'Compare years' : 'One year'}`;
 }
 
-/** Compare the live statement with a fixed pinned snapshot, with a signed direction when comparable. */
+/** Compare the live statement with a Pinned view, with a signed direction when comparable. */
 export function describeStatementComparison(
   live: StatementWidgetInputs,
   pinned: StatementWidgetInputs,
