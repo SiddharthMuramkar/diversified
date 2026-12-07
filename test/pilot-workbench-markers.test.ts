@@ -48,6 +48,7 @@ test('a Tutor message that opens a pane below carries "Opened below", which lead
     text: 'Opened below',
     paneKey: bottom,
     pane: { key: bottom, at: 'bottom' },
+    undo: null,
   });
 });
 
@@ -55,8 +56,11 @@ test('a replacing message carries "Replaced above", "Replaced below" or "Replace
   const two = tutor(opened(), 'turn-1', open(statement('cash')));
   const bottom = keyAt(two, 'bottom');
   const below = tutor(two, 'turn-2', { action: 'replace', pane: 'bottom', selection: statement('income') });
-  assert.deepEqual(selectMarker(below, 'turn-2'), { turnId: 'turn-2', kind: 'replaced', text: 'Replaced below', paneKey: bottom, pane: { key: bottom, at: 'bottom' } });
-  assert.deepEqual(selectMarker(below, 'turn-1'), { turnId: 'turn-1', kind: 'opened', text: 'Opened below', paneKey: bottom, pane: null }, 'the pane now shows another Widget');
+  assert.deepEqual(selectMarker(below, 'turn-2'), {
+    turnId: 'turn-2', kind: 'replaced', text: 'Replaced below', paneKey: bottom, pane: { key: bottom, at: 'bottom' },
+    undo: { status: 'available', text: 'Undo', detail: 'Brings back the Widget this reply replaced in the bottom pane, as you had it.' },
+  });
+  assert.deepEqual(selectMarker(below, 'turn-1'), { turnId: 'turn-1', kind: 'opened', text: 'Opened below', paneKey: bottom, pane: null, undo: null }, 'the pane now shows another Widget');
 
   const above = tutor(two, 'turn-3', { action: 'replace', pane: 'top', selection: statement('income') });
   assert.equal(selectMarker(above, 'turn-3')?.text, 'Replaced above');
@@ -70,7 +74,10 @@ test('a message that folds a pane away carries "Folded away", naming the pane th
   const two = tutor(opened(), 'turn-1', open(statement('cash')));
   const bottom = keyAt(two, 'bottom');
   const folded = tutor(two, 'turn-2', { action: 'fold-away', pane: 'bottom' });
-  assert.deepEqual(selectMarker(folded, 'turn-2'), { turnId: 'turn-2', kind: 'folded', text: 'Folded away', paneKey: bottom, pane: null });
+  assert.deepEqual(selectMarker(folded, 'turn-2'), {
+    turnId: 'turn-2', kind: 'folded', text: 'Folded away', paneKey: bottom, pane: null,
+    undo: { status: 'available', text: 'Undo', detail: 'Brings back the bottom Widget pane this reply folded away, as you had it.' },
+  });
   assert.equal(selectMarker(folded, 'turn-1')?.pane, null, 'the pane it opened has gone');
 });
 
@@ -79,7 +86,7 @@ test('a message that asks before closing carries "Asked before closing" and lead
   const bottom = keyAt(two, 'bottom');
   const changed = play(two, { type: 'edit', pane: bottom, inputs: { statement: 'income', compareYears: false } } as WorkbenchEvent);
   const asked = tutor(changed, 'turn-2', { action: 'fold-away', pane: 'bottom' });
-  assert.deepEqual(selectMarker(asked, 'turn-2'), { turnId: 'turn-2', kind: 'asked', text: 'Asked before closing', paneKey: bottom, pane: { key: bottom, at: 'bottom' } });
+  assert.deepEqual(selectMarker(asked, 'turn-2'), { turnId: 'turn-2', kind: 'asked', text: 'Asked before closing', paneKey: bottom, pane: { key: bottom, at: 'bottom' }, undo: null });
   assert.deepEqual(selectMarker(asked, 'turn-1')?.pane, { key: bottom, at: 'bottom' }, 'the message that opened it still leads there');
   assert.deepEqual(selectMarker(play(asked, { type: 'keepIt', turnId: 'turn-2' }), 'turn-2')?.pane, { key: bottom, at: 'bottom' });
   assert.equal(selectMarker(play(asked, { type: 'closeIt', turnId: 'turn-2' }), 'turn-2')?.pane, null);
@@ -90,7 +97,7 @@ test('a message whose change arrives as an offer carries "Offered"; once accepte
   const bottom = keyAt(two, 'bottom');
   const changed = play(two, { type: 'edit', pane: bottom, inputs: { statement: 'cash', compareYears: true } } as WorkbenchEvent);
   const offered = tutor(changed, 'turn-2', { action: 'replace', pane: 'bottom', selection: statement('income') });
-  assert.deepEqual(selectMarker(offered, 'turn-2'), { turnId: 'turn-2', kind: 'offered', text: 'Offered below', paneKey: bottom, pane: { key: bottom, at: 'bottom' } });
+  assert.deepEqual(selectMarker(offered, 'turn-2'), { turnId: 'turn-2', kind: 'offered', text: 'Offered below', paneKey: bottom, pane: { key: bottom, at: 'bottom' }, undo: null });
   const accepted = renderAll(play(offered, { type: 'acceptOffer' }));
   assert.deepEqual(selectMarker(accepted, 'turn-2')?.pane, { key: bottom, at: 'bottom' });
   assert.equal(selectMarker(accepted, 'turn-1')?.pane, null, 'the bottom pane shows the offered Widget now');
@@ -98,19 +105,19 @@ test('a message whose change arrives as an offer carries "Offered"; once accepte
   // The learner closed the cash flow statement, so the Tutor's open is offered for a new pane below.
   const closed = play(two, { type: 'close', pane: bottom });
   const offeredNew = tutor(closed, 'turn-3', open(statement('cash')));
-  assert.deepEqual(selectMarker(offeredNew, 'turn-3'), { turnId: 'turn-3', kind: 'offered', text: 'Offered below', paneKey: null, pane: null });
+  assert.deepEqual(selectMarker(offeredNew, 'turn-3'), { turnId: 'turn-3', kind: 'offered', text: 'Offered below', paneKey: null, pane: null, undo: null });
   const acceptedNew = renderAll(play(offeredNew, { type: 'acceptOffer' }));
   const reopened = keyAt(acceptedNew, 'bottom');
-  assert.deepEqual(selectMarker(acceptedNew, 'turn-3'), { turnId: 'turn-3', kind: 'offered', text: 'Offered below', paneKey: reopened, pane: { key: reopened, at: 'bottom' } });
+  assert.deepEqual(selectMarker(acceptedNew, 'turn-3'), { turnId: 'turn-3', kind: 'offered', text: 'Offered below', paneKey: reopened, pane: { key: reopened, at: 'bottom' }, undo: null });
 });
 
 test('a suggestion to pin and an annotation carry "Suggested a pin" and "Marked a figure"', () => {
   const one = opened();
   const top = keyAt(one, 'top');
   const suggested = tutor(one, 'turn-1', { action: 'suggest-pin', pane: 'top' });
-  assert.deepEqual(selectMarker(suggested, 'turn-1'), { turnId: 'turn-1', kind: 'suggested', text: 'Suggested a pin', paneKey: top, pane: { key: top, at: 'top' } });
+  assert.deepEqual(selectMarker(suggested, 'turn-1'), { turnId: 'turn-1', kind: 'suggested', text: 'Suggested a pin', paneKey: top, pane: { key: top, at: 'top' }, undo: null });
   const annotated = tutor(one, 'turn-2', { action: 'annotate', pane: 'top', target: { statement: 'balance', line: 'inventory', year: '2026' } });
-  assert.deepEqual(selectMarker(annotated, 'turn-2'), { turnId: 'turn-2', kind: 'annotated', text: 'Marked a figure', paneKey: top, pane: { key: top, at: 'top' } });
+  assert.deepEqual(selectMarker(annotated, 'turn-2'), { turnId: 'turn-2', kind: 'annotated', text: 'Marked a figure', paneKey: top, pane: { key: top, at: 'top' }, undo: null });
 });
 
 test('a message that changed nothing carries no marker', () => {

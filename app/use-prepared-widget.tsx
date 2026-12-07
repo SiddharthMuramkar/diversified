@@ -203,10 +203,11 @@ export function usePreparedWidget<T extends WidgetInputs>(lesson: PilotLessonDat
     );
   }
 
-  /** The marker beside the Tutor message of `turnId`, if that message changed a pane or asked about one. */
+  /** The marker beside the Tutor message of `turnId`, if that message changed a pane or
+   * asked about one, with Undo when it replaced or folded away a pane by itself. */
   function marker(turnId: string | undefined) {
     const view = selectMarker(transcript, turnId);
-    return view && <PilotPaneMarker marker={view} onGo={focusPane} />;
+    return view && <PilotPaneMarker marker={view} onGo={focusPane} onUndo={() => dispatch({ type: "undo", turnId: view.turnId })} />;
   }
 
   /** The close question under the Tutor message of `turnId`, if that message asked one. */

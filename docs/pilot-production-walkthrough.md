@@ -96,6 +96,7 @@ What the matrix asserts in every cell:
 | A fold-in grows out of its marker, a replacement out of its own, and a fold-away folds back into "Folded away" (side by side). Stacked, a pane below the window neither grows nor folds: it scales and fades where it is and the page does not scroll. Reduced motion: a crossfade of 150ms or less with no movement. Without View Transitions, the CSS fallback | `motion`, `workbench` |
 | No focus movement and the unsent draft kept, plus the polite announcement | `widget-requests`, `fold-away`, `motion` |
 | Offers (accept, decline, late reply) and close questions ("Close it", "Keep it", late question) | `widget-requests`, `fold-away`, `lesson1-composed` |
+| Undo beside the marker of an automatic fold-away (by keyboard) and replace: the pane comes back as the learner had it, focus stays on the line that replaces the button | `fold-away` |
 | Pin to note to bottom pane, suggest-pin, the Saved notes panel, notes surviving a reload, 50-note limit, two tabs | `saved-notes`, `saved-notes-panel` |
 | Working dividers: keyboard, pointer drag, Enter and double-click reset, at every side-by-side size | `workbench` |
 | Widgets fill their pane; no sideways scroll; quiet `2.75rem` pane chrome | `workbench` |
@@ -196,7 +197,7 @@ the live Tutor.
    [Live Tutor](tutor-live.md#dynamic-widget-panes-and-saved-notes-spec-41):
    a fold-in growing out of its marker, a replacement (or an offer over a
    changed Widget), a fold-away and a close question answered with "Keep it"
-   and "Close it", pin to Saved notes, the Saved notes panel ("Open beside",
+   and "Close it", "Undo" beside an automatic replace or fold-away, pin to Saved notes, the Saved notes panel ("Open beside",
    edit a line, delete), then reload: notes stay, panes return to the opening
    pane, the conversation starts fresh. Repeat the local browser matrix in
    Safari and Firefox on the Mac (`--browsers webkit,firefox`).
@@ -206,7 +207,7 @@ the live Tutor.
    effort, `workspaceValidation` and the validated `workspaceRequest` naming
    the action and pane) with client `tutor_widget` events (the same turn ID,
    action, pane and outcome: `displayed`, `offered`, `asked`, `folded`,
-   `ignored`; then the learner's `accepted`, `declined`, `interaction`) for
+   `ignored`; then the learner's `accepted`, `declined`, `interaction`, `undone`) for
    model-originated requests across both Lessons, including at least one
    fold-in per Lesson and one fold-away or close question. Never use fixtures
    for this requirement. Record case ID, commit/deployment, date, device

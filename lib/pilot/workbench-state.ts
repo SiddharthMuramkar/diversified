@@ -10,7 +10,9 @@
  * The Lesson workspace holds one or two Widget panes, top then bottom. A pane
  * shows a live Prepared or Composed Widget, or a Pinned view. The rules here
  * never silently discard a Widget the learner changed or a Pinned view: such a
- * change arrives as an offer the learner accepts or declines.
+ * change arrives as an offer the learner accepts or declines, or a question the
+ * learner answers. A change the Tutor makes by itself (replacing an untouched
+ * Widget, folding away an untouched pane) can be undone from its message.
  *
  * Pinning saves the view to Saved notes (`selectSavedNotes`), at most
  * `MAX_SAVED_NOTES` per Lesson, one note per view. The Tutor may suggest pinning;
@@ -65,7 +67,7 @@ export type WorkbenchOutcome =
   | 'displayed' | 'offered' | 'invalid' | 'ignored' | 'render_failed'
   | 'asked' | 'folded'
   | 'accepted' | 'declined'
-  | 'interaction' | 'closed' | 'reopened';
+  | 'interaction' | 'closed' | 'reopened' | 'undone';
 /** One console record. Tutor requests carry their action and the pane they reached. */
 export type WorkbenchEvidence = {
   readonly turnId: string;
@@ -116,7 +118,9 @@ export type LearnerEvent<T extends WidgetInputs = WidgetInputs> =
   /** The learner's own line on a note, at most `MAX_NOTE_LINE_LENGTH` characters. */
   | { readonly type: 'editNoteLine'; readonly note: SavedNote['id']; readonly line: string }
   /** "Delete" in the Saved notes panel. */
-  | { readonly type: 'deleteNote'; readonly note: SavedNote['id'] };
+  | { readonly type: 'deleteNote'; readonly note: SavedNote['id'] }
+  /** "Undo" beside the marker of a Tutor message that replaced or folded away a pane by itself. */
+  | { readonly type: 'undo'; readonly turnId: string };
 
 /** From rendering, for one pane. */
 export type RenderEvent = { readonly type: 'rendered'; readonly pane: PaneKey } | { readonly type: 'renderFailed'; readonly pane: PaneKey };
@@ -173,6 +177,14 @@ type CloseQuestion = {
   readonly answer: { readonly kind: 'closed' | 'kept'; readonly at: PanePosition } | null;
 };
 
+/** What an automatic Tutor change took off the screen, so the learner can have it back. */
+type Undo = (
+  /** The Tutor replaced the Widget in `prior`'s pane with `left`. */
+  | { readonly kind: 'replace'; readonly prior: Pane; readonly left: Content }
+  /** The Tutor folded `prior` away from `index`, leaving the panes `after`. */
+  | { readonly kind: 'fold'; readonly prior: Pane; readonly index: number; readonly after: readonly number[] }
+) & { readonly done: boolean };
+
 /** What one Tutor message did to the Widget panes, as the small marker on that message says it. */
 type Marker = {
   readonly turnId: string;
@@ -183,6 +195,8 @@ type Marker = {
   readonly paneId: number | null;
   /** What that pane showed, so the marker leads to it only while it still does. */
   readonly content: string | null;
+  /** For an automatic replace or fold-away, what Undo brings back. */
+  readonly undo: Undo | null;
 };
 
 /** A change shown but not yet confirmed by the pane's renderer, and what to go back to if it fails. */
@@ -192,6 +206,8 @@ type Pending = {
   readonly prior: Pane | null;
   readonly turnId: string | null;
   readonly request: WorkspaceRequest | null;
+  /** The Tutor turn whose change this undoes; if it fails to render, Undo is offered again. */
+  readonly undoing?: string;
 };
 
 type Data = {
@@ -377,6 +393,8 @@ type Staging = {
   readonly request: WorkspaceRequest | null;
   /** A closed pane coming back, kept with its identity, instead of a new pane. */
   readonly reopening?: Pane;
+  /** The Tutor turn whose change this undoes. */
+  readonly undoing?: string;
 };
 
 /** Show `content` in a pane and wait for its renderer to confirm it. `index` past
@@ -388,7 +406,10 @@ function stage(state: Data, index: number, content: Content, staging: Staging, c
     ? { ...prior, content, renderRevision: state.hasRendered ? prior.renderRevision : prior.renderRevision + 1 }
     : { ...opened, content };
   const earlier = state.pending.find((pending) => pending.paneId === pane.id);
-  const pending: Pending = { paneId: pane.id, prior: earlier ? earlier.prior : prior, turnId: staging.turnId, request: staging.request };
+  const pending: Pending = {
+    paneId: pane.id, prior: earlier ? earlier.prior : prior, turnId: staging.turnId, request: staging.request,
+    ...(staging.undoing && { undoing: staging.undoing }),
+  };
   const sameWidget = prior?.content.view === 'live' && content.view === 'live' && selectionsEqual(prior.content.selection, content.selection);
   return advance(state, {
     panes: prior ? withPane(state.panes, pane) : [...state.panes, pane],
@@ -419,9 +440,10 @@ const describe = (selection: PreparedSelection) =>
 const whereAt = (state: Data, index: number): Marker['where'] =>
   state.panes.length < panePositions.length ? null : index === 0 ? 'above' : 'below';
 
-/** Record what a Tutor message did to `pane` (or to no pane yet); a turn has one marker. */
-function marked(state: Data, turnId: string, kind: PaneMarkerKind, where: Marker['where'], pane: Pane | undefined): Data {
-  const marker: Marker = { turnId, kind, where, paneId: pane?.id ?? null, content: pane ? contentKey(pane.content) : null };
+/** Record what a Tutor message did to `pane` (or to no pane yet), and for an automatic
+ * change what Undo brings back; a turn has one marker. */
+function marked(state: Data, turnId: string, kind: PaneMarkerKind, where: Marker['where'], pane: Pane | undefined, undo: Undo | null = null): Data {
+  const marker: Marker = { turnId, kind, where, paneId: pane?.id ?? null, content: pane ? contentKey(pane.content) : null, undo };
   return { ...state, markers: [...state.markers.filter((candidate) => candidate.turnId !== turnId), marker] };
 }
 
@@ -501,8 +523,9 @@ function replace(state: Data, event: EventOf<'open' | 'replace'>): Data {
   if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt) || closedByLearner(state, event.selection)) {
     return offer(state, event, pane.id, positionAt(index));
   }
-  const shown = show(state, event, index, live(event.selection), `The Tutor replaced the ${positionAt(index)} Widget pane.`);
-  return marked(shown, event.turnId, 'replaced', whereAt(shown, index), shown.panes[index]);
+  const left = live(event.selection);
+  const shown = show(state, event, index, left, `The Tutor replaced the ${positionAt(index)} Widget pane.`);
+  return marked(shown, event.turnId, 'replaced', whereAt(shown, index), shown.panes[index], { kind: 'replace', prior: pane, left, done: false });
 }
 
 /** An annotation needs its figure on screen in a live Prepared Widget both when the learner asked and now. */
@@ -539,11 +562,13 @@ function foldAway(state: Data, event: EventOf<'foldAway'>): Data {
     }, { turnId, action: 'fold-away', pane: at, request, outcome: 'asked' }), turnId, 'asked', null, pane);
   }
   const text = index === 0 ? 'The Tutor folded away the top Widget pane. The bottom pane moved up.' : 'The Tutor folded away the bottom Widget pane.';
+  const remaining = withoutPane(state, pane);
+  const undo: Undo = { kind: 'fold', prior: pane, index, after: remaining.panes.map((left) => left.id), done: false };
   return marked(advance(asked(state, event), {
-    ...withoutPane(state, pane),
+    ...remaining,
     outcome: 'folded',
     announcement: announce(state, text),
-  }, { turnId, action: 'fold-away', pane: positionAt(index), request, outcome: 'folded' }), turnId, 'folded', null, pane);
+  }, { turnId, action: 'fold-away', pane: positionAt(index), request, outcome: 'folded' }), turnId, 'folded', null, pane, undo);
 }
 
 /** The Tutor may suggest pinning a pane's live Widget; only the learner pins. A
@@ -635,6 +660,51 @@ function keepIt(state: Data, event: EventOf<'keepIt'>): Data {
     closeQuestions: answering(state, asked.question, { kind: 'kept', at }),
     announcement: announce(state, `You kept the ${at} Widget pane.`),
   }, { turnId, pane: at, outcome: 'declined' });
+}
+
+/** The change a marker's Undo would take back, while it can: only the latest automatic
+ * Tutor change to that pane, not undone yet, and only while the workspace still shows
+ * what the Tutor left there (the Widget it put in the pane; the panes it left after a fold). */
+function undoable(state: Data, marker: Marker): Undo | null {
+  const { undo } = marker;
+  if (!undo || undo.done) return null;
+  const later = state.markers.slice(state.markers.indexOf(marker) + 1);
+  if (later.some((candidate) => candidate.undo?.prior.id === undo.prior.id)) return null;
+  if (undo.kind === 'replace') return state.panes.find((pane) => pane.id === undo.prior.id)?.content === undo.left ? undo : null;
+  const ids = state.panes.map((pane) => pane.id);
+  return ids.length === undo.after.length && ids.every((id, index) => id === undo.after[index]) ? undo : null;
+}
+
+/** "Undo": the pane the Tutor replaced or folded away comes back as the learner had it,
+ * in its place. It is the learner's action on that pane, recorded under the Tutor's turn. */
+function undo(state: Data, event: EventOf<'undo'>): Data {
+  const marker = state.markers.find((candidate) => candidate.turnId === event.turnId);
+  const change = marker && undoable(state, marker);
+  if (!marker || !change) return state;
+  const clock = state.clock + 1;
+  const markers = state.markers.map((candidate) => (candidate === marker ? { ...candidate, undo: { ...change, done: true } } : candidate));
+  const staging = { turnId: null, request: null, undoing: event.turnId };
+  if (change.kind === 'replace') {
+    const index = indexOf(state, change.prior.id);
+    const at = positionAt(index);
+    const restoring: Data = { ...state, clock, markers, panes: withPane(state.panes, { ...state.panes[index], actedAt: clock, sourceTurnId: change.prior.sourceTurnId }) };
+    return stage(restoring, index, change.prior.content, staging,
+      { announcement: announce(state, `Undone. The ${at} Widget pane shows your Widget again.`) },
+      { turnId: event.turnId, pane: at, outcome: 'undone' });
+  }
+  const index = Math.min(change.index, state.panes.length);
+  const at = positionAt(index);
+  const restored: Pane = { ...change.prior, actedAt: clock };
+  const text = index === 0 && state.panes.length > 0
+    ? `Undone. The ${at} Widget pane is back. The other pane moved down.`
+    : `Undone. The ${at} Widget pane is back.`;
+  return advance(state, {
+    clock,
+    markers,
+    panes: state.panes.toSpliced(index, 0, restored),
+    pending: [...state.pending, { paneId: restored.id, prior: null, ...staging }],
+    announcement: announce(state, text),
+  }, { turnId: event.turnId, pane: at, outcome: 'undone' });
 }
 
 /** With every pane closed, the learner can bring back the last Widget they closed, as they left it. */
@@ -825,8 +895,11 @@ function renderFailed(state: Data, event: EventOf<'renderFailed'>): Data {
     pending: state.pending.filter((candidate) => candidate !== pending),
     // Only an offer aimed at this pane, or made by the turn that failed, goes with it.
     offer: waiting && (waiting.target === pane.id || (pending.turnId !== null && waiting.turnId === pending.turnId)) ? null : waiting,
-    // A Tutor change that never showed leaves its message without a marker; an accepted offer stays offered.
-    markers: state.markers.filter((marker) => marker.turnId !== pending.turnId || marker.kind === 'offered'),
+    // A Tutor change that never showed leaves its message without a marker; an accepted offer stays
+    // offered; an Undo whose Widget never showed can be used again.
+    markers: state.markers
+      .filter((marker) => marker.turnId !== pending.turnId || marker.kind === 'offered')
+      .map((marker) => (marker.turnId === pending.undoing && marker.undo ? { ...marker, undo: { ...marker.undo, done: false } } : marker)),
     outcome: 'invalid',
     failure: { kind, paneId: pending.prior ? pane.id : null },
   }, ...(pending.turnId && pending.request
@@ -845,7 +918,7 @@ function savedNotesLoaded(state: Data, event: EventOf<'savedNotesLoaded'>): Data
 
 // ---- Interface ----
 
-const learnerEvents: ReadonlySet<WorkbenchEvent['type']> = new Set<LearnerEvent['type']>(['edit', 'close', 'reopen', 'pin', 'acceptOffer', 'declineOffer', 'closeIt', 'keepIt', 'dismissPinPrompt', 'openNoteBeside', 'editNoteLine', 'deleteNote']);
+const learnerEvents: ReadonlySet<WorkbenchEvent['type']> = new Set<LearnerEvent['type']>(['edit', 'close', 'reopen', 'pin', 'acceptOffer', 'declineOffer', 'closeIt', 'keepIt', 'dismissPinPrompt', 'openNoteBeside', 'editNoteLine', 'deleteNote', 'undo']);
 
 /** The learner's next action clears the "Saved notes is full" message; an event that changes nothing keeps it. */
 function transition(state: Data, event: WorkbenchEvent): Data {
@@ -875,6 +948,7 @@ function handle(state: Data, event: WorkbenchEvent): Data {
     case 'openNoteBeside': return openNoteBeside(state, event);
     case 'editNoteLine': return editNoteLine(state, event);
     case 'deleteNote': return deleteNote(state, event);
+    case 'undo': return undo(state, event);
     case 'rendered': return rendered(state, event);
     case 'renderFailed': return renderFailed(state, event);
     case 'savedNotesLoaded': return savedNotesLoaded(state, event);
@@ -1015,7 +1089,32 @@ export type PaneMarker = {
   readonly paneKey: PaneKey | null;
   /** The pane the marker leads to: open, and still showing what the message left there. */
   readonly pane: { readonly key: PaneKey; readonly at: PanePosition } | null;
+  /** For a message that replaced or folded away a pane by itself: its Undo, or the quiet line left in its place. */
+  readonly undo: PaneUndo | null;
 };
+
+/** Undo beside a marker. */
+export type PaneUndo = {
+  /** `gone` once the learner or the Tutor has changed what the message left there. */
+  readonly status: 'available' | 'undone' | 'gone';
+  /** "Undo", or the quiet line that replaces the button. */
+  readonly text: string;
+  /** What undoing brings back. */
+  readonly detail: string;
+};
+
+const undoText: Record<PaneUndo['status'], string> = { available: 'Undo', undone: 'Undone', gone: 'Can no longer be undone' };
+
+function undoView(data: Data, marker: Marker): PaneUndo | null {
+  const { undo: change } = marker;
+  if (!change) return null;
+  const status = change.done ? 'undone' : undoable(data, marker) ? 'available' : 'gone';
+  const now = indexOf(data, change.prior.id);
+  const detail = change.kind === 'replace'
+    ? `Brings back the Widget this reply replaced in the ${positionAt(now >= 0 ? now : panePositions.length - 1)} pane, as you had it.`
+    : `Brings back the ${positionAt(Math.min(change.index, data.panes.length))} Widget pane this reply folded away, as you had it.`;
+  return { status, text: undoText[status], detail };
+}
 
 const markerWords: Record<PaneMarkerKind, string> = {
   opened: 'Opened',
@@ -1037,6 +1136,7 @@ function markerView(data: Data, marker: Marker): PaneMarker {
     text: marker.where ? `${markerWords[marker.kind]} ${marker.where}` : markerWords[marker.kind],
     paneKey: marker.paneId === null ? null : keyOfId(marker.paneId),
     pane: leads ? { key: keyOf(pane), at: positionAt(index) } : null,
+    undo: undoView(data, marker),
   };
 }
 

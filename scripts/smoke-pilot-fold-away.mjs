@@ -26,6 +26,7 @@ try {
       {request:{action:'open',selection:lesson1 ? statement('cash') : breakdown}},
       {request:foldAway('bottom'),held:true},
       {request:foldAway('top'),held:true},
+      {request:{action:'replace',pane:'top',selection:lesson1 ? statement('income') : sale('delivery-2-apr-payment-30-mar')}},
     ];
     let turn = 0;
     let release;
@@ -172,6 +173,35 @@ try {
     assert.equal(await selected(top),changedBottom,'the bottom pane moved up as the learner left it');
     await fullHeight(top);
     await recorded('fixture-8',{action:'fold-away',pane:'top',outcome:'folded'});
+
+    // 8. Undo, by keyboard, beside the "Folded away" marker: the top pane comes back on top
+    //    as the learner had it, the other moves down, and focus stays where the button was.
+    const until = async (check, why) => {
+      for (let tries=0; tries<120 && !(await check()); tries++) await new Promise(resolve=>setTimeout(resolve,25));
+      assert(await check(), why);
+    };
+    const undoFold = message(8).getByRole('button',{name:'Undo',exact:true});
+    assert.match(await undoFold.getAttribute('aria-describedby') ?? '', /\S/, 'Undo says what it brings back');
+    await undoFold.focus();
+    await page.keyboard.press('Enter');
+    await bottom.waitFor();
+    await until(async () => (await selected(top)) === opening, 'the folded Widget is back on top');
+    assert.equal(await selected(bottom),changedBottom,'and the other pane moved down');
+    assert.equal(await message(8).getByRole('button',{name:'Undo'}).count(),0,'a change is undone once');
+    assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Undone','focus stays where the button was');
+    assert.equal(await announcement.innerText(),'Undone. The top Widget pane is back. The other pane moved down.');
+    await recorded('fixture-8',{pane:'top',outcome:'undone'});
+
+    // 9. Undo beside "Replaced above": the Widget the Tutor replaced comes back. Changing that
+    //    pane again would take the Undo away, leaving a quiet line.
+    await ask('On to the next statement');
+    await message(9).waitFor();
+    await until(async () => (await selected(top)) !== opening, 'the Tutor replaced the untouched top Widget');
+    await message(9).getByRole('button',{name:'Undo',exact:true}).click();
+    await until(async () => (await selected(top)) === opening, 'Undo brings the replaced Widget back');
+    assert.equal(await announcement.innerText(),'Undone. The top Widget pane shows your Widget again.');
+    await recorded('fixture-9',{pane:'top',outcome:'undone'});
+    await message(9).getByText('Undone',{exact:true}).waitFor();
     await context.close();
     console.log(slug,'fold-away fixtures passed',`(${cellName(cell)})`);
   }
