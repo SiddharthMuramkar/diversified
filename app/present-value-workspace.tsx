@@ -67,29 +67,27 @@ export default function PresentValueWorkspace({ heading, topicLink, nextLessonHr
       wideToken={comparison?.token ?? null}
       wideWidgetId={COMPARISON_WIDGET_ID}
       tutorScrollRef={tutorScroll}
-      heading={(
-        <>
-          {heading}
-          <ol className="phase-list" aria-label="Lesson steps">
-            {presentValueStepLabels.map(({ id: step, name }) => {
-              const index = lessonSteps.indexOf(step);
-              const isCurrent = progress.step === step || (progress.completed && step === "checkpoint");
-              return (
-                <li key={step}>
-                  <span className="phase-item" data-complete={index < lessonSteps.indexOf(progress.step)} data-current={isCurrent} aria-current={isCurrent ? "step" : undefined}>
-                    {name}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </>
+      heading={heading}
+      phases={(
+        <ol className="phase-list" aria-label="Lesson steps">
+          {presentValueStepLabels.map(({ id: step, name }) => {
+            const index = lessonSteps.indexOf(step);
+            const isCurrent = progress.step === step || (progress.completed && step === "checkpoint");
+            return (
+              <li key={step}>
+                <span className="phase-item" data-complete={index < lessonSteps.indexOf(progress.step)} data-current={isCurrent} aria-current={isCurrent ? "step" : undefined}>
+                  {name}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
       )}
       tutor={(
         <div className="lesson-content" aria-busy={status === "loading"}>
           <AuthoredStep key={progress.step} lesson={lesson} advance={advance} />
           {progress.completed && nextLessonHref && status !== "loading" && (
-            <Link className="button" href={nextLessonHref}>Next Lesson</Link>
+            <Link className="button primary" href={nextLessonHref}>Next Lesson</Link>
           )}
           <p className="save-status" aria-live={status === "memory-only" ? "polite" : "off"}>
             {statusText[status]}
@@ -190,8 +188,13 @@ function Checkpoint({ lesson }: { lesson: ReturnType<typeof useLessonProgress> }
             </label>
           ))}
         </fieldset>
-        {lesson.progress.hint && <p className="checkpoint-feedback" role="status">{lesson.progress.hint}</p>}
-        <button className="button" type="submit" disabled={!direction || !reason || lesson.status === "loading"}>
+        {lesson.progress.hint && (
+          <p className="checkpoint-feedback" data-tone="warn" role="status">
+            <span aria-hidden="true">!</span>
+            <span>{lesson.progress.hint}</span>
+          </p>
+        )}
+        <button className="button primary" type="submit" disabled={!direction || !reason || lesson.status === "loading"}>
           Check my answer
         </button>
       </form>

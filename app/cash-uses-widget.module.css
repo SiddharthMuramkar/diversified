@@ -66,5 +66,5 @@ td[data-sign="1"] .track > span { inset-inline-start: 50%; }
 td[data-sign="-1"] .track > span { inset-inline-end: 50%; }
 
 @container widget (width < 420px) {
-  .comparison { font-size: 0.75rem; }
+  .comparison { font-size: var(--text-caption); }
 }

@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { rangeProgressStyle } from "./widget-shell";
 
 export type ComparisonWidth = { id: string; expanded: boolean; onToggle: () => void };
 
@@ -41,6 +42,7 @@ export function ExactRange({ label, exactLabel, range, value, onChange, format, 
           <label htmlFor={id}>{label}</label><span aria-hidden="true">{format(value)}</span>
         </div>
         <input type="range" id={id} min={min} max={max} step={step} value={value} aria-valuetext={format(value)} disabled={disabled}
+          style={rangeProgressStyle(value, min, max)}
           onChange={(event) => {
             setDraft(null);
             onChange(event.currentTarget.valueAsNumber);

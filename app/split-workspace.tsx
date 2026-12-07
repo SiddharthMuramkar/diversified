@@ -6,9 +6,9 @@ import {
 } from "react";
 
 const MIN_TUTOR = 320;
-const MIN_WORKSPACE = 440;
-const WIDE_WORKSPACE = 600;
-const DIVIDER_WIDTH = 8;
+const MIN_WORKSPACE = 352;
+const WIDE_WORKSPACE = 560;
+const DIVIDER_WIDTH = 13;
 const DEFAULT_RATIO = 0.5;
 const WIDTH_STEP = 36;
 const SPLIT_KEY = "diversify-tutor-width-v2";
@@ -18,9 +18,23 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
+function PaneIcon({ kind }: { kind: "tutor" | "workspace" }) {
+  return kind === "tutor" ? (
+    <svg className="pane-title-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M2.5 3.5h4.2a1.8 1.8 0 0 1 1.3.5v8.8a1.6 1.6 0 0 0-1.3-.5H2.5z" />
+      <path d="M13.5 3.5H9.3A1.8 1.8 0 0 0 8 4v8.8a1.6 1.6 0 0 1 1.3-.5h4.2z" />
+    </svg>
+  ) : (
+    <svg className="pane-title-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M3 12.5V8.5M8 12.5V4M13 12.5V6.5" />
+    </svg>
+  );
+}
+
 export default function SplitWorkspace({
   children,
   heading,
+  phases,
   tutor,
   tutorScrollRef,
   wideToken = null,
@@ -29,6 +43,7 @@ export default function SplitWorkspace({
 }: {
   children: ReactNode;
   heading: ReactNode;
+  phases?: ReactNode;
   tutor: ReactNode;
   tutorScrollRef?: Ref<HTMLDivElement>;
   wideToken?: string | null;
@@ -125,78 +140,96 @@ export default function SplitWorkspace({
   }
 
   return (
-    <div className="lesson-frame">
-      <div ref={layout} className="lesson-layout" style={sizeStyle}>
-        <section className="lesson-pane" id="tutor-pane" aria-labelledby="lesson-title">
-          <header className="lesson-panel-header">
-            {heading}
-            <a className="lesson-workspace-jump" href="#lesson-workspace">Jump to Workspace</a>
-          </header>
-          <div className="tutor-scroll pane-scroll" ref={tutorScrollRef} tabIndex={0} role="region" aria-label="Written Lesson">
-            {tutor}
+    <>
+      <header className="lesson-rail">
+        <div className="lesson-rail-title">{heading}</div>
+      </header>
+      <div className="lesson-frame">
+        <div ref={layout} className="lesson-layout" style={sizeStyle}>
+          <section className="lesson-pane" id="tutor-pane" aria-labelledby="tutor-pane-title">
+            <header className="lesson-panel-header">
+              <div className="pane-title-group">
+                <PaneIcon kind="tutor" />
+                <h2 id="tutor-pane-title">Tutor</h2>
+              </div>
+              <a className="lesson-workspace-jump" href="#lesson-workspace">Jump to Workspace ↓</a>
+            </header>
+            <div className="tutor-scroll pane-scroll" ref={tutorScrollRef} tabIndex={0} role="region" aria-label="Written Lesson">
+              {phases && <div className="lesson-phase-bar">{phases}</div>}
+              {tutor}
+            </div>
+          </section>
+          <div
+            className="splitter"
+            data-dragging={dragging || undefined}
+            role="separator"
+            tabIndex={0}
+            aria-label="Tutor pane width"
+            aria-controls="tutor-pane"
+            aria-orientation="vertical"
+            aria-valuemin={MIN_TUTOR}
+            aria-valuemax={Math.round(maxTutor)}
+            aria-valuenow={Math.round(tutorWidth)}
+            aria-valuetext={`${Math.round(tutorWidth)} pixels`}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || pointer.current) return;
+              pointer.current = { id: event.pointerId, startX: event.clientX, startWidth: tutorWidth, moved: false };
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setDragging(true);
+            }}
+            onPointerMove={(event) => {
+              const start = pointer.current;
+              if (start?.id !== event.pointerId) return;
+              const delta = event.clientX - start.startX;
+              start.moved ||= delta !== 0;
+              if (start.moved) moveSplit(start.startWidth + delta, false);
+            }}
+            onPointerUp={(event) => {
+              const start = pointer.current;
+              if (start?.id !== event.pointerId) return;
+              const delta = event.clientX - start.startX;
+              if (start.moved || delta !== 0) moveSplit(start.startWidth + delta, true);
+            }}
+            onLostPointerCapture={(event) => {
+              if (pointer.current?.id !== event.pointerId) return;
+              pointer.current = null;
+              setDragging(false);
+            }}
+            onDoubleClick={() => setSplit(DEFAULT_RATIO, true)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                setSplit(DEFAULT_RATIO, true);
+                return;
+              }
+              const targets: Record<string, number> = {
+                ArrowLeft: tutorWidth - WIDTH_STEP,
+                ArrowRight: tutorWidth + WIDTH_STEP,
+                Home: MIN_TUTOR,
+                End: maxTutor,
+              };
+              const target = targets[event.key];
+              if (target === undefined) return;
+              event.preventDefault();
+              moveSplit(target, true);
+            }}
+          >
+            <span className="splitter-grip" aria-hidden="true" />
           </div>
-        </section>
-        <div
-          className="splitter"
-          data-dragging={dragging || undefined}
-          role="separator"
-          tabIndex={0}
-          aria-label="Tutor pane width"
-          aria-controls="tutor-pane"
-          aria-orientation="vertical"
-          aria-valuemin={MIN_TUTOR}
-          aria-valuemax={Math.round(maxTutor)}
-          aria-valuenow={Math.round(tutorWidth)}
-          aria-valuetext={`${Math.round(tutorWidth)} pixels`}
-          onPointerDown={(event) => {
-            if (event.button !== 0 || pointer.current) return;
-            pointer.current = { id: event.pointerId, startX: event.clientX, startWidth: tutorWidth, moved: false };
-            event.currentTarget.setPointerCapture(event.pointerId);
-            setDragging(true);
-          }}
-          onPointerMove={(event) => {
-            const start = pointer.current;
-            if (start?.id !== event.pointerId) return;
-            const delta = event.clientX - start.startX;
-            start.moved ||= delta !== 0;
-            if (start.moved) moveSplit(start.startWidth + delta, false);
-          }}
-          onPointerUp={(event) => {
-            const start = pointer.current;
-            if (start?.id !== event.pointerId) return;
-            const delta = event.clientX - start.startX;
-            if (start.moved || delta !== 0) moveSplit(start.startWidth + delta, true);
-          }}
-          onLostPointerCapture={(event) => {
-            if (pointer.current?.id !== event.pointerId) return;
-            pointer.current = null;
-            setDragging(false);
-          }}
-          onKeyDown={(event) => {
-            const targets: Record<string, number> = {
-              ArrowLeft: tutorWidth - WIDTH_STEP,
-              ArrowRight: tutorWidth + WIDTH_STEP,
-              Home: MIN_TUTOR,
-              End: maxTutor,
-            };
-            const target = targets[event.key];
-            if (target === undefined) return;
-            event.preventDefault();
-            moveSplit(target, true);
-          }}
-        >
-          <span className="splitter-grip" aria-hidden="true" />
+          <section className="workspace" id="lesson-workspace" tabIndex={-1} aria-labelledby="workspace-title">
+            <header className="workspace-header">
+              <div className="pane-title-group">
+                <PaneIcon kind="workspace" />
+                <h2 id="workspace-title">Workspace</h2>
+              </div>
+              <button className="button quiet split-reset" type="button" onClick={() => setSplit(DEFAULT_RATIO, true)}>Reset split</button>
+            </header>
+            <div className="workspace-scroll pane-scroll" ref={workspaceScroll}>
+              {children}
+            </div>
+          </section>
         </div>
-        <section className="workspace" id="lesson-workspace" tabIndex={-1} aria-labelledby="workspace-title">
-          <header className="workspace-header">
-            <h2 id="workspace-title">Workspace</h2>
-            <button className="button quiet split-reset" type="button" onClick={() => setSplit(DEFAULT_RATIO, true)}>Reset split</button>
-          </header>
-          <div className="workspace-scroll pane-scroll" ref={workspaceScroll}>
-            {children}
-          </div>
-        </section>
       </div>
-    </div>
+    </>
   );
 }

@@ -27,7 +27,7 @@ import CompanyAssets from "./company-assets-widget";
 import CompanyLiabilities from "./company-liabilities-widget";
 import RatioBuilder from "./ratio-builder-widget";
 import Waterfall from "./waterfall";
-import WidgetShell, { WidgetTopic } from "./widget-shell";
+import WidgetShell, { WidgetTopic, rangeProgressStyle } from "./widget-shell";
 
 const rupees = (value: number) => formatRupees(value * 100);
 const signedRupees = (value: number) => value > 0 ? `+${rupees(value)}` : rupees(value);
@@ -193,6 +193,7 @@ function AccountsTimeline({ widget }: { widget: TimelineWidget }) {
             <label htmlFor={id}>Accounts as of</label><span aria-hidden="true">{dateLabel(date)}</span>
           </div>
           <input type="range" id={id} min={0} max={dates.length - 1} step={1} value={cursor}
+            style={rangeProgressStyle(cursor, 0, dates.length - 1)}
             aria-valuetext={dateLabel(date)} disabled={disabled} onChange={(event) => onChange({ date: event.currentTarget.valueAsNumber })} />
         </div>
         <div>
