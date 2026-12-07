@@ -505,6 +505,30 @@ test('a render failure rolls back only that pane and tells the learner the new W
   assert.equal(selectFeedback(newFailed, { sending: false, pane: 'top' }).failure, couldNotLoad);
 });
 
+test("a render failure in one pane leaves the offer waiting in the other pane", () => {
+  const opening = opened1();
+  const changedTop = play(opening, edit(opening, 'top', { statement: 'income', compareYears: false }));
+  const two = renderAll(play(changedTop, lesson1(changedTop, 'turn-1', open(statement('cash')))));
+  const offered = play(two, lesson1(two, 'turn-2', replace('top', statement('cash'))));
+  assert.deepEqual(selectOffer(offered)?.at, 'top', 'the learner changed the top pane, so the replace is offered there');
+
+  // Pinning the top pane stages the Pinned view over the untouched bottom pane, and that render fails.
+  const pinned = play(offered, pin(offered, 'top'));
+  assert.deepEqual(shown(pinned).map((pane) => pane.view), ['live', 'pinned']);
+  const failed = play(pinned, failRender(pinned, 'bottom'));
+  assert.deepEqual(shown(failed).map((pane) => pane.selection), [statement('balance'), statement('cash')], 'the bottom pane rolls back');
+  assert.deepEqual(selectOffer(failed), selectOffer(offered), "the top pane's offer still waits");
+  assert.equal(selectFeedback(failed, { sending: false, pane: 'top' }).offer?.of, 'suggestion');
+
+  // An offer aimed at the pane that failed goes, with the change it was made against.
+  const fresh = renderAll(play(opening, lesson1(opening, 'turn-1', open(statement('cash')))));
+  const staged = play(fresh, lesson1(fresh, 'turn-2', replace('bottom', statement('income'))));
+  const editedStaged = play(staged, edit(staged, 'bottom', { statement: 'income', compareYears: true }));
+  const offeredBelow = play(editedStaged, lesson1(editedStaged, 'turn-3', replace('bottom', statement('balance'))));
+  assert.deepEqual(selectOffer(offeredBelow)?.at, 'bottom');
+  assert.equal(selectOffer(play(offeredBelow, failRender(offeredBelow, 'bottom'))), null);
+});
+
 test('when the first Widget fails to render the pane says so until a render succeeds', () => {
   const opening = initialWorkbenchState(PILOT_LESSON1);
   const failed = play(opening, failRender(opening, 'top'));

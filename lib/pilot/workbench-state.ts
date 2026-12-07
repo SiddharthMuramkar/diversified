@@ -819,10 +819,12 @@ function renderFailed(state: Data, event: EventOf<'renderFailed'>): Data {
   const panes = pending.prior
     ? withPane(state.panes, { ...pending.prior, renderRevision: Math.max(pane.renderRevision, pending.prior.renderRevision) + 1 })
     : state.panes.filter((candidate) => candidate.id !== pane.id);
+  const { offer: waiting } = state;
   return advance(state, {
     panes,
     pending: state.pending.filter((candidate) => candidate !== pending),
-    offer: null,
+    // Only an offer aimed at this pane, or made by the turn that failed, goes with it.
+    offer: waiting && (waiting.target === pane.id || (pending.turnId !== null && waiting.turnId === pending.turnId)) ? null : waiting,
     // A Tutor change that never showed leaves its message without a marker; an accepted offer stays offered.
     markers: state.markers.filter((marker) => marker.turnId !== pending.turnId || marker.kind === 'offered'),
     outcome: 'invalid',
