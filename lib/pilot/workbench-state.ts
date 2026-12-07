@@ -163,6 +163,18 @@ type CloseQuestion = {
   readonly answer: { readonly kind: 'closed' | 'kept'; readonly at: PanePosition } | null;
 };
 
+/** What one Tutor message did to the Widget panes, as the small marker on that message says it. */
+type Marker = {
+  readonly turnId: string;
+  readonly kind: PaneMarkerKind;
+  /** Where it acted, when two panes were open after it: the top pane is above, the bottom pane below. */
+  readonly where: 'above' | 'below' | null;
+  /** The pane it acted on, or null when nothing is open there yet. */
+  readonly paneId: number | null;
+  /** What that pane showed, so the marker leads to it only while it still does. */
+  readonly content: string | null;
+};
+
 /** A change shown but not yet confirmed by the pane's renderer, and what to go back to if it fails. */
 type Pending = {
   readonly paneId: number;
@@ -189,6 +201,8 @@ type Data = {
   readonly offer: Offer | null;
   /** One per Tutor turn that asked before closing a pane, oldest first. */
   readonly closeQuestions: readonly CloseQuestion[];
+  /** One per Tutor turn that changed a pane or asked about one, oldest first. */
+  readonly markers: readonly Marker[];
   readonly pending: readonly Pending[];
   /** What became of the most recent Tutor request. */
   readonly outcome: RequestOutcome;
@@ -229,6 +243,7 @@ export function initialWorkbenchState<T extends WidgetInputs = WidgetInputs>(les
     closed: [],
     offer: null,
     closeQuestions: [],
+    markers: [],
     pending: [],
     outcome: 'idle',
     retryQuestion: null,
@@ -286,7 +301,8 @@ function announce(state: Data, text: string): Data['announcement'] {
   return { text, seq: (state.announcement?.seq ?? 0) + 1 };
 }
 
-const keyOf = (pane: Pane): PaneKey => `pane-${pane.id}`;
+const keyOfId = (id: number): PaneKey => `pane-${id}`;
+const keyOf = (pane: Pane): PaneKey => keyOfId(pane.id);
 const positionAt = (index: number): PanePosition => panePositions[index] ?? 'bottom';
 function indexOf(state: Data, id: number | null): number {
   return id === null ? -1 : state.panes.findIndex((pane) => pane.id === id);
@@ -386,6 +402,16 @@ const describe = (selection: PreparedSelection) =>
   isStatementComposition(selection) ? `a composed view of ${describeStatementComposition(selection)}`
   : `${selection.kind === 'composed' ? 'a composed view of ' : ''}${selection.preset.replaceAll('-', ' ')}`;
 
+/** How a marker names the pane at `index`: above or below when two panes are open, nothing for the only pane. */
+const whereAt = (state: Data, index: number): Marker['where'] =>
+  state.panes.length < panePositions.length ? null : index === 0 ? 'above' : 'below';
+
+/** Record what a Tutor message did to `pane` (or to no pane yet); a turn has one marker. */
+function marked(state: Data, turnId: string, kind: PaneMarkerKind, where: Marker['where'], pane: Pane | undefined): Data {
+  const marker: Marker = { turnId, kind, where, paneId: pane?.id ?? null, content: pane ? contentKey(pane.content) : null };
+  return { ...state, markers: [...state.markers.filter((candidate) => candidate.turnId !== turnId), marker] };
+}
+
 // ---- From the Tutor ----
 
 /** A request the panes cannot show changes nothing but the message. */
@@ -395,10 +421,12 @@ function invalid(state: Data, event: EventOf<'invalid'>): Data {
 }
 
 function offer(state: Data, event: EventOf<'open' | 'replace'>, target: number | null, at: PanePosition): Data {
-  return advance(asked(state, event), {
+  const index = indexOf(state, target);
+  const where = index >= 0 ? whereAt(state, index) : state.panes.length > 0 ? 'below' : null;
+  return marked(advance(asked(state, event), {
     outcome: 'offered',
     offer: { turnId: event.turnId, target, content: live(event.selection), request: event.request },
-  }, { turnId: event.turnId, action: event.request.action, pane: at, request: event.request, outcome: 'offered' });
+  }, { turnId: event.turnId, action: event.request.action, pane: at, request: event.request, outcome: 'offered' }), event.turnId, 'offered', where, state.panes[index]);
 }
 
 /** The Tutor's change goes on screen now; it is recorded as displayed once the pane renders. */
@@ -420,7 +448,8 @@ function open(state: Data, event: EventOf<'open'>): Data {
     return show(state, event, 0, top.content, null);
   }
   if (closedByLearner(state, event.selection)) return offer(state, event, null, positionAt(index));
-  return show(state, event, index, live(event.selection), index === 0 ? 'The Tutor opened a Widget pane.' : 'The Tutor opened a Widget pane below.');
+  const shown = show(state, event, index, live(event.selection), index === 0 ? 'The Tutor opened a Widget pane.' : 'The Tutor opened a Widget pane below.');
+  return marked(shown, event.turnId, 'opened', index === 0 ? null : 'below', shown.panes[index]);
 }
 
 /** An untouched live Widget is replaced. A changed Widget, a Pinned view, a pane the
@@ -438,7 +467,8 @@ function replace(state: Data, event: EventOf<'open' | 'replace'>): Data {
   if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt) || closedByLearner(state, event.selection)) {
     return offer(state, event, pane.id, positionAt(index));
   }
-  return show(state, event, index, live(event.selection), `The Tutor replaced the ${positionAt(index)} Widget pane.`);
+  const shown = show(state, event, index, live(event.selection), `The Tutor replaced the ${positionAt(index)} Widget pane.`);
+  return marked(shown, event.turnId, 'replaced', whereAt(shown, index), shown.panes[index]);
 }
 
 /** An annotation needs its figure on screen in a live Prepared Widget both when the learner asked and now. */
@@ -450,7 +480,8 @@ function annotate(state: Data, event: EventOf<'annotate'>): Data {
   if (!pane || !event.seenWhenAsked || content?.view !== 'live' || content.selection.kind !== 'prepared' || !annotationVisible(content.inputs, target)) {
     return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'annotate', pane: event.pane, request, outcome: 'ignored' });
   }
-  return stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
+  const shown = stage(asked(state, event), index, { ...content, annotation: target }, event, { outcome: 'displayed' });
+  return marked(shown, turnId, 'annotated', null, shown.panes[index]);
 }
 
 /** An untouched live Widget folds away and the other pane takes the column. A changed
@@ -467,18 +498,18 @@ function foldAway(state: Data, event: EventOf<'foldAway'>): Data {
   const { content } = pane;
   if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt)) {
     const at = positionAt(index);
-    return advance(asked(state, event), {
+    return marked(advance(asked(state, event), {
       outcome: 'asked',
       closeQuestions: [...state.closeQuestions, { turnId, paneId: pane.id, request, view: content.view, content: contentKey(content), answer: null }],
       announcement: announce(state, `The Tutor asks whether to close the ${at} Widget pane. Answer under its reply.`),
-    }, { turnId, action: 'fold-away', pane: at, request, outcome: 'asked' });
+    }, { turnId, action: 'fold-away', pane: at, request, outcome: 'asked' }), turnId, 'asked', null, pane);
   }
   const text = index === 0 ? 'The Tutor folded away the top Widget pane. The bottom pane moved up.' : 'The Tutor folded away the bottom Widget pane.';
-  return advance(asked(state, event), {
+  return marked(advance(asked(state, event), {
     ...withoutPane(state, pane),
     outcome: 'folded',
     announcement: announce(state, text),
-  }, { turnId, action: 'fold-away', pane: positionAt(index), request, outcome: 'folded' });
+  }, { turnId, action: 'fold-away', pane: positionAt(index), request, outcome: 'folded' }), turnId, 'folded', null, pane);
 }
 
 /** The Tutor may suggest pinning a pane's live Widget; only the learner pins. A
@@ -490,11 +521,11 @@ function suggestPin(state: Data, event: EventOf<'suggestPin'>): Data {
     return advance(asked(state, event), { outcome: 'ignored' }, { turnId, action: 'suggest-pin', pane: event.pane, request, outcome: 'ignored' });
   }
   const position = positionAt(indexOf(state, pane.id));
-  return advance(asked(state, event), {
+  return marked(advance(asked(state, event), {
     outcome: 'displayed',
     pinPrompt: { paneId: pane.id, turnId },
     announcement: announce(state, `The Tutor suggests pinning the ${position} Widget pane.`),
-  }, { turnId, action: 'suggest-pin', pane: position, request, outcome: 'displayed' });
+  }, { turnId, action: 'suggest-pin', pane: position, request, outcome: 'displayed' }), turnId, 'suggested', null, pane);
 }
 
 // ---- From the learner ----
@@ -657,10 +688,13 @@ function acceptOffer(state: Data): Data {
     closed: withoutClosed(state, selection),
     panes: current ? withPane(state.panes, { ...current, actedAt: clock }) : state.panes,
   };
-  return stage(base, index, content,
+  const shown = stage(base, index, content,
     { turnId: accepted.turnId, request: accepted.request, reopening: reclosed && { ...reclosed, actedAt: clock } },
     { offer: null, outcome: accepted.turnId ? 'displayed' : state.outcome, announcement: announce(state, text) },
     ...(accepted.turnId ? [{ turnId: accepted.turnId, pane: position, outcome: 'accepted' as const }] : []));
+  const offered = accepted.turnId === null ? undefined : state.markers.find((marker) => marker.turnId === accepted.turnId);
+  // The offer's message now leads to the pane that shows what it offered.
+  return offered ? marked(shown, offered.turnId, offered.kind, offered.where, shown.panes[index]) : shown;
 }
 
 function declineOffer(state: Data): Data {
@@ -713,6 +747,8 @@ function renderFailed(state: Data, event: EventOf<'renderFailed'>): Data {
     panes,
     pending: state.pending.filter((candidate) => candidate !== pending),
     offer: null,
+    // A Tutor change that never showed leaves its message without a marker; an accepted offer stays offered.
+    markers: state.markers.filter((marker) => marker.turnId !== pending.turnId || marker.kind === 'offered'),
     outcome: 'invalid',
     failure: { kind, paneId: pending.prior ? pane.id : null },
   }, ...(pending.turnId && pending.request
@@ -873,6 +909,56 @@ export function selectCloseQuestion(state: WorkbenchState, turnId: string | unde
     text: `Close the ${at} Widget pane?`,
     detail: view === 'pinned' ? 'It shows your Pinned view, which is kept either way.' : 'You have worked in this Widget, so the Tutor asks first.',
   };
+}
+
+/** What a Tutor message did to the Widget panes, or asked about one. */
+export type PaneMarkerKind = 'opened' | 'replaced' | 'folded' | 'asked' | 'offered' | 'suggested' | 'annotated';
+/** The small marker on a Tutor message that changed a Widget pane or asked about one. */
+export type PaneMarker = {
+  readonly turnId: string;
+  readonly kind: PaneMarkerKind;
+  /** What happened, such as "Opened below", "Replaced above" or "Folded away". */
+  readonly text: string;
+  /** The pane the message acted on, by key, even after it has gone; null when nothing was open there. */
+  readonly paneKey: PaneKey | null;
+  /** The pane the marker leads to: open, and still showing what the message left there. */
+  readonly pane: { readonly key: PaneKey; readonly at: PanePosition } | null;
+};
+
+const markerWords: Record<PaneMarkerKind, string> = {
+  opened: 'Opened',
+  replaced: 'Replaced',
+  folded: 'Folded away',
+  asked: 'Asked before closing',
+  offered: 'Offered',
+  suggested: 'Suggested a pin',
+  annotated: 'Marked a figure',
+};
+
+function markerView(data: Data, marker: Marker): PaneMarker {
+  const index = indexOf(data, marker.paneId);
+  const pane = data.panes[index];
+  const leads = pane !== undefined && (marker.content === null || contentKey(pane.content) === marker.content);
+  return {
+    turnId: marker.turnId,
+    kind: marker.kind,
+    text: marker.where ? `${markerWords[marker.kind]} ${marker.where}` : markerWords[marker.kind],
+    paneKey: marker.paneId === null ? null : keyOfId(marker.paneId),
+    pane: leads ? { key: keyOf(pane), at: positionAt(index) } : null,
+  };
+}
+
+/** The marker on the Tutor message of `turnId`, or null when that message changed no pane and asked nothing. */
+export function selectMarker(state: WorkbenchState, turnId: string | undefined): PaneMarker | null {
+  const data = read(state);
+  const marker = data.markers.find((candidate) => candidate.turnId === turnId);
+  return marker ? markerView(data, marker) : null;
+}
+
+/** Every marker, oldest message first. */
+export function selectMarkers(state: WorkbenchState): readonly PaneMarker[] {
+  const data = read(state);
+  return data.markers.map((marker) => markerView(data, marker));
 }
 
 /** What became of the most recent Tutor request; `idle` when none is outstanding. */
