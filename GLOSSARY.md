@@ -16,11 +16,21 @@
 
 **Final assessment**: A short, learner-started assessment of the pilot **Lesson**’s required outcomes. A question the **Tutor** helped the learner answer is practice; a similar question lets the learner demonstrate what they understood.
 
-**Kiran Bakes**: The invented bakery that every accounting **Lesson** uses first to show a **Key idea**, before the **Cast**. _Avoid:_ sample company, toy example.
+**Kiran Bakes**: The invented bakery the older accounting **Lessons** use as their first example. The pilot Lessons teach from real listed companies from the start, and Kiran Bakes is being retired. _Avoid:_ sample company, toy example.
 
-**Cast**: The seven real listed companies whose published figures the accounting **Lessons** use after **Kiran Bakes**. _Avoid:_ sample companies, peers.
+**Cast**: The seven real listed companies whose published figures the accounting **Lessons** use. _Avoid:_ sample companies, peers.
 
 **Widget**: An interactive teaching tool inside a **Lesson**. The learner moves an input and one key number answers, proving one idea. _Avoid:_ calculator, tool, demo.
+
+**Prepared Widget**: A **Widget** authored in advance for one of a **Lesson**'s most important ideas. The **Tutor** decides when to show it and which view. _Avoid:_ fixed widget, static widget.
+
+**Composed Widget**: A **Widget** the **Tutor** assembles during the conversation from a **Lesson**'s approved blocks, to zoom in on what confuses the learner or zoom out to show how the parts relate. _Avoid:_ generated widget, AI widget, custom widget.
+
+**Widget pane**: One region of the **Lesson workspace** that shows one **Widget**. A Lesson workspace has the **Tutor** and one or two Widget panes. _Avoid:_ panel, slot, card, window.
+
+**Pinned view**: A frozen copy of a **Widget**'s view that the learner keeps in a **Widget pane** to compare with the live one. _Avoid:_ snapshot, pin, pinned comparison.
+
+**Saved notes**: Where the learner's **Pinned views** are kept, so a Pinned view outlives the **Widget pane** that showed it. _Avoid:_ bookmarks, favourites, clippings.
 
 **Widget palette**: The colors a **Widget** uses to explain its teaching idea, independent of the site palette. Green can indicate gains or upward movement, red can indicate losses or downward movement, and orange can indicate risk or uncertainty.
 
