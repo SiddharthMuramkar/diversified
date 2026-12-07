@@ -69,7 +69,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  background: color-mix(in srgb, var(--wb-canvas) 70%, transparent);
+  background: color-mix(in oklab, var(--wb-canvas) 70%, transparent);
   color: var(--wb-ink);
 }
 
