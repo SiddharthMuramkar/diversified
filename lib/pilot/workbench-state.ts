@@ -768,7 +768,7 @@ export function selectCloseQuestion(state: WorkbenchState, turnId: string | unde
   }
   if (answer?.kind === 'kept') return { status: 'kept', at: answer.at, view, text: `You kept the ${answer.at} Widget pane.`, detail: null };
   const open = openQuestion(data, turnId);
-  if (!open) return { status: 'withdrawn', at: null, view, text: 'This question no longer applies: the Widget pane has changed.', detail: null };
+  if (!open) return { status: 'withdrawn', at: null, view, text: 'This question no longer applies.', detail: null };
   const at = positionAt(open.index);
   return {
     status: 'pending',

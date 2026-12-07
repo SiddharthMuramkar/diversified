@@ -208,7 +208,7 @@ test('a close question no longer applies once its pane closes or shows something
   const opening = opened1();
   const pinned = renderAll(play(opening, pin(opening, 'top')));
   const asked = play(pinned, lesson1(pinned, 'turn-1', foldAway('bottom')));
-  const withdrawn = { status: 'withdrawn', at: null, view: 'pinned', text: 'This question no longer applies: the Widget pane has changed.', detail: null };
+  const withdrawn = { status: 'withdrawn', at: null, view: 'pinned', text: 'This question no longer applies.', detail: null };
 
   const closedByHand = play(asked, close(asked, 'bottom'));
   assert.deepEqual(selectCloseQuestion(closedByHand, 'turn-1'), withdrawn);
