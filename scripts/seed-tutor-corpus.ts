@@ -6,12 +6,12 @@
  */
 import { Pool } from 'pg';
 import { TUTOR_CORPUS, TUTOR_CORPUS_REVISION } from '../lib/tutor/corpus';
+import { tutorDatabasePoolConfig } from '../lib/tutor/database-config';
 import { embedText } from '../lib/tutor/provider';
 import { seedTutorCorpus } from '../lib/tutor/seed';
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not configured.');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool(tutorDatabasePoolConfig());
   try {
     await seedTutorCorpus(pool, embedText, (id) => console.log(`embedded ${id}`));
     console.log(`activated revision ${TUTOR_CORPUS_REVISION} with ${TUTOR_CORPUS.length} passages`);

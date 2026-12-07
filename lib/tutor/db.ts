@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import type { CorpusPassage, PassagePermissions, SentPassage } from './corpus';
+import { tutorDatabasePoolConfig } from './database-config';
 import { checkQuota, hashUserId } from './quota';
 import { hasUnsupportedFilter, parseExplicitFilters, type PassageFilters, type RetrievalMode } from './retrieval';
 
@@ -8,12 +9,16 @@ import { hasUnsupportedFilter, parseExplicitFilters, type PassageFilters, type R
 let pool: Pool | null = null;
 
 export function tutorDatabaseConfigured(): boolean {
-  return Boolean(process.env.DATABASE_URL);
+  try {
+    tutorDatabasePoolConfig();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function getPool(): Pool {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not configured.');
-  pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+  pool ??= new Pool(tutorDatabasePoolConfig());
   return pool;
 }
 
