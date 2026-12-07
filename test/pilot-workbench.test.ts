@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  OPENING_SPLIT,
   applySplitKey,
   capturePinSnapshot,
   pinActionLabel,
@@ -27,11 +28,19 @@ test('split bounds keep both panes usable and never invert', () => {
   assert.equal(tiny.minPx, 150);
 });
 
-test('clamp, reset and percent describe the width split', () => {
+test('the Tutor opens at 40% of the width and two Widget panes open at 50/50', () => {
+  assert.deepEqual(OPENING_SPLIT, { tutorWidth: 0.4, topPaneHeight: 0.5 });
+});
+
+test('clamp, reset and percent describe the width split; reset returns to the opening split', () => {
   assert.equal(clampSplitPx(100, WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 320);
   assert.equal(clampSplitPx(2000, WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 848);
   assert.equal(clampSplitPx(600, WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 600);
-  assert.equal(resetSplitPx(WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 600);
+  assert.equal(resetSplitPx('vertical', WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 480);
+  assert.equal(splitPercent(480, 1200), 40);
+  assert.equal(resetSplitPx('horizontal', HEIGHT.available, HEIGHT.minFirst, HEIGHT.minSecond), 400);
+  // A narrow workbench still keeps the Tutor's minimum on reset.
+  assert.equal(resetSplitPx('vertical', 700, WIDTH.minFirst, WIDTH.minSecond), 320);
   assert.equal(splitPercent(600, 1200), 50);
   assert.equal(splitPercent(320, 1200), 27);
 });
@@ -54,12 +63,18 @@ test('keyboard actions: 36px arrows, Home/End limits, Enter reset per orientatio
   assert.equal(applySplitKey(600, 'End', 'vertical', WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 848);
   assert.equal(applySplitKey(400, 'Enter', 'horizontal', HEIGHT.available, HEIGHT.minFirst, HEIGHT.minSecond), 400);
   assert.equal(applySplitKey(600, 'Enter', 'horizontal', HEIGHT.available, HEIGHT.minFirst, HEIGHT.minSecond), 400);
+  assert.equal(applySplitKey(700, 'Enter', 'vertical', WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), 480);
   assert.equal(applySplitKey(600, 'x', 'vertical', WIDTH.available, WIDTH.minFirst, WIDTH.minSecond), null);
 });
 
-test('workbench CSS keeps one document scroll below 56rem or 44rem and 0.8rem divider tracks on desktop', () => {
+test('workbench CSS keeps panes side by side from 56rem × 40rem, one document scroll below, 0.8rem divider tracks on desktop', () => {
   const css = readFileSync(join(import.meta.dirname, '..', 'app', 'pilot-workbench.module.css'), 'utf8');
-  assert.match(css, /@media \(min-width: 56rem\) and \(min-height: 44rem\)/);
+  // 1280 × 650 (40.6rem tall) stays side by side; 1280 × 600 stacks.
+  const thresholds = css.match(/@media[^{]*min-height[^{]*\{/g) ?? [];
+  assert.deepEqual(thresholds, ['@media (min-width: 56rem) and (min-height: 40rem) {']);
+  // The side-by-side page is one dynamic viewport tall.
+  assert.match(css, /block-size: 100dvb;/);
+  assert.doesNotMatch(css, /\b100vh\b|\b100dvh\b/, 'heights use dynamic viewport block units');
   assert.match(css, /0\.8rem/);
   assert.match(css, /\.splitter/);
   // Dividers are desktop-only; the stacked layout hides them.

@@ -13,10 +13,12 @@ import {
 } from "react";
 import {
   HEIGHT_SPLIT_MIN_REM,
+  OPENING_SPLIT,
   SPLIT_TRACK_REM,
   WIDTH_SPLIT_MIN_REM,
   applySplitKey,
   clampSplitPx,
+  openingSplitFraction,
   splitBounds,
   splitPercent,
   type SplitOrientation,
@@ -162,7 +164,10 @@ function WorkbenchDivider({
   const bounds = splitBounds(availablePx, minFirstPx, minSecondPx);
   const percent = (value: number, fallback: number) =>
     availablePx ? splitPercent(value, availablePx) : fallback;
-  const currentPercent = percent(positionPx, 50);
+  // Before the first measure the panes sit at the opening split, so that is what the divider reports.
+  const openingPercent = Math.round(openingSplitFraction(orientation) * 100);
+  const openingRatio = `${openingPercent}:${100 - openingPercent}`;
+  const currentPercent = percent(positionPx, openingPercent);
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -192,7 +197,7 @@ function WorkbenchDivider({
         aria-valuenow={currentPercent}
         aria-valuetext={`${currentPercent}% ${firstLabel}, ${100 - currentPercent}% ${secondLabel}`}
         aria-describedby={helpId}
-        title="Resize panes · Double-click to reset to 50:50"
+        title={`Resize panes · Double-click to reset to ${openingRatio}`}
         onKeyDown={(event) => {
           const next = applySplitKey(
             positionPx,
@@ -227,9 +232,7 @@ function WorkbenchDivider({
       >
         <span aria-hidden="true" />
         <span id={helpId} className={styles.visuallyHidden}>
-          {orientation === "vertical"
-            ? "Left and Right arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to 50:50."
-            : "Up and Down arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to 50:50."}
+          {`${orientation === "vertical" ? "Left and Right" : "Up and Down"} arrows resize the panes by 36 pixels. Home and End move to the limits. Enter resets the split to ${openingRatio}.`}
         </span>
       </div>
     </>
@@ -262,6 +265,14 @@ export type ShellWidgetPane = {
   onRenderFailure: () => void;
   children: ReactNode;
 };
+
+/** The two tracks either side of a divider: the measured size of the first, or before
+ * the first measure (and in the server render) the opening split as fractions. */
+function splitTracks(first: string, second: string, firstPx: number | null, opening: number): CSSProperties {
+  return (firstPx === null
+    ? { [first]: `${opening}fr`, [second]: `${1 - opening}fr` }
+    : { [first]: `${firstPx}px`, [second]: "1fr" }) as CSSProperties;
+}
 
 const paneId = (position: ShellWidgetPane["position"]) => (position === "top" ? "widget-pane" : "widget-pane-bottom");
 const paneTitle = ({ position, view }: Pick<ShellWidgetPane, "position" | "view">) =>
@@ -303,8 +314,8 @@ export default function PilotWorkbenchShell({
   /** The element that last had focus in the Widget column, and the pane it was in. */
   const focused = useRef<{ element: Element; pane: string | null } | null>(null);
   const [top, bottom] = panes;
-  const [widthFraction, setWidthFraction] = useState(0.5);
-  const [heightFraction, setHeightFraction] = useState(0.5);
+  const [widthFraction, setWidthFraction] = useState<number>(OPENING_SPLIT.tutorWidth);
+  const [heightFraction, setHeightFraction] = useState<number>(OPENING_SPLIT.topPaneHeight);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
     availablePx: 0,
     minFirstPx: WIDTH_SPLIT_MIN_REM.first * 16,
@@ -406,11 +417,7 @@ export default function PilotWorkbenchShell({
       <div
         className={styles.workbench}
         ref={workbenchRef}
-        style={
-          widthMeasure.availablePx
-            ? ({ "--split-left": `${tutorPx}px` } as CSSProperties)
-            : undefined
-        }
+        style={splitTracks("--split-left", "--split-right", widthMeasure.availablePx ? tutorPx : null, OPENING_SPLIT.tutorWidth)}
       >
         <section className={styles.pane} id="tutor-pane" tabIndex={-1} aria-labelledby="tutor-pane-title">
           <header className={styles.paneHead}>
@@ -452,11 +459,11 @@ export default function PilotWorkbenchShell({
           measure={widthMeasure}
           positionPx={tutorPx}
           onPositionPx={(px) => moveSplit(widthMeasure, setWidthFraction, px)}
-          onReset={() => setWidthFraction(0.5)}
+          onReset={() => setWidthFraction(OPENING_SPLIT.tutorWidth)}
           labelledBy="tutor-pane-title"
           controls="tutor-pane widget-workspace"
           firstLabel="Tutor"
-          secondLabel="Widget workspace"
+          secondLabel="Widget panes"
           helpId="width-resize-help"
         />
 
@@ -475,11 +482,7 @@ export default function PilotWorkbenchShell({
               if (focused.current?.element === element && element.isConnected) focused.current = null;
             });
           }}
-          style={
-            bottom && heightMeasure.availablePx
-              ? ({ "--widget-top": `${widgetTopPx}px` } as CSSProperties)
-              : undefined
-          }
+          style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, OPENING_SPLIT.topPaneHeight) : undefined}
         >
           {!top && (
             <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed">
@@ -509,7 +512,7 @@ export default function PilotWorkbenchShell({
                     measure={heightMeasure}
                     positionPx={widgetTopPx}
                     onPositionPx={(px) => moveSplit(heightMeasure, setHeightFraction, px)}
-                    onReset={() => setHeightFraction(0.5)}
+                    onReset={() => setHeightFraction(OPENING_SPLIT.topPaneHeight)}
                     labelledBy="widget-pane-title"
                     controls="widget-pane widget-pane-bottom"
                     firstLabel={paneTitle(top)}

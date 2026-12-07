@@ -50,6 +50,10 @@ test('PilotLesson1Workspace opens with one Widget pane and no Pinned comparison 
   assert.match(html, /aria-pressed="true">One year/);
   assert.doesNotMatch(html, /Pinned comparison|No pinned statement|Empty frame|pinned-pane/);
   assert.match(html, /role="separator"[^>]*aria-orientation="vertical"/);
+  // The Tutor opens at 40% of the width, and the divider resets there.
+  assert.match(html, /aria-orientation="vertical"[^>]*aria-valuenow="40" aria-valuetext="40% Tutor, 60% Widget panes"/);
+  assert.match(html, /title="Resize panes · Double-click to reset to 40:60"/);
+  assert.match(html, /Enter resets the split to 40:60\./);
   assert.doesNotMatch(html, /aria-orientation="horizontal"/, 'the height divider appears with a second pane');
   assert.match(html, /aria-label="Close Widget"/);
   assert.match(html, /Pin this view/);
@@ -84,6 +88,9 @@ test('two Widget panes stack top then bottom with the height divider between the
   assert.match(html, /aria-label="Close Widget"/);
   assert.match(html, /aria-label="Close Pinned view"/);
   assert.match(html, /aria-controls="widget-pane widget-pane-bottom"/);
+  assert.match(html, /aria-orientation="horizontal"[^>]*aria-valuenow="50"/);
+  assert.match(html, /title="Resize panes · Double-click to reset to 50:50"/);
+  assert.match(html, /Enter resets the split to 50:50\./);
   assert.match(html, /href="#widget-pane-bottom-title">Jump to Pinned view ↓/);
   assert.match(html, /role="region" aria-label="Pinned statement region"/);
   assert.match(html, /id="widget-pane-announcements"[^>]*><span>Pinned view shown in the bottom Widget pane\.<\/span>/);

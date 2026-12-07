@@ -930,9 +930,8 @@
   }
 }
 
-@media (min-width: 56rem) and (min-height: 44rem) {
+@media (min-width: 56rem) and (min-height: 40rem) {
   :global(body:has(main .pilot-workspace-page)) {
-    block-size: 100vh;
     block-size: 100dvb;
   }
 
@@ -955,13 +954,13 @@
 
   .workbench {
     flex: 1 1 0;
-    grid-template-columns: minmax(0, var(--split-left, 1fr)) 0.8rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--split-left, 1fr)) 0.8rem minmax(0, var(--split-right, 1fr));
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
   }
 
   .rightColumn {
-    grid-template-rows: minmax(0, var(--widget-top, 1fr)) 0.8rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, var(--widget-top, 1fr)) 0.8rem minmax(0, var(--widget-bottom, 1fr));
     gap: 0;
   }
 
