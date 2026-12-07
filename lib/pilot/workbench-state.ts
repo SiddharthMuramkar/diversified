@@ -442,6 +442,19 @@ function offer(state: Data, event: EventOf<'open' | 'replace'>, target: number |
   }, { turnId: event.turnId, action: event.request.action, pane: at, request: event.request, outcome: 'offered' }), event.turnId, 'offered', where, state.panes[index]);
 }
 
+/** A Tutor request that changes nothing on screen, recorded at once against `pane`. */
+function ignored(state: Data, event: TutorTurn & { readonly request: WorkspaceRequest }, pane: PanePosition): Data {
+  return advance(asked(state, event), { outcome: 'ignored' },
+    { turnId: event.turnId, action: event.request.action, pane, request: event.request, outcome: 'ignored' });
+}
+
+/** A request for the view a pane already shows does nothing and resets nothing; only a
+ * Widget that has not yet rendered at all is mounted afresh by it. */
+function alreadyShowing(state: Data, event: EventOf<'open' | 'replace'>, index: number): Data {
+  const pane = state.panes[index];
+  return state.hasRendered ? ignored(state, event, positionAt(index)) : show(state, event, index, pane.content, null);
+}
+
 /** The Tutor's change goes on screen now; it is recorded as displayed once the pane renders. */
 function show(state: Data, event: EventOf<'open' | 'replace'>, index: number, content: Content, text: string | null): Data {
   return stage(asked(state, event), index, content, event, {
@@ -467,9 +480,7 @@ function open(state: Data, event: EventOf<'open'>): Data {
   }
   const index = state.panes.length;
   const top = state.panes[0];
-  if (top?.content.view === 'live' && selectionsEqual(top.content.selection, event.selection)) {
-    return show(state, event, 0, top.content, null);
-  }
+  if (top?.content.view === 'live' && selectionsEqual(top.content.selection, event.selection)) return alreadyShowing(state, event, 0);
   if (closedByLearner(state, event.selection)) return offer(state, event, null, positionAt(index));
   const shown = show(state, event, index, live(event.selection), index === 0 ? 'The Tutor opened a Widget pane.' : 'The Tutor opened a Widget pane below.');
   return marked(shown, event.turnId, 'opened', index === 0 ? null : 'below', shown.panes[index]);
@@ -486,7 +497,7 @@ function replace(state: Data, event: EventOf<'open' | 'replace'>): Data {
   }
   const index = indexOf(state, pane.id);
   const { content } = pane;
-  if (content.view === 'live' && selectionsEqual(content.selection, event.selection)) return show(state, event, index, content, null);
+  if (content.view === 'live' && selectionsEqual(content.selection, event.selection)) return alreadyShowing(state, event, index);
   if (content.view === 'pinned' || content.changed || actedSince(pane, event.askedAt) || closedByLearner(state, event.selection)) {
     return offer(state, event, pane.id, positionAt(index));
   }

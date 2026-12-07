@@ -145,7 +145,7 @@ test('the same composition again leaves the pane alone, and the render key chang
   const first = top(state).renderKey;
   assert.notEqual(first, prepared);
   state = applyWorkbenchEvent(state, reply(state, 'turn-2', { ...check }));
-  assert.equal(selectRequestOutcome(state), 'displayed');
+  assert.equal(selectRequestOutcome(state), 'ignored');
   assert.equal(top(state).renderKey, first);
   state = play(state, rendered(state), reply(state, 'turn-3', composed([balanceCheck], { year: '2025' })));
   assert.notEqual(top(state).renderKey, first, 'another opening year is another composition');

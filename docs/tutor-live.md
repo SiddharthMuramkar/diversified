@@ -69,7 +69,9 @@ accepted, the validated `workspaceRequest`, which names the action (`open`,
 it is in the browser console only: `tutor_widget` records carrying the same
 turn ID, the action, the pane and the outcome (`displayed`, `offered`,
 `asked`, `folded`, `ignored`, `invalid`, `render_failed`; and the learner's
-`accepted`, `declined`, `interaction`, `closed`, `reopened`). Raw chat,
+`accepted`, `declined`, `interaction`, `closed`, `reopened`). `ignored` means
+nothing on screen changed: the pane had gone, the figure was out of view, or
+the pane already showed the view the Tutor asked for. Raw chat,
 personal data, secrets, full passages, answer keys and renderer payloads are
 never logged. The Responses API request
 uses `store: false`; history is bounded to four confirmed question/answer

@@ -227,7 +227,7 @@ test('replace on a Pinned view becomes an offer', () => {
   assert.equal(selectPinnedViews(accepted).length, 1, 'the Pinned view is still kept');
 });
 
-test("a request for the view already showing leaves the learner's inputs alone and withdraws the Tutor's offer", () => {
+test("a request for the view already showing does nothing: the learner's inputs and the waiting offer stay, and it is recorded as ignored", () => {
   const opening = opened1();
   const changed = play(opening, edit(opening, 'top', { statement: 'cash', compareYears: true }));
   const offered = play(changed, lesson1(changed, 'turn-1', replace('top', statement('income'))));
@@ -236,12 +236,23 @@ test("a request for the view already showing leaves the learner's inputs alone a
   for (const request of [replace('top', reordered), open(reordered)]) {
     const repeated = play(offered, lesson1(offered, 'turn-2', request));
     assert.deepEqual(shown(repeated), shown(changed));
-    assert.equal(selectPanes(repeated)[0].renderKey, selectPanes(changed)[0].renderKey);
-    assert.equal(selectOffer(repeated), null);
-    assert.equal(selectRequestOutcome(repeated), 'displayed');
+    assert.equal(selectPanes(repeated)[0].renderKey, selectPanes(changed)[0].renderKey, 'nothing is mounted afresh');
+    assert.deepEqual(selectOffer(repeated), selectOffer(offered), "the Tutor's earlier offer still waits");
+    assert.equal(selectRequestOutcome(repeated), 'ignored');
     assert.deepEqual(selectAnnouncement(repeated), selectAnnouncement(changed), 'nothing to announce');
-    assert.equal(selectEvidence(renderAll(repeated))[0].outcome, 'displayed');
+    const parsed = request.action === 'open' ? { ...request, pane: 'bottom' } : request;
+    assert.deepEqual(selectEvidence(repeated), [
+      { turnId: 'turn-2', action: request.action, pane: 'top', request: parsed, outcome: 'ignored' },
+    ], 'recorded at once, where the view shows');
+    assert.equal(renderAll(repeated), repeated, 'nothing is staged, so there is no render to wait for');
   }
+
+  // With two panes, a replace naming the pane that already shows the view does nothing either.
+  const two = renderAll(play(opening, lesson1(opening, 'turn-1', open(statement('cash')))));
+  const same = play(two, lesson1(two, 'turn-2', replace('bottom', statement('cash'))));
+  assert.deepEqual(shown(same), shown(two));
+  assert.equal(selectRequestOutcome(same), 'ignored');
+  assert.deepEqual(selectEvidence(same).map((record) => [record.pane, record.outcome]), [['bottom', 'ignored']]);
 });
 
 test('a newer offer replaces the one before it and is answered against its own turn', () => {
