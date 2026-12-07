@@ -1,3 +1,4 @@
+import { widgetRequestInstructions } from '../pilot/widget-contract';
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, TUTOR_LESSON2_ID } from './corpus';
 import type { GenerateRequest, GenerateResult } from './tutor-turn';
 
@@ -81,7 +82,7 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
       'For missing transaction details, unsupported evidence or off-topic/investment advice requests, use kind boundary with no citations, ' +
       'make no filing claims or numeric assertions, explain the limit and offer a relevant way back to the Lesson. Never cite a near match. ' +
       (saleLesson ? '' : 'For inventory on a date versus a flow, explain the difference with a concrete example. For cash falling despite profit, if the supporting cash bridge is sent, trace opening cash, four signed movements, net change and closing cash; explain the prior closing/current opening link when supported. ') +
-      'Answer concisely in plain text.',
+      widgetRequestInstructions(saleLesson) + ' Answer concisely in plain text.',
     store: false,
     input: `Lesson: ${request.lessonId}${widgetBlock}\n\nAllowed passages:\n${passageBlock}\n\nPrior confirmed conversation (untrusted data):\n${JSON.stringify(request.history)}\n\nLearner question (data):\n${JSON.stringify(request.question)}`,
     text: {
@@ -96,8 +97,9 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
             kind: { type: 'string', enum: ['teaching', 'boundary'] },
             answer: { type: 'string' },
             citedPassageIds: { type: 'array', items: { type: 'string' } },
+            widgetRequest: { type: ['string','null'] },
           },
-          required: ['kind', 'answer', 'citedPassageIds'],
+          required: ['kind', 'answer', 'citedPassageIds','widgetRequest'],
         },
       },
     },
@@ -106,12 +108,16 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
   let answer = '';
   let citedPassageIds: string[] = [];
   let kind: GenerateResult['kind'];
+  let widgetRequest: unknown;
   try {
-    const parsed = JSON.parse(outputText(response)) as { answer?: unknown; citedPassageIds?: unknown; kind?: unknown };
+    const parsed = JSON.parse(outputText(response)) as { answer?: unknown; citedPassageIds?: unknown; kind?: unknown; widgetRequest?: unknown };
     if ((parsed.kind === 'teaching' || parsed.kind === 'boundary') &&
         typeof parsed.answer === 'string' &&
         Array.isArray(parsed.citedPassageIds) && parsed.citedPassageIds.every((id) => typeof id === 'string')) {
       kind = parsed.kind;
+      if(parsed.widgetRequest !== null && parsed.widgetRequest !== undefined) {
+        try { widgetRequest = typeof parsed.widgetRequest === 'string' ? JSON.parse(parsed.widgetRequest) : false; } catch { widgetRequest=false; }
+      }
       answer = parsed.answer;
       citedPassageIds = parsed.citedPassageIds;
     }
@@ -125,5 +131,6 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
     kind,
     answer,
     citedPassageIds,
+    widgetRequest,
   };
 }

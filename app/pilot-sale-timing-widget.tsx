@@ -1,14 +1,16 @@
 "use client";
 
 import { defineRegistry, JSONUIProvider, Renderer } from "@json-render/react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import {
   buildSaleTimingWidgetSpec,
+  buildComposedSaleTimingSpec,
   pilotLesson2Catalog,
   resolveSaleTimingWidgetView,
   saleTimingOptions,
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
+import type { ComposedSelection } from "@/lib/pilot/prepared-request";
 import type { SaleCutoffScenarioId } from "@/lib/pilot/trent-revenue";
 import styles from "./pilot-workbench.module.css";
 
@@ -31,6 +33,10 @@ function useSaleTimingContext() {
 
 const { registry } = defineRegistry(pilotLesson2Catalog, {
   components: {
+    Group: ({ children }) => <div className={styles.composedGroup}>{children}</div>,
+    EventOrder: () => <EventOrder />,
+    Timeline: () => <Timeline />,
+    Readout: ({props}) => <CutoffReadout output={props.output} />,
     TrentSaleTimingOrder: ({ props }) => (
       <TrentSaleTimingOrderView scenarioId={props.scenarioId} />
     ),
@@ -44,57 +50,12 @@ const eventTypeLabels = {
 } as const;
 
 function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenarioId }) {
-  const { inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useSaleTimingContext();
-  const pinned = variant === "pinned";
   const view = resolveSaleTimingWidgetView({ scenarioId });
-  const { scenario, filingEvidence } = view;
+  const { scenario } = view;
 
-  return (
-    <article className={styles.widgetCard} aria-label="Hypothetical ₹100 order timing around cutoff">
-      <div className={styles.widgetIntro}>
-        <h3 className={styles.widgetTitle}>Delivery, payment, and cost around cutoff</h3>
-        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
-          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
-        </span>
-      </div>
-      {pinned && (
-        <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>
-      )}
-      <p className={styles.metaLine}>{view.hypotheticalDisclosure}</p>
-
-      <div className={styles.controlsBar}>
-        <div className={styles.toggleGroup} role="group" aria-label="Delivery and payment combinations">
-          {saleTimingOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={styles.toggleButton}
-              aria-pressed={inputs.scenarioId === option.value}
-              disabled={pinned}
-              onClick={() => updateInputs({ scenarioId: option.value })}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {!pinned && (onPin || onReset) && (
-        <div className={styles.widgetActions}>
-          {onPin && (
-            <button type="button" className={styles.toggleButton} onClick={onPin}>
-              {pinActionLabel ?? "Pin this view"}
-            </button>
-          )}
-          {onReset && (
-            <button type="button" className={styles.toggleButton} onClick={onReset}>
-              Reset live view
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className={styles.readoutBox}>
+  return <SaleTimingFrame>
+    <EventOrder />
+          <div className={styles.readoutBox}>
         <p className={styles.metaLine}>
           {scenario.cutoffLabel} · Order {scenario.amountRupees} {scenario.unit} · Hypothetical example
         </p>
@@ -114,6 +75,47 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
         </dl>
       </div>
 
+
+    <Timeline />
+    <CutoffReadout />
+          <div className={styles.calloutBox}>
+        <span className={styles.calloutLabel}>Later event & comparison</span>
+        <p>{scenario.laterEvent}</p>
+        <p className={styles.metaLine}>{scenario.comparisonInsight}</p>
+      </div>
+
+
+  </SaleTimingFrame>;
+}
+
+function EventOrder() {
+  const {inputs,updateInputs,variant}=useSaleTimingContext();
+  const pinned=variant==='pinned';
+  return (
+      <div className={styles.controlsBar}>
+        <div className={styles.toggleGroup} role="group" aria-label="Delivery and payment combinations">
+          {saleTimingOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={styles.toggleButton}
+              aria-pressed={inputs.scenarioId === option.value}
+              disabled={pinned}
+              onClick={() => updateInputs({ scenarioId: option.value })}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+  );
+}
+
+function Timeline() {
+  const {inputs}=useSaleTimingContext();
+  const {scenario}=resolveSaleTimingWidgetView(inputs);
+  return (
       <section className={styles.locatorGroup} aria-label="Chronological order events">
         <strong>Event sequence around 31 March</strong>
         <ol className={styles.timelineList}>
@@ -132,6 +134,14 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
         </ol>
       </section>
 
+  );
+}
+
+function CutoffReadout({output}:{output?: 'revenue'|'receipt'|'receivable'|'advance'|'related-cost'}) {
+  const {inputs}=useSaleTimingContext();
+  const view=resolveSaleTimingWidgetView(inputs);
+  const {scenario}=view;
+  return (
       <div
         className={styles.tableWrap}
         role="region"
@@ -149,7 +159,7 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
             </tr>
           </thead>
           <tbody>
-            {view.cutoffRows.map((row) => (
+            {view.cutoffRows.filter(row=>!output || row.key===output).map((row) => (
               <tr key={row.key} className={row.key === "revenue" ? styles.keyRow : undefined}>
                 <th scope="row">
                   <span className={styles.rowTitle}>{row.label}</span>
@@ -162,12 +172,43 @@ function TrentSaleTimingOrderView({ scenarioId }: { scenarioId: SaleCutoffScenar
         </table>
       </div>
 
-      <div className={styles.calloutBox}>
-        <span className={styles.calloutLabel}>Later event & comparison</span>
-        <p>{scenario.laterEvent}</p>
-        <p className={styles.metaLine}>{scenario.comparisonInsight}</p>
-      </div>
+  );
+}
 
+function SaleTimingFrame({children}:{children:ReactNode}) {
+  const {inputs,variant,onPin,onReset,pinActionLabel}=useSaleTimingContext();
+  const pinned=variant==='pinned';
+  const view=resolveSaleTimingWidgetView(inputs);
+  const {scenario, filingEvidence}=view;
+  return (
+    <article className={styles.widgetCard} aria-label="Hypothetical ₹100 order timing around cutoff">
+      <div className={styles.widgetIntro}>
+        <h3 className={styles.widgetTitle}>Delivery, payment, and cost around cutoff</h3>
+        <span className={styles.stateTag} data-state={pinned ? "pinned" : undefined}>
+          {pinned ? "Pinned view · Fixed snapshot" : "Live view"}
+        </span>
+      </div>
+      {pinned && (
+        <p className={styles.metaLine}>Fixed snapshot · Changing the live view will not update it.</p>
+      )}
+      <p className={styles.metaLine}>{view.hypotheticalDisclosure}</p>
+
+      {!pinned && (onPin || onReset) && (
+        <div className={styles.widgetActions}>
+          {onPin && (
+            <button type="button" className={styles.toggleButton} onClick={onPin}>
+              {pinActionLabel ?? "Pin this view"}
+            </button>
+          )}
+          {onReset && (
+            <button type="button" className={styles.toggleButton} onClick={onReset}>
+              Reset live view
+            </button>
+          )}
+        </div>
+      )}
+
+      {children}
       <footer className={styles.sourceBox}>
         <a href={filingEvidence.sources.policy.url} target="_blank" rel="noreferrer">
           {filingEvidence.sources.policy.label} (opens in a new tab)
@@ -202,6 +243,7 @@ export default function PilotSaleTimingWidget({
   onPin,
   onReset,
   pinActionLabel,
+  composition,
 }: {
   inputs: SaleTimingWidgetInputs;
   onPatch?: (patch: Partial<SaleTimingWidgetInputs>) => void;
@@ -209,15 +251,16 @@ export default function PilotSaleTimingWidget({
   onPin?: () => void;
   onReset?: () => void;
   pinActionLabel?: string;
+  composition?: ComposedSelection;
 }) {
-  const spec = buildSaleTimingWidgetSpec(inputs);
+  const spec = composition ? buildComposedSaleTimingSpec(composition) : buildSaleTimingWidgetSpec(inputs);
 
   return (
     <WidgetContext.Provider
       value={{ inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
     >
       <JSONUIProvider registry={registry}>
-        <Renderer spec={spec} registry={registry} />
+        {composition ? <SaleTimingFrame><Renderer spec={spec} registry={registry} /></SaleTimingFrame> : <Renderer spec={spec} registry={registry} />}
       </JSONUIProvider>
     </WidgetContext.Provider>
   );

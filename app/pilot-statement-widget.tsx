@@ -9,10 +9,12 @@ import {
   statementOptions,
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
+import type { Annotation } from "@/lib/pilot/prepared-request";
 import type { TrentStatementKey } from "@/lib/pilot/trent-accounts";
 import styles from "./pilot-workbench.module.css";
 
 type StatementWidgetContext = {
+  annotation?: Annotation | null;
   inputs: StatementWidgetInputs;
   updateInputs: (patch: Partial<StatementWidgetInputs>) => void;
   variant: "live" | "pinned";
@@ -47,7 +49,7 @@ function TrentAccountsStatementView({
   statement: TrentStatementKey;
   compareYears: boolean;
 }) {
-  const { inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useStatementContext();
+  const { annotation, inputs, updateInputs, variant, onPin, onReset, pinActionLabel } = useStatementContext();
   const pinned = variant === "pinned";
   const selectId = useId();
   const view = resolveTrentStatementView({ statement, compareYears });
@@ -182,7 +184,7 @@ function TrentAccountsStatementView({
                         key={cell.year}
                         className={cell.negative ? styles.negativeCell : undefined}
                       >
-                        {cell.display}
+                        {!pinned && annotation?.statement === statement && annotation.line === row.key && annotation.year === cell.year ? <span className={styles.tutorAnnotation}>{cell.display}<span className={styles.annotationCue}>Tutor reference</span></span> : cell.display}
                       </td>
                     ))}
                   </tr>
@@ -208,6 +210,7 @@ function TrentAccountsStatementView({
 }
 
 export default function PilotStatementWidget({
+  annotation,
   inputs,
   onPatch,
   variant = "live",
@@ -215,6 +218,7 @@ export default function PilotStatementWidget({
   onReset,
   pinActionLabel,
 }: {
+  annotation?: Annotation | null;
   inputs: StatementWidgetInputs;
   onPatch?: (patch: Partial<StatementWidgetInputs>) => void;
   variant?: "live" | "pinned";
@@ -226,7 +230,7 @@ export default function PilotStatementWidget({
 
   return (
     <WidgetContext.Provider
-      value={{ inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
+      value={{ annotation, inputs, updateInputs: onPatch ?? (() => {}), variant, onPin, onReset, pinActionLabel }}
     >
       <JSONUIProvider registry={registry}>
         <Renderer spec={spec} registry={registry} />

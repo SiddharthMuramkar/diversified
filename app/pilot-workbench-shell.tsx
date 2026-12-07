@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Component,
   useEffect,
   useRef,
   useState,
@@ -19,6 +20,21 @@ import {
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
 import styles from "./pilot-workbench.module.css";
+
+class WidgetRenderBoundary extends Component<{children:ReactNode;onFailure:()=>void;onRendered:()=>void},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  componentDidMount(){if(!this.state.failed) this.props.onRendered?.();}
+  componentDidUpdate(){if(!this.state.failed) this.props.onRendered();}
+  componentDidCatch(){this.props.onFailure?.();}
+  render(){
+    if(!this.state.failed) return this.props.children;
+    return <div role="status" className={styles.widgetActions}>
+      <p>Widget display failed. Your Lesson, draft and pinned comparison are unchanged.</p>
+      <button type="button" className={styles.toggleButton} onClick={()=>this.setState({failed:false})}>Retry Widget display</button>
+    </div>;
+  }
+}
 
 export type PilotStorageStatus = "loading" | "local" | "memory-only";
 
@@ -273,6 +289,12 @@ export default function PilotWorkbenchShell({
   assessment,
   storageStatus,
   widgetAriaLabel,
+  controlledWidgetClosed,
+  onWidgetClosed,
+  widgetFeedback,
+  widgetRenderKey,
+  onWidgetRenderFailure,
+  onWidgetRendered,
   widget,
   pinned,
   composer,
@@ -284,6 +306,12 @@ export default function PilotWorkbenchShell({
   assessment: ReactNode;
   storageStatus: PilotStorageStatus;
   widgetAriaLabel: string;
+  controlledWidgetClosed: boolean;
+  onWidgetClosed: (closed: boolean) => void;
+  widgetFeedback: ReactNode;
+  widgetRenderKey: string;
+  onWidgetRenderFailure:()=>void;
+  onWidgetRendered:()=>void;
   widget: ReactNode;
   pinned: ReactNode;
   composer?: ReactNode;
@@ -293,7 +321,8 @@ export default function PilotWorkbenchShell({
   const reopenRef = useRef<HTMLButtonElement>(null);
   const widgetTitleRef = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<"reopen" | "widget" | null>(null);
-  const [widgetClosed, setWidgetClosed] = useState(false);
+  const widgetClosed = controlledWidgetClosed;
+  const setWidgetClosed = onWidgetClosed;
   const [widthFraction, setWidthFraction] = useState(0.5);
   const [heightFraction, setHeightFraction] = useState(0.5);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
@@ -462,6 +491,7 @@ export default function PilotWorkbenchShell({
                   comparison are still here — this is a deliberate close, not an empty or failed view.
                 </p>
               </div>
+              {widgetFeedback}
               <button
                 type="button"
                 className={styles.toggleButton}
@@ -513,7 +543,8 @@ export default function PilotWorkbenchShell({
                   </div>
                 </header>
                 <div className={styles.paneScroll} role="region" aria-label={widgetAriaLabel} tabIndex={0}>
-                  {widget}
+                  {widgetFeedback}
+                  <WidgetRenderBoundary key={widgetRenderKey} onFailure={onWidgetRenderFailure} onRendered={onWidgetRendered}>{widget}</WidgetRenderBoundary>
                 </div>
               </section>
 

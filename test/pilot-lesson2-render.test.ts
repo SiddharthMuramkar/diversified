@@ -156,3 +156,29 @@ test('PilotLesson2Assessment renders all three DMart filing links and both outco
   assert.match(html, /Outcome 1: Account for both event orders/);
   assert.match(html, /Outcome 2: Match merchandise cost to the sale/);
 });
+
+test('composed event order, timeline and receivable readout render app-owned results for the three reviewed scenarios',async()=>{
+  const {default:PilotSaleTimingWidget}=await import('../app/pilot-sale-timing-widget');
+  const {parsePreparedRequest}=await import('../lib/pilot/prepared-request');
+  const {TUTOR_LESSON2_ID}=await import('../lib/tutor/corpus');
+  const composition=parsePreparedRequest(TUTOR_LESSON2_ID,{
+    kind:'composed',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',
+    preset:'delivery-31-mar-payment-2-apr',
+    blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},
+      {kind:'group',children:[{kind:'timeline'},{kind:'readout',output:'receivable',unit:'₹'}]}],
+  });
+  assert.ok(composition?.kind==='composed');
+  for (const [scenarioId,expected] of [
+    ['delivery-31-mar-payment-2-apr','₹100'],
+    ['delivery-31-mar-payment-30-mar','₹0'],
+    ['delivery-2-apr-payment-30-mar','₹0'],
+  ] as const) {
+    const html=renderToStaticMarkup(createElement(PilotSaleTimingWidget,{inputs:{scenarioId},composition}));
+    assert.match(html,/in rupees, not ₹ crore/i);
+    assert.ok(html.indexOf('Delivery and payment combinations')<html.indexOf('Chronological order events'));
+    assert.ok(html.indexOf('Chronological order events')<html.indexOf('Trade receivable at 31 March'));
+    assert.match(html,new RegExp('<td>'+expected+'</td>'));
+    assert.doesNotMatch(html,/Incremental revenue in March/);
+    assert.match(html,/https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=217/);
+  }
+});

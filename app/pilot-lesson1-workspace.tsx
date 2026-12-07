@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { usePreparedWidget } from "./use-prepared-widget";
+import { type ReactNode } from "react";
+import { TUTOR_LESSON_ID } from "@/lib/tutor/corpus";
 import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import {
   PILOT_LESSON1_PROGRESS_KEY,
@@ -21,7 +23,7 @@ import {
   describeStatementComparison,
   type StatementWidgetInputs,
 } from "@/lib/pilot/statement-widget";
-import { capturePinSnapshot, pinActionLabel, pinSnapshotsEqual } from "@/lib/pilot/workbench";
+import { pinActionLabel } from "@/lib/pilot/workbench";
 import PilotLesson1Assessment from "./pilot-lesson1-assessment";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
 import PilotTutorComposer, { PilotTutorTranscript, usePilotTutorConversation } from "./pilot-tutor-composer";
@@ -37,9 +39,10 @@ export default function PilotLesson1Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const [widgetInputs, setWidgetInputs] = useState<StatementWidgetInputs>(DEFAULT_STATEMENT_WIDGET_INPUTS);
+  const prepared = usePreparedWidget<StatementWidgetInputs>(TUTOR_LESSON_ID);
+  const widgetInputs = prepared.view.inputs;
   // Transient workbench state: in memory only, never written to assessment progress.
-  const [pinnedInputs, setPinnedInputs] = useState<Readonly<StatementWidgetInputs> | null>(null);
+  const pinnedInputs = prepared.pin?.inputs ?? null;
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson1Progress>({
       storageKey: PILOT_LESSON1_PROGRESS_KEY,
@@ -47,7 +50,7 @@ export default function PilotLesson1Workspace({
       parseProgress: parseLesson1Progress,
     });
 
-  const conversation = usePilotTutorConversation(widgetInputs, undefined);
+  const conversation = usePilotTutorConversation(prepared.view.closed ? undefined : widgetInputs, TUTOR_LESSON_ID, prepared.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -75,7 +78,7 @@ export default function PilotLesson1Workspace({
     return { passed: result.passed, feedback: result.feedback };
   }
 
-  const pinIsCurrent = pinnedInputs !== null && pinSnapshotsEqual(pinnedInputs, widgetInputs);
+  const pinIsCurrent = prepared.pinIsCurrent;
   const comparison = pinnedInputs ? describeStatementComparison(widgetInputs, pinnedInputs) : null;
 
   return (
@@ -85,6 +88,12 @@ export default function PilotLesson1Workspace({
       storageStatus={storageStatus}
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
+      controlledWidgetClosed={prepared.view.closed}
+      onWidgetClosed={prepared.close}
+      widgetFeedback={prepared.feedback(conversation.submit,conversation.state.sending)}
+      widgetRenderKey={prepared.renderKey}
+      onWidgetRenderFailure={prepared.renderFailed}
+      onWidgetRendered={prepared.rendered}
       widgetAriaLabel="Prepared financial statement Widget"
       tutorReading={(
         <>
@@ -175,11 +184,12 @@ export default function PilotLesson1Workspace({
       )}
       widget={(
         <PilotStatementWidget
+          annotation={prepared.view.annotation}
           inputs={widgetInputs}
-          onPatch={(patch) => setWidgetInputs((prev) => ({ ...prev, ...patch }))}
+          onPatch={(patch) => prepared.edit({ ...widgetInputs, ...patch })}
           pinActionLabel={pinActionLabel(pinnedInputs !== null, pinIsCurrent)}
-          onPin={() => setPinnedInputs(capturePinSnapshot(widgetInputs))}
-          onReset={() => setWidgetInputs(DEFAULT_STATEMENT_WIDGET_INPUTS)}
+          onPin={prepared.pinCurrent}
+          onReset={() => prepared.edit(DEFAULT_STATEMENT_WIDGET_INPUTS)}
         />
       )}
       pinned={(
@@ -198,7 +208,7 @@ export default function PilotLesson1Workspace({
                 }
               : null
           }
-          onRemove={() => setPinnedInputs(null)}
+          onRemove={prepared.removePin}
         >
           {pinnedInputs && <PilotStatementWidget inputs={pinnedInputs} variant="pinned" />}
         </PilotPinnedComparison>

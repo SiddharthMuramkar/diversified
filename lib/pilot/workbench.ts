@@ -83,7 +83,15 @@ export function applySplitKey(
 
 /** Capture an immutable confirmed view. Later live edits cannot mutate it. */
 export function capturePinSnapshot<T extends Record<string, unknown>>(inputs: T): Readonly<T> {
-  return Object.freeze({ ...inputs });
+  const snapshot = structuredClone(inputs);
+  function freeze(value: unknown) {
+    if (value && typeof value === 'object') {
+      Object.values(value).forEach(freeze);
+      Object.freeze(value);
+    }
+  }
+  freeze(snapshot);
+  return snapshot;
 }
 
 /** Label for the live Pin action: replacing an existing pin must be explicit. */

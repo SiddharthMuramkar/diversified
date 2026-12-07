@@ -1,3 +1,4 @@
+import { parsePreparedRequest, type PreparedRequest } from '../pilot/prepared-request';
 import { parseSaleTimingWidgetInputs } from '../pilot/sale-timing-widget';
 import { getHypotheticalSaleScenario, type HypotheticalSaleScenario } from '../pilot/trent-revenue';
 import { parseStatementWidgetInputs, type StatementWidgetInputs } from '../pilot/statement-widget';
@@ -29,6 +30,7 @@ export type GenerateResult = {
   readonly answer: string;
   readonly citedPassageIds: readonly string[];
   readonly kind?: 'teaching' | 'boundary';
+  readonly widgetRequest?: unknown;
 };
 
 export type TutorEvidence = {
@@ -38,6 +40,8 @@ export type TutorEvidence = {
   readonly providerResponseId: string | null;
   readonly providerStatus: string | null;
   readonly model: string;
+  readonly widgetValidation?: 'accepted' | 'invalid';
+  readonly widgetRequest?: PreparedRequest;
   readonly requestedEffort: typeof TUTOR_REASONING_EFFORT;
 };
 
@@ -80,6 +84,7 @@ export type TutorTurnResult =
       answer: string;
       citations: ResolvedCitation[];
       evidence: TutorEvidence;
+      widgetRequest?: PreparedRequest | null;
     };
 
 
@@ -285,7 +290,10 @@ export async function runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput): 
     const support = checkClaimSupport(generated.answer, resolved.citations, { allowUncitedBoundary: generated.kind === 'boundary' });
     if (!support.ok) return finish({ status: 'citation_invalid' }, withProvider);
 
-    return finish({ status: 'completed', answer: generated.answer, citations: publicCitations(resolved.citations), evidence: withProvider }, withProvider);
+    const requested = generated.widgetRequest !== undefined && generated.widgetRequest !== null;
+    const widgetRequest = requested ? parsePreparedRequest(input.lessonId, generated.widgetRequest) : undefined;
+    const completedEvidence = requested ? {...withProvider, widgetValidation: widgetRequest ? 'accepted' as const : 'invalid' as const, widgetRequest: widgetRequest ?? undefined} : withProvider;
+    return finish({ status: 'completed', answer: generated.answer, citations: publicCitations(resolved.citations), evidence: completedEvidence, widgetRequest }, completedEvidence);
   } finally {
     await quota.release().catch(() => undefined);
   }
