@@ -22,7 +22,7 @@ try {
       {request:foldAway('bottom')},
       {request:{action:'open',selection:lesson1 ? statement('cash') : breakdown}},
       {request:foldAway('bottom'),held:true},
-      {request:foldAway('top')},
+      {request:foldAway('top'),held:true},
     ];
     let turn = 0;
     let release;
@@ -153,10 +153,17 @@ try {
     await recorded('fixture-7',{action:'fold-away',pane:'bottom',outcome:'asked'});
     await lateQuestion.getByRole('button',{name:'Keep it'}).click();
 
-    // 7. Folding away the untouched top pane moves the bottom pane up.
+    // 7. Folding away the untouched top pane moves the bottom pane up. Focus was in the
+    //    folded pane, so it goes to the pane that remains, never to the page.
     await ask('Back to the main statement');
+    await top.getByText(/Tutor is answering/).waitFor();
+    await top.getByRole('region').first().focus();
+    while (!release) await new Promise(resolve=>setTimeout(resolve,25));
+    release();
+    release = undefined;
     await message(8).waitFor();
     await bottom.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>document.activeElement?.closest('#widget-pane')!==null),true,'focus goes to the remaining pane');
     assert.equal(await announcement.innerText(),'The Tutor folded away the top Widget pane. The bottom pane moved up.');
     assert.equal(await selected(top),changedBottom,'the bottom pane moved up as the learner left it');
     await fullHeight(top);
