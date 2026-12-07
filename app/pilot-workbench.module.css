@@ -1171,9 +1171,10 @@
     scroll-padding-block-start: var(--pane-feedback-size, 0px);
   }
 
-  /* Side by side each pane scrolls on its own, so its messages stick to its own top. */
+  /* Side by side each pane scrolls on its own, so its messages stick to its own top
+     edge: the offset reaches back over the pane's padding, which sticking leaves out. */
   .paneFeedback {
-    inset-block-start: 0;
+    inset-block-start: calc(-1 * var(--pane-padding));
   }
 
   /* Side by side every pane is on screen, so the jump links go. */
