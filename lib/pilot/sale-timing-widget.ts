@@ -1,5 +1,6 @@
 import { defineCatalog, type Spec } from '@json-render/core';
 import { schema } from '@json-render/react/schema';
+import { strictComponentProps } from './strict-catalog';
 import { z } from 'zod';
 import type { ComposedSelection, CompositionLeaf } from './widget-selection';
 import {
@@ -47,22 +48,7 @@ const catalog = defineCatalog(schema, {
   actions: {},
 });
 
-// The library's multi-component spec validator unions props independently of
-// the selected type. Check the exact selected component schema as well.
-const validateCatalogSpec = catalog.validate.bind(catalog);
-catalog.validate = function(spec: unknown): ReturnType<typeof catalog.validate> {
-    const result = validateCatalogSpec(spec);
-    if (!result.success) return result;
-    const checked = z.object({elements:z.record(z.string(),z.object({
-      type:z.enum(['Group','EventOrder','Timeline','Readout','TrentSaleTimingOrder']),
-      props:z.unknown(),
-    }).superRefine((value,ctx)=>{
-      if (!catalog.data.components[value.type].props.safeParse(value.props).success)
-        ctx.addIssue({code:'custom',message:'Invalid props for selected component'});
-    }))}).safeParse(spec);
-    return checked.success ? result : {success:false,error:checked.error};
-};
-export const pilotLesson2Catalog = catalog;
+export const pilotLesson2Catalog = strictComponentProps(catalog);
 
 /** Validate learner or caller inputs for the prepared Lesson 2 Widget. */
 export function parseSaleTimingWidgetInputs(input: unknown): SaleTimingWidgetInputs | null {
