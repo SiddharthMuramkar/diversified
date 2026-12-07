@@ -52,13 +52,14 @@ import {
   panePositions,
   parseWorkspaceRequest,
   type PanePosition,
+  type PaneView,
   type PaneSummary,
   type WidgetInputs,
   type WorkspaceAction,
   type WorkspaceRequest,
 } from './workspace-request';
 
-export type { PanePosition, PaneSummary, SavedNote, WidgetInputs, WorkspaceRequest };
+export type { PanePosition, PaneSummary, PaneView, SavedNote, WidgetInputs, WorkspaceRequest };
 
 /** A frozen copy of a Widget's view, as a pane shows it. Saved notes keep every one the learner pinned. */
 export type PinnedView<T extends WidgetInputs = WidgetInputs> = Readonly<{ inputs: T; selection: WidgetSelection }>;
@@ -989,7 +990,7 @@ export function applyWorkbenchEvent<T extends WidgetInputs>(state: WorkbenchStat
 export type WidgetPaneView<T extends WidgetInputs = WidgetInputs> = {
   readonly key: PaneKey;
   readonly position: PanePosition;
-  readonly view: 'live' | 'pinned';
+  readonly view: PaneView;
   readonly selection: WidgetSelection;
   readonly inputs: T;
   /** What "Reset live view" restores: the inputs this pane's Widget opened with. */
@@ -1060,7 +1061,7 @@ export function selectPinFeedback(state: WorkbenchState, position: PanePosition)
 }
 
 /** The offer waiting for the learner: the pane it would change, or `new` when accepting opens a pane. */
-export type WorkbenchOffer = { readonly at: PanePosition | 'new'; readonly view: 'live' | 'pinned'; readonly selection: WidgetSelection };
+export type WorkbenchOffer = { readonly at: PanePosition | 'new'; readonly view: PaneView; readonly selection: WidgetSelection };
 export function selectOffer(state: WorkbenchState): WorkbenchOffer | null {
   const data = read(state);
   const { offer: pending } = data;
@@ -1075,7 +1076,7 @@ export type CloseQuestionView = {
   readonly status: 'pending' | 'closed' | 'kept' | 'withdrawn';
   /** Where the pane it asks about is now, or was when the learner answered. */
   readonly at: PanePosition | null;
-  readonly view: 'live' | 'pinned';
+  readonly view: PaneView;
   readonly text: string;
   /** For a pending question: why it asks, and what closing keeps. */
   readonly detail: string | null;

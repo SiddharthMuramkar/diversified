@@ -29,6 +29,7 @@ import {
 import type { TutorRequest } from "@/lib/tutor/client-state";
 import type { TutorTurnResult } from "@/lib/tutor/tutor-turn";
 import PilotCloseQuestion from "./pilot-close-question";
+import { WIDGET_WORKSPACE_ID } from "./pilot-pane-ids";
 import PilotPaneFeedback from "./pilot-pane-feedback";
 import PilotPaneMarker from "./pilot-pane-marker";
 import type { SavedNotesPanelProps } from "./pilot-saved-notes-panel";
@@ -142,7 +143,7 @@ export function usePilotWorkbench<T extends WidgetInputs>(lesson: PilotLessonDat
   });
 
   // Without View Transitions, the CSS fallback animates the Widget column.
-  useEffect(() => markPaneMotionFallback(document.getElementById("widget-workspace")), []);
+  useEffect(() => markPaneMotionFallback(document.getElementById(WIDGET_WORKSPACE_ID)), []);
 
   // Read the Lesson's notes once the page is interactive, and again whenever another tab writes them.
   const lessonId = lesson.lessonId;

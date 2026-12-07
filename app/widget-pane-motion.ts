@@ -15,6 +15,7 @@
 
 import type { PaneKey } from "@/lib/pilot/workbench-state";
 import type { PaneMotion } from "@/lib/pilot/pane-motion";
+import { WIDGET_CLOSED_ID, WIDGET_WORKSPACE_ID } from "./pilot-pane-ids";
 
 type Transition = { ready: Promise<void>; finished: Promise<void> };
 type Starter = (update: () => void) => Transition;
@@ -74,7 +75,7 @@ function clear() {
   root.style.removeProperty("--pane-motion-clip");
 }
 
-const panes = () => [...document.querySelectorAll<HTMLElement>("#widget-workspace > [data-pane-key]")];
+const panes = () => [...document.querySelectorAll<HTMLElement>(`#${WIDGET_WORKSPACE_ID} > [data-pane-key]`)];
 const paneElement = (key: PaneKey) => panes().find((element) => element.dataset.paneKey === key) ?? null;
 const markerElement = (turnId: string | null) =>
   turnId === null ? null : document.querySelector<HTMLElement>(`[data-pane-marker="${CSS.escape(turnId)}"]`);
@@ -109,7 +110,7 @@ function nameTheRest(keepsWidget: ReadonlySet<PaneKey>) {
     const key = element.dataset.paneKey ?? "";
     if (!named.has(element)) name(element, paneName(key), keepsWidget.has(key) ? "wb-pane wb-stay" : "wb-pane");
   }
-  const closed = document.getElementById("widget-closed");
+  const closed = document.getElementById(WIDGET_CLOSED_ID);
   if (closed) name(closed, "wb-closed", "wb-card");
   overlays().forEach((element, index) => name(element, `wb-overlay-${index}`, "wb-overlay"));
 }
@@ -163,7 +164,7 @@ export function runPaneTransition(plan: PaneMotion, update: () => void): void {
     updatePending = false;
     for (const { marker } of grows) unname(marker);
     for (const element of panes()) unname(element);
-    const closed = document.getElementById("widget-closed");
+    const closed = document.getElementById(WIDGET_CLOSED_ID);
     if (closed) unname(closed);
     overlays().forEach(unname);
     update();

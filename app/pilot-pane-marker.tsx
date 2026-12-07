@@ -2,11 +2,9 @@
 
 import { useId, useLayoutEffect, useRef } from "react";
 import type { PaneKey, PaneMarker, PaneUndo } from "@/lib/pilot/workbench-state";
+import { paneElementId } from "./pilot-pane-ids";
 import workbench from "./pilot-workbench.module.css";
 import styles from "./pilot-pane-marker.module.css";
-
-/** The shell's id for the pane at each position. */
-const paneIds = { top: "widget-pane", bottom: "widget-pane-bottom" } as const;
 
 /** The small marker beside the "Tutor" label of a message that changed a Widget pane
  * or asked about one. A pane grows out of it and folds back into it
@@ -27,7 +25,7 @@ export default function PilotPaneMarker({ marker, onGo, onUndo }: {
   ) : (
     <a
       className={styles.marker}
-      {...(pane ? { href: `#${paneIds[pane.at]}` } : { role: "link", tabIndex: 0, "aria-disabled": true })}
+      {...(pane ? { href: `#${paneElementId[pane.at]}` } : { role: "link", tabIndex: 0, "aria-disabled": true })}
       aria-label={`${text}. ${pane ? `Go to the ${pane.at} Widget pane.` : "That pane is no longer open."}`}
       data-pane-marker={turnId}
       data-kind={kind}

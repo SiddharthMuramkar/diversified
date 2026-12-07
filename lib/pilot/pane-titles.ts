@@ -2,6 +2,7 @@
  * and the close button is "Close ⟨that title⟩", so the two panes stay apart. */
 
 import type { WidgetSelection } from './widget-selection';
+import type { PaneView } from './workspace-request';
 import { describeStatementComposition, isStatementComposition } from './statement-composition';
 import { statementWidgetId } from './widget-contract';
 
@@ -22,7 +23,7 @@ export function widgetTitle(selection: WidgetSelection): string {
 
 /** The titles of the open panes, top first. A Pinned view is titled as one; a pane
  * whose title the pane above already has says it is the one below. */
-export function paneTitles(panes: readonly { readonly view: 'live' | 'pinned'; readonly widgetTitle: string }[]): string[] {
+export function paneTitles(panes: readonly { readonly view: PaneView; readonly widgetTitle: string }[]): string[] {
   const titles = panes.map((pane) => (pane.view === 'pinned' ? 'Pinned view' : pane.widgetTitle));
   return titles.map((title, index) => (index > 0 && titles.slice(0, index).includes(title) ? `${title} below` : title));
 }

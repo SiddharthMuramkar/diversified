@@ -21,6 +21,8 @@ import { statementYears } from './widget-contract';
 /** The Lesson workspace has at most two Widget panes, top then bottom. */
 export const panePositions = ['top', 'bottom'] as const;
 export type PanePosition = (typeof panePositions)[number];
+/** What a Widget pane holds: a live Widget, or a Pinned view of one. */
+export type PaneView = 'live' | 'pinned';
 const pane = z.enum(panePositions);
 
 export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
@@ -77,7 +79,7 @@ const workspaceActions: readonly ActionRule[] = [
  * Widgets the learner closed this session. Saved notes are never part of it. */
 export type PaneSummaryEntry = {
   readonly pane: PanePosition;
-  readonly view: 'live' | 'pinned';
+  readonly view: PaneView;
   readonly selection: WidgetSelection;
   readonly inputs: WidgetInputs;
   readonly changed: boolean;
