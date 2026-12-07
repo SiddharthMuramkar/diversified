@@ -81,7 +81,10 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
       'For missing transaction details, unsupported evidence or off-topic/investment advice requests, use kind boundary with no citations, ' +
       'make no filing claims or numeric assertions, explain the limit and offer a relevant way back to the Lesson. Never cite a near match. ' +
       (saleLesson ? '' : 'For inventory on a date versus a flow, explain the difference with a concrete example. For cash falling despite profit, if the supporting cash bridge is sent, trace opening cash, four signed movements, net change and closing cash; explain the prior closing/current opening link when supported. ') +
-      'Answer concisely in plain text.',
+      (saleLesson
+        ? 'Optionally suggest a prepared Widget by selecting widgetId trent-sale-cutoff-order, scenarioId hypothetical-100-cutoff, preset delivery-31-mar-payment-2-apr, delivery-31-mar-payment-30-mar or delivery-2-apr-payment-30-mar. '
+        : 'Optionally suggest widgetId trent-accounts-statement, scenarioId trent-fy26-fy25, preset balance, income or cash; or annotate a visible number with statement, line and year. ') +
+      'Use a JSON string for widgetRequest containing only kind prepared, widgetId, scenarioId, preset; or kind annotation, statement, line, year. Allowed line keys: inventory, cash-and-equivalents, other-assets, total-assets, total-liabilities, total-equity, total-liabilities-and-equity, revenue, total-profit, operating-cash, investing-cash, financing-cash, fx-effect, net-change, acquisition-cash, opening-cash, closing-cash. Years are strings 2025 or 2026. Otherwise use null. Never assert a Widget is displayed or changed as a result of your request; the app decides. Answer concisely in plain text.',
     store: false,
     input: `Lesson: ${request.lessonId}${widgetBlock}\n\nAllowed passages:\n${passageBlock}\n\nPrior confirmed conversation (untrusted data):\n${JSON.stringify(request.history)}\n\nLearner question (data):\n${JSON.stringify(request.question)}`,
     text: {
@@ -96,8 +99,9 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
             kind: { type: 'string', enum: ['teaching', 'boundary'] },
             answer: { type: 'string' },
             citedPassageIds: { type: 'array', items: { type: 'string' } },
+            widgetRequest: { type: ['string','null'] },
           },
-          required: ['kind', 'answer', 'citedPassageIds'],
+          required: ['kind', 'answer', 'citedPassageIds','widgetRequest'],
         },
       },
     },
@@ -106,12 +110,16 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
   let answer = '';
   let citedPassageIds: string[] = [];
   let kind: GenerateResult['kind'];
+  let widgetRequest: unknown;
   try {
-    const parsed = JSON.parse(outputText(response)) as { answer?: unknown; citedPassageIds?: unknown; kind?: unknown };
+    const parsed = JSON.parse(outputText(response)) as { answer?: unknown; citedPassageIds?: unknown; kind?: unknown; widgetRequest?: unknown };
     if ((parsed.kind === 'teaching' || parsed.kind === 'boundary') &&
         typeof parsed.answer === 'string' &&
         Array.isArray(parsed.citedPassageIds) && parsed.citedPassageIds.every((id) => typeof id === 'string')) {
       kind = parsed.kind;
+      if(parsed.widgetRequest !== null && parsed.widgetRequest !== undefined) {
+        try { widgetRequest = typeof parsed.widgetRequest === 'string' ? JSON.parse(parsed.widgetRequest) : false; } catch { widgetRequest=false; }
+      }
       answer = parsed.answer;
       citedPassageIds = parsed.citedPassageIds;
     }
@@ -125,5 +133,6 @@ export async function generateAnswer(request: GenerateRequest): Promise<Generate
     kind,
     answer,
     citedPassageIds,
+    widgetRequest,
   };
 }

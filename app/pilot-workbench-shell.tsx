@@ -273,6 +273,9 @@ export default function PilotWorkbenchShell({
   assessment,
   storageStatus,
   widgetAriaLabel,
+  controlledWidgetClosed,
+  onWidgetClosed,
+  widgetFeedback,
   widget,
   pinned,
   composer,
@@ -284,6 +287,9 @@ export default function PilotWorkbenchShell({
   assessment: ReactNode;
   storageStatus: PilotStorageStatus;
   widgetAriaLabel: string;
+  controlledWidgetClosed?: boolean;
+  onWidgetClosed?: (closed: boolean) => void;
+  widgetFeedback?: ReactNode;
   widget: ReactNode;
   pinned: ReactNode;
   composer?: ReactNode;
@@ -293,7 +299,9 @@ export default function PilotWorkbenchShell({
   const reopenRef = useRef<HTMLButtonElement>(null);
   const widgetTitleRef = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<"reopen" | "widget" | null>(null);
-  const [widgetClosed, setWidgetClosed] = useState(false);
+  const [localWidgetClosed, setLocalWidgetClosed] = useState(false);
+  const widgetClosed = controlledWidgetClosed ?? localWidgetClosed;
+  const setWidgetClosed = onWidgetClosed ?? setLocalWidgetClosed;
   const [widthFraction, setWidthFraction] = useState(0.5);
   const [heightFraction, setHeightFraction] = useState(0.5);
   const [widthMeasure, setWidthMeasure] = useState<SplitMeasure>({
@@ -462,6 +470,7 @@ export default function PilotWorkbenchShell({
                   comparison are still here — this is a deliberate close, not an empty or failed view.
                 </p>
               </div>
+              {widgetFeedback}
               <button
                 type="button"
                 className={styles.toggleButton}
@@ -513,6 +522,7 @@ export default function PilotWorkbenchShell({
                   </div>
                 </header>
                 <div className={styles.paneScroll} role="region" aria-label={widgetAriaLabel} tabIndex={0}>
+                  {widgetFeedback}
                   {widget}
                 </div>
               </section>

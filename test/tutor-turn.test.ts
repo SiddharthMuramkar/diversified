@@ -416,3 +416,17 @@ test('Lesson 2 supplier-first turn teaches cost and keeps denied turns out of pa
   const tampered = await runTutorTurn(completed.deps, { ...input, widgetInputs: { scenarioId: 'delivery-2-apr-payment-30-mar', revenueAtCutoffRupees: 999 } });
   assert.equal(tampered.status, 'invalid_request');
 });
+
+test('invalid model Widget request does not discard grounded teaching or enter logs', async () => {
+  let observed: unknown;
+  const {deps} = fakeDeps({
+    generate: async () => ({ status:'completed',id:'resp_test',model:'gpt-6.2-sol',answer:'Trent held ₹2,289.01 crore of inventories at 31 March 2026.',citedPassageIds:['trent-inventories-2026'],widgetRequest:{kind:'prepared',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',preset:'balance',amount:987654321}}),
+    logEvidence: (e)=>{observed=e;},
+  });
+  const result = await runTutorTurn(deps,{lessonId:'company-accounts',question:'What inventory did Trent hold in 2026?'});
+  assert.equal(result.status,'completed');
+  if(result.status!=='completed')return;
+  assert.equal(result.widgetRequest,null);
+  assert.equal(result.evidence.widgetValidation,'invalid');
+  assert.ok(!JSON.stringify(observed).includes('987654321'));
+});

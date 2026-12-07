@@ -1,5 +1,6 @@
 "use client";
 
+import { usePreparedWidget } from "./use-prepared-widget";
 import { useState, type ReactNode } from "react";
 import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import {
@@ -39,9 +40,8 @@ export default function PilotLesson2Workspace({
   nextLessonHref,
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
-  const [widgetInputs, setWidgetInputs] = useState<SaleTimingWidgetInputs>(
-    DEFAULT_SALE_TIMING_WIDGET_INPUTS,
-  );
+  const prepared = usePreparedWidget<SaleTimingWidgetInputs>(TUTOR_LESSON2_ID);
+  const widgetInputs = prepared.view.inputs;
   // Transient workbench state: in memory only, never written to assessment progress.
   const [pinnedInputs, setPinnedInputs] = useState<Readonly<SaleTimingWidgetInputs> | null>(null);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
@@ -51,7 +51,7 @@ export default function PilotLesson2Workspace({
       parseProgress: parseLesson2Progress,
     });
 
-  const conversation = usePilotTutorConversation(widgetInputs, TUTOR_LESSON2_ID);
+  const conversation = usePilotTutorConversation(prepared.view.closed ? undefined : widgetInputs, TUTOR_LESSON2_ID, prepared.receive);
 
   function requestCoaching() {
     const current = progressRef.current;
@@ -89,6 +89,9 @@ export default function PilotLesson2Workspace({
       tutorConversation={<PilotTutorTranscript state={conversation.state} />}
       composer={<PilotTutorComposer {...conversation} />}
       storageStatus={storageStatus}
+      controlledWidgetClosed={prepared.view.closed}
+      onWidgetClosed={prepared.close}
+      widgetFeedback={prepared.feedback}
       widgetAriaLabel="Hypothetical ₹100 order timing Widget"
       tutorReading={(
         <>
@@ -243,10 +246,10 @@ export default function PilotLesson2Workspace({
       widget={(
         <PilotSaleTimingWidget
           inputs={widgetInputs}
-          onPatch={(patch) => setWidgetInputs((prev) => ({ ...prev, ...patch }))}
+          onPatch={(patch) => prepared.edit({ ...widgetInputs, ...patch })}
           pinActionLabel={pinActionLabel(pinnedInputs !== null, pinIsCurrent)}
           onPin={() => setPinnedInputs(capturePinSnapshot(widgetInputs))}
-          onReset={() => setWidgetInputs(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
+          onReset={() => prepared.edit(DEFAULT_SALE_TIMING_WIDGET_INPUTS)}
         />
       )}
       pinned={(
