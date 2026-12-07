@@ -468,6 +468,13 @@ export default function PilotWorkbenchShell({
             const pane = event.target.closest("[data-pane-key]")?.getAttribute("data-pane-key") ?? null;
             focused.current = { element: event.target, pane };
           }}
+          onBlur={(event) => {
+            // The learner moved focus elsewhere: nothing to restore later. A removed element is kept for the check above.
+            const element = event.target;
+            queueMicrotask(() => {
+              if (focused.current?.element === element && element.isConnected) focused.current = null;
+            });
+          }}
           style={
             bottom && heightMeasure.availablePx
               ? ({ "--widget-top": `${widgetTopPx}px` } as CSSProperties)
