@@ -49,5 +49,6 @@ export function workspaceRequestInstructions(saleLesson: boolean): string {
     ' When the learner is confused, open a pane below with a Widget that breaks the idea down or zooms out to how the parts relate. When the Lesson moves to a new main idea, replace a pane. ' +
     'Once the learner has moved on, fold the helper pane away with {"action":"fold-away","pane":"top" or "bottom"}; the app may ask the learner first. ' +
     'Selections S: ' + selections +
-    ' Never claim that a pane opened, changed or closed: the app decides, and may ask the learner first.';
+    ' Never claim that a pane opened, changed or closed: the app decides, and may ask the learner first.' +
+    ' {"action":"suggest-pin","pane":"top" or "bottom"} shows the learner a quiet "Pin this view" prompt on that pane\'s live Widget; suggest it when the view is worth keeping to compare with later, and use pinnedView to say what a Pinned view shows. Only the learner pins: you can never save or delete a note.';
 }
