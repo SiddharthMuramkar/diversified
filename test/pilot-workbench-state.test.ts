@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyWorkbenchEvent,
   initialWorkbenchState,
   selectAnnouncement,
   selectEvidence,
@@ -14,49 +13,32 @@ import {
   selectQuestionContext,
   selectRequestOutcome,
   tutorRequestEvent,
-  type WorkbenchEvent,
-  type WorkbenchState,
 } from '../lib/pilot/workbench-state';
 import { PILOT_LESSON1, PILOT_LESSON2 } from '../lib/pilot/lesson-data';
-import { TUTOR_LESSON2_ID, TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import { TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import {
+  close,
+  edit,
+  failRender,
+  keyAt,
+  lesson1,
+  lesson2,
+  open,
+  opened1,
+  opened2,
+  pin,
+  play,
+  renderAll,
+  replace,
+  sale,
+  shown,
+  statement,
+} from './fixtures/workbench-driver';
 
 const quiet = { answering: null, failure: null, retryQuestion: null, offer: null };
-const statement = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset });
-const sale = (preset: string) => ({ kind: 'prepared', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset });
 const eventOrder = { kind: 'event-order', input: 'scenarioId', action: 'select-scenario' };
 const composed = (preset: string, ...blocks: unknown[]) => ({ ...sale(preset), kind: 'composed', blocks: [eventOrder, ...blocks] });
 const receivable = { kind: 'readout', output: 'receivable', unit: '₹' };
-const open = (selection: unknown, pane?: string) => ({ action: 'open', ...(pane ? { pane } : {}), selection });
-const replace = (pane: string, selection: unknown) => ({ action: 'replace', pane, selection });
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-/** What each pane shows, top first. */
-const shown = (state: WorkbenchState) => selectPanes(state).map(({ position, view, selection, inputs }) => ({ position, view, selection, inputs }));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-/** The learner's own events, naming a pane by where it is now. */
-const edit = (state: WorkbenchState, position: 'top' | 'bottom', inputs: object): WorkbenchEvent => ({ type: 'edit', pane: keyAt(state, position), inputs } as WorkbenchEvent);
-const close = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'close', pane: keyAt(state, position) });
-const pin = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'pin', pane: keyAt(state, position) });
-/** Every open pane confirms its render, as the React boundaries do after each commit. */
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
-const failRender = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'renderFailed', pane: keyAt(state, position) });
-
-/** The Tutor's reply to a question asked while `asked` was on screen. */
-function reply(lessonId: string, asked: WorkbenchState, turnId: string, workspaceRequest: unknown, question = 'Why?'): WorkbenchEvent {
-  const event = tutorRequestEvent(lessonId, { workspaceRequest, evidence: { turnId } }, { question, ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
-const lesson1 = (asked: WorkbenchState, turnId: string, request: unknown, question?: string) => reply(TUTOR_LESSON_ID, asked, turnId, request, question);
-const lesson2 = (asked: WorkbenchState, turnId: string, request: unknown, question?: string) => reply(TUTOR_LESSON2_ID, asked, turnId, request, question);
-const opened1 = () => renderAll(initialWorkbenchState(PILOT_LESSON1));
-const opened2 = () => renderAll(initialWorkbenchState(PILOT_LESSON2));
 
 test('Lesson 1 opens one untouched pane: the Trent statements Widget on Balance sheet, One year', () => {
   const opening = initialWorkbenchState(PILOT_LESSON1);
@@ -227,7 +209,7 @@ test('replace on a Pinned view becomes an offer', () => {
   assert.equal(selectPinnedViews(accepted).length, 1, 'the Pinned view is still kept');
 });
 
-test("a request for the view already showing leaves the learner's inputs alone and withdraws the Tutor's offer", () => {
+test("a request for the view already showing does nothing: the learner's inputs and the waiting offer stay, and it is recorded as ignored", () => {
   const opening = opened1();
   const changed = play(opening, edit(opening, 'top', { statement: 'cash', compareYears: true }));
   const offered = play(changed, lesson1(changed, 'turn-1', replace('top', statement('income'))));
@@ -236,12 +218,23 @@ test("a request for the view already showing leaves the learner's inputs alone a
   for (const request of [replace('top', reordered), open(reordered)]) {
     const repeated = play(offered, lesson1(offered, 'turn-2', request));
     assert.deepEqual(shown(repeated), shown(changed));
-    assert.equal(selectPanes(repeated)[0].renderKey, selectPanes(changed)[0].renderKey);
-    assert.equal(selectOffer(repeated), null);
-    assert.equal(selectRequestOutcome(repeated), 'displayed');
+    assert.equal(selectPanes(repeated)[0].renderKey, selectPanes(changed)[0].renderKey, 'nothing is mounted afresh');
+    assert.deepEqual(selectOffer(repeated), selectOffer(offered), "the Tutor's earlier offer still waits");
+    assert.equal(selectRequestOutcome(repeated), 'ignored');
     assert.deepEqual(selectAnnouncement(repeated), selectAnnouncement(changed), 'nothing to announce');
-    assert.equal(selectEvidence(renderAll(repeated))[0].outcome, 'displayed');
+    const parsed = request.action === 'open' ? { ...request, pane: 'bottom' } : request;
+    assert.deepEqual(selectEvidence(repeated), [
+      { turnId: 'turn-2', action: request.action, pane: 'top', request: parsed, outcome: 'ignored' },
+    ], 'recorded at once, where the view shows');
+    assert.equal(renderAll(repeated), repeated, 'nothing is staged, so there is no render to wait for');
   }
+
+  // With two panes, a replace naming the pane that already shows the view does nothing either.
+  const two = renderAll(play(opening, lesson1(opening, 'turn-1', open(statement('cash')))));
+  const same = play(two, lesson1(two, 'turn-2', replace('bottom', statement('cash'))));
+  assert.deepEqual(shown(same), shown(two));
+  assert.equal(selectRequestOutcome(same), 'ignored');
+  assert.deepEqual(selectEvidence(same).map((record) => [record.pane, record.outcome]), [['bottom', 'ignored']]);
 });
 
 test('a newer offer replaces the one before it and is answered against its own turn', () => {
@@ -301,6 +294,26 @@ test('with every pane closed the learner reopens the last Widget they closed, as
   const untouched = play(opening, close(opening, 'top'), { type: 'reopen' });
   const offered = play(untouched, lesson1(untouched, 'turn-1', replace('top', statement('cash'))));
   assert.deepEqual(selectOffer(offered)?.at, 'top', 'closing and reopening counts as a change');
+});
+
+test('"Reopen Widget" always reopens something: with no Widget the learner closed, the Lesson\'s opening pane', () => {
+  // The Tutor folds away the untouched top pane while a Pinned view is below; the learner then closes the Pinned view.
+  const opening = opened1();
+  const pinned = renderAll(play(opening, pin(opening, 'top')));
+  const folded = play(pinned, lesson1(pinned, 'turn-1', { action: 'fold-away', pane: 'top' }));
+  assert.deepEqual(shown(folded).map((pane) => pane.view), ['pinned']);
+  const none = play(folded, close(folded, 'top'));
+  assert.deepEqual(selectPanes(none), []);
+  assert.deepEqual(selectQuestionContext(none).paneSummary.closed, [], 'nothing the learner closed is a live Widget');
+
+  const reopened = play(none, { type: 'reopen' });
+  assert.deepEqual(shown(reopened), shown(opening), "the Lesson's opening pane, as the Lesson opens it");
+  assert.equal(selectPanes(reopened)[0].changed, false);
+  assert.equal(selectAnnouncement(reopened)?.text, 'Widget pane reopened.');
+  const late = play(reopened, lesson1(none, 'turn-2', open(statement('cash'))));
+  assert.deepEqual(shown(late).map((pane) => pane.selection), [statement('balance'), statement('cash')], 'a reply asked with no pane open adds its pane below');
+  const asked = play(reopened, lesson1(reopened, 'turn-2', replace('top', statement('cash'))));
+  assert.deepEqual(shown(asked).map((pane) => pane.selection), [statement('cash')], 'the reopened pane is untouched, so a later replace swaps it');
 });
 
 test('after a learner close, a later Tutor request for the same Widget becomes an offer', () => {
@@ -371,6 +384,51 @@ test('a late replace whose pane the learner closed is treated as open, as an off
 
   const allClosed = play(two, close(two, 'bottom'), close(two, 'top'), bottom);
   assert.deepEqual(selectOffer(allClosed), { at: 'new', view: 'live', selection: statement('income') });
+});
+
+test('a late open whose pane the learner closed after asking is offered, never filled in again', () => {
+  const two = renderAll(play(opened1(), lesson1(opened1(), 'turn-1', open(statement('cash')))));
+
+  // The learner closes the bottom pane after asking; the late open names it.
+  const bottomClosed = play(two, close(two, 'bottom'), lesson1(two, 'turn-2', open(statement('income'), 'bottom')));
+  assert.deepEqual(shown(bottomClosed).map((pane) => pane.selection), [statement('balance')], 'the closed pane stays closed');
+  assert.deepEqual(selectOffer(bottomClosed), { at: 'new', view: 'live', selection: statement('income') });
+  assert.equal(selectRequestOutcome(bottomClosed), 'offered');
+  assert.deepEqual(selectEvidence(bottomClosed), [
+    { turnId: 'turn-2', action: 'open', pane: 'bottom', request: { action: 'open', pane: 'bottom', selection: statement('income') }, outcome: 'offered' },
+  ]);
+
+  // The learner closes the top pane after asking: the pane that moved up is not the one the Tutor named.
+  const topClosed = play(two, close(two, 'top'), lesson1(two, 'turn-2', open(statement('income'), 'top')));
+  assert.deepEqual(shown(topClosed).map((pane) => pane.selection), [statement('cash')]);
+  assert.deepEqual(selectOffer(topClosed), { at: 'new', view: 'live', selection: statement('income') });
+
+  // Asked with one pane; the learner closes it: the offer waits in the closed card.
+  const opening = opened1();
+  const allClosed = play(opening, close(opening, 'top'), lesson1(opening, 'turn-2', open(statement('income'))));
+  assert.deepEqual(selectPanes(allClosed), []);
+  assert.deepEqual(selectOffer(allClosed), { at: 'new', view: 'live', selection: statement('income') });
+  assert.deepEqual(selectFeedback(allClosed, { sending: false }).offer?.of, 'suggestion', 'shown in the "Widget closed" card');
+
+  // Asked with two panes; the learner closes both.
+  const bothClosed = play(two, close(two, 'bottom'), close(two, 'top'), lesson1(two, 'turn-2', open(statement('income'))));
+  assert.deepEqual(selectPanes(bothClosed), []);
+  assert.deepEqual(selectOffer(bothClosed), { at: 'new', view: 'live', selection: statement('income') });
+});
+
+test('a late open still folds in below a pane the learner only worked in, and is offered over a pane they opened since', () => {
+  const opening = opened1();
+  const request = lesson1(opening, 'turn-1', open(statement('cash')));
+  const edited = play(opening, edit(opening, 'top', { statement: 'income', compareYears: true }), request);
+  assert.deepEqual(shown(edited).map((pane) => pane.selection), [statement('balance'), statement('cash')],
+    'exploring the Widget while the Tutor answers does not hold the new pane back');
+
+  // Pinning after asking put a Pinned view in the bottom pane: the late open is offered over it.
+  const pinned = play(opening, pin(opening, 'top'), request);
+  assert.deepEqual(shown(pinned).map((pane) => pane.view), ['live', 'pinned']);
+  assert.deepEqual(selectOffer(pinned), { at: 'bottom', view: 'live', selection: statement('cash') });
+  const namedTop = play(opening, pin(opening, 'top'), lesson1(opening, 'turn-1', open(statement('cash'), 'top')));
+  assert.deepEqual(selectOffer(namedTop)?.at, 'bottom', 'with one pane asked about, open always meant the pane below');
 });
 
 test('annotations apply in either pane only when the pane is open and the figure visible', () => {
@@ -447,6 +505,30 @@ test('a render failure rolls back only that pane and tells the learner the new W
   const newFailed = play(newPane, failRender(newPane, 'bottom'));
   assert.deepEqual(shown(newFailed), shown(opened1()), 'a pane that failed as it opened goes away');
   assert.equal(selectFeedback(newFailed, { sending: false, pane: 'top' }).failure, couldNotLoad);
+});
+
+test("a render failure in one pane leaves the offer waiting in the other pane", () => {
+  const opening = opened1();
+  const changedTop = play(opening, edit(opening, 'top', { statement: 'income', compareYears: false }));
+  const two = renderAll(play(changedTop, lesson1(changedTop, 'turn-1', open(statement('cash')))));
+  const offered = play(two, lesson1(two, 'turn-2', replace('top', statement('cash'))));
+  assert.deepEqual(selectOffer(offered)?.at, 'top', 'the learner changed the top pane, so the replace is offered there');
+
+  // Pinning the top pane stages the Pinned view over the untouched bottom pane, and that render fails.
+  const pinned = play(offered, pin(offered, 'top'));
+  assert.deepEqual(shown(pinned).map((pane) => pane.view), ['live', 'pinned']);
+  const failed = play(pinned, failRender(pinned, 'bottom'));
+  assert.deepEqual(shown(failed).map((pane) => pane.selection), [statement('balance'), statement('cash')], 'the bottom pane rolls back');
+  assert.deepEqual(selectOffer(failed), selectOffer(offered), "the top pane's offer still waits");
+  assert.equal(selectFeedback(failed, { sending: false, pane: 'top' }).offer?.of, 'suggestion');
+
+  // An offer aimed at the pane that failed goes, with the change it was made against.
+  const fresh = renderAll(play(opening, lesson1(opening, 'turn-1', open(statement('cash')))));
+  const staged = play(fresh, lesson1(fresh, 'turn-2', replace('bottom', statement('income'))));
+  const editedStaged = play(staged, edit(staged, 'bottom', { statement: 'income', compareYears: true }));
+  const offeredBelow = play(editedStaged, lesson1(editedStaged, 'turn-3', replace('bottom', statement('balance'))));
+  assert.deepEqual(selectOffer(offeredBelow)?.at, 'bottom');
+  assert.equal(selectOffer(play(offeredBelow, failRender(offeredBelow, 'bottom'))), null);
 });
 
 test('when the first Widget fails to render the pane says so until a render succeeds', () => {
@@ -615,16 +697,19 @@ test('each Lesson accepts only its own workspace requests', () => {
   assert.equal(selectRequestOutcome(play(accounts, lesson1(accounts, 'turn-1', open(composed('delivery-31-mar-payment-2-apr', receivable))))), 'invalid');
 });
 
-test('a reply that carries no workspace request is not an event', () => {
-  const asked = { question: 'Why?', ...selectQuestionContext(opened1()) };
+test('a reply that carries no workspace request changes no pane', () => {
+  const opening = opened1();
+  const asked = { question: 'Why?', ...selectQuestionContext(opening) };
   const evidence = { turnId: 'turn-1' };
-  assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, { evidence }, asked), null);
-  assert.notEqual(tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest: null, evidence }, asked), null);
+  const answered = tutorRequestEvent(TUTOR_LESSON_ID, { evidence }, asked);
+  assert.equal(answered?.type, 'answered');
+  assert.equal(play(opening, answered!), opening, 'nothing changes');
   const answerOnly = { answer: 'Consider when the statement measures the event.' } as unknown as Parameters<typeof tutorRequestEvent>[1];
-  assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, answerOnly, asked), null);
+  assert.deepEqual(tutorRequestEvent(TUTOR_LESSON_ID, answerOnly, asked), { type: 'answered' }, 'nothing else in the reply is read');
+  assert.equal(tutorRequestEvent(TUTOR_LESSON_ID, { workspaceRequest: null, evidence }, asked)?.type, 'invalid', 'a request the server could not accept');
 });
 
-test('the invalid-request message stays through edits and renders until a later request is handled', () => {
+test('the invalid-request message stays through edits and renders until a later turn completes', () => {
   const opening = opened1();
   const invalid = play(opening, lesson1(opening, 'turn-1', { action: 'unknown' }, 'Show me cash'));
   const later = renderAll(play(renderAll(invalid), edit(invalid, 'top', { statement: 'income', compareYears: false })));
@@ -633,6 +718,20 @@ test('the invalid-request message stays through edits and renders until a later 
   assert.deepEqual(selectFeedback(retried, { sending: false }), {
     ...quiet, offer: { text: 'The Tutor suggests cash. Keep your current work or open the suggestion.', of: 'suggestion' },
   });
+
+  // A later reply with no workspace request ends the turn too: the stale notice and its retry go.
+  const noRequest = tutorRequestEvent(TUTOR_LESSON_ID, { evidence: { turnId: 'turn-2' } }, { question: 'Show me cash', ...selectQuestionContext(later) });
+  assert.ok(noRequest);
+  const answered = play(later, noRequest);
+  assert.deepEqual(selectFeedback(answered, { sending: false }), quiet);
+  assert.equal(selectRequestOutcome(answered), 'idle');
+  assert.deepEqual(selectEvidence(answered), [], 'an answer alone records nothing');
+  assert.deepEqual(shown(answered), shown(later));
+
+  // Before any Widget has rendered, that notice is about the first Widget, which an answer does not fix.
+  const unrendered = initialWorkbenchState(PILOT_LESSON1);
+  const firstFailed = play(unrendered, failRender(unrendered, 'top'));
+  assert.equal(play(firstFailed, noRequest), firstFailed);
 });
 
 test('an offer stays open when a later request is invalid or ignored', () => {

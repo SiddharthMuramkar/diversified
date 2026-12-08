@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "@/app/_auth/auth-provider";
 import type { QuestionContext } from "@/lib/pilot/workbench-state";
 import { TUTOR_LESSON_ID, TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
@@ -184,6 +184,27 @@ export function usePilotTutorConversation(workspace?: QuestionContext, lessonId:
 
 type TutorConversation = ReturnType<typeof usePilotTutorConversation>;
 
+/** The pane that scrolls `element`, or null when only the page does (the stacked layout). */
+function paneScroller(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    const { overflowY } = getComputedStyle(parent);
+    if ((overflowY === "auto" || overflowY === "scroll") && parent.scrollHeight > parent.clientHeight) return parent;
+  }
+  return null;
+}
+
+/** Scroll the Tutor pane, never the page, so a reply's message shows from its start and,
+ * when it fits, to its end, unless the question it answers was out of view below. */
+function revealReply(article: HTMLElement) {
+  const scroller = paneScroller(article);
+  if (!scroller) return;
+  const view = scroller.getBoundingClientRect();
+  const box = article.getBoundingClientRect();
+  if (box.top >= view.bottom) return;
+  const by = Math.min(box.bottom - view.bottom, box.top - view.top);
+  if (by > 0) scroller.scrollBy({ top: by, behavior: "instant" });
+}
+
 /** Transcript is part of the existing Tutor body; no extra scroll area or focus stop.
  * `marker` shows beside a Tutor message's label what it did to the Widget panes, and
  * `belowAnswer` adds what the learner can answer under it, such as a close question. */
@@ -193,15 +214,28 @@ export function PilotTutorTranscript({ state, marker, belowAnswer }: {
   belowAnswer?: (turn: ConfirmedTurn) => ReactNode;
 }) {
   const pendingRef = useRef<HTMLElement>(null);
+  const turnsRef = useRef<HTMLDivElement>(null);
+  const answered = useRef(state.confirmed.length);
 
-  // Reveal only an explicit send or retry, without moving focus. A later reply
-  // replaces the pending turn in place and never scrolls on completion.
+  // Reveal an explicit send or retry, without moving focus.
   useEffect(() => {
     if (state.sending) pendingRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
   }, [state.sending]);
 
+  // A reply replaces the pending turn in place. When it lands, the start of the new
+  // message, and anything to answer under it, is brought into view inside the Tutor
+  // pane, before a Widget pane grows out of its marker. Neither focus nor the page
+  // moves, and a learner who scrolled up to read earlier messages is left there.
+  useLayoutEffect(() => {
+    const count = state.confirmed.length;
+    const landed = count > answered.current;
+    answered.current = count;
+    const article = turnsRef.current?.children[count - 1];
+    if (landed && article instanceof HTMLElement) revealReply(article);
+  }, [state.confirmed.length]);
+
   return (
-    <div className={styles.turns} role="log" aria-label="Tutor conversation">
+    <div ref={turnsRef} className={styles.turns} role="log" aria-label="Tutor conversation">
       {state.confirmed.map((turn, index) => {
         const mark = marker?.(turn);
         return (
@@ -245,6 +279,7 @@ export default function PilotTutorComposer({ state, submit, retry, lessonId, dra
   const questionId = useId();
   const hintId = `${questionId}-hint`;
   const waiting = state.awaitingSignIn && state.pending !== null;
+  const unavailable = state.sending || waiting || !draft.trim();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -305,7 +340,17 @@ export default function PilotTutorComposer({ state, submit, retry, lessonId, dra
           required
           rows={2}
         />
-        <button type="submit" className={styles.ask} disabled={state.sending || waiting || !draft.trim()}>
+        {/* Unavailable while the Tutor answers, while a question waits for sign-in, or while
+            the draft is empty, but never `disabled`: a disabled button drops the keyboard
+            focus it holds to the page. */}
+        <button
+          type="submit"
+          className={styles.ask}
+          aria-disabled={unavailable}
+          onClick={(event) => {
+            if (unavailable) event.preventDefault();
+          }}
+        >
           {state.notice && state.pending ? "Ask new question" : "Ask Tutor"}
         </button>
       </form>

@@ -24,8 +24,10 @@ import {
   type SplitOrientation,
 } from "@/lib/pilot/workbench";
 import { paneTitles } from "@/lib/pilot/pane-titles";
+import type { PanePosition, PaneView } from "@/lib/pilot/workbench-state";
 import { LessonBarActions } from "./_topics/lesson-bar-actions";
 import { IconButton, PaneIcon } from "./pilot-icon-button";
+import { paneElementId, WIDGET_CLOSED_ID, WIDGET_WORKSPACE_ID } from "./pilot-pane-ids";
 import { useSavedNotesPanel, type SavedNotesPanelProps } from "./pilot-saved-notes-panel";
 import styles from "./pilot-workbench.module.css";
 
@@ -242,8 +244,8 @@ export function PinnedViewComparison({ comparison }: { comparison: { direction: 
 /** One Widget pane as the shell renders it. `key` stays with the pane when it moves up. */
 export type ShellWidgetPane = {
   key: string;
-  position: "top" | "bottom";
-  view: "live" | "pinned";
+  position: PanePosition;
+  view: PaneView;
   /** The name of the Widget the pane holds; the title bar and close button use it. */
   widgetTitle: string;
   /** Names the pane's scroll region. */
@@ -270,7 +272,7 @@ function splitTracks(first: string, second: string, firstPx: number | null, avai
   return { [first]: `${fraction}fr`, [second]: `${1 - fraction}fr` } as CSSProperties;
 }
 
-const paneId = (position: ShellWidgetPane["position"]) => (position === "top" ? "widget-pane" : "widget-pane-bottom");
+const paneId = (position: PanePosition) => paneElementId[position];
 
 /** Shared pilot Lesson workspace: the Tutor beside one or two Widget panes, top then bottom. */
 export default function PilotWorkbenchShell({
@@ -429,7 +431,7 @@ export default function PilotWorkbenchShell({
               <h2 id="tutor-pane-title">Tutor</h2>
             </div>
             <div className={styles.paneJumps}>
-              <a className={styles.jumpLink} href={top ? "#widget-pane-title" : "#widget-closed"}>
+              <a className={styles.jumpLink} href={top ? `#${paneElementId.top}-title` : `#${WIDGET_CLOSED_ID}`}>
                 Jump to {top ? titles[0] : "Widget closed"} ↓
               </a>
             </div>
@@ -470,7 +472,7 @@ export default function PilotWorkbenchShell({
           onPositionPx={(px) => moveSplit(widthMeasure, setWidthFraction, px)}
           onReset={() => setWidthFraction(OPENING_SPLIT.tutorWidth)}
           labelledBy="tutor-pane-title"
-          controls="tutor-pane widget-workspace"
+          controls={`tutor-pane ${WIDGET_WORKSPACE_ID}`}
           firstLabel="Tutor"
           secondLabel="Widget panes"
           helpId="width-resize-help"
@@ -479,7 +481,7 @@ export default function PilotWorkbenchShell({
         <div
           className={columnClass}
           ref={rightColumnRef}
-          id="widget-workspace"
+          id={WIDGET_WORKSPACE_ID}
           onFocus={(event) => {
             const pane = event.target.closest("[data-pane-key]")?.getAttribute("data-pane-key") ?? null;
             focused.current = { element: event.target, pane };
@@ -494,7 +496,7 @@ export default function PilotWorkbenchShell({
           style={bottom ? splitTracks("--widget-top", "--widget-bottom", heightMeasure.availablePx ? widgetTopPx : null, heightMeasure.availablePx, OPENING_SPLIT.topPaneHeight) : undefined}
         >
           {!top && (
-            <div className={styles.closedWidget} id="widget-closed" role="region" aria-label="Widget closed" inert={notesPanel.open}>
+            <div className={styles.closedWidget} id={WIDGET_CLOSED_ID} role="region" aria-label="Widget closed" inert={notesPanel.open}>
               <div>
                 <h3>Widget closed</h3>
                 <p className={styles.metaLine}>
@@ -523,7 +525,7 @@ export default function PilotWorkbenchShell({
                     onPositionPx={(px) => moveSplit(heightMeasure, setHeightFraction, px)}
                     onReset={() => setHeightFraction(OPENING_SPLIT.topPaneHeight)}
                     labelledBy="widget-pane-title"
-                    controls="widget-pane widget-pane-bottom"
+                    controls={`${paneElementId.top} ${paneElementId.bottom}`}
                     firstLabel={titles[0]}
                     secondLabel={title}
                     helpId="height-resize-help"

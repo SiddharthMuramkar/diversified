@@ -30,7 +30,7 @@ const cashFlowPage = 'https://docs.trent-tata.com/Annual_Report_FY_2025-26.pdf#p
 
 async function render(blocks: unknown[], inputs: { year: '2025' | '2026' | null }, variant?: 'live' | 'pinned') {
   const { PilotComposedStatementWidget } = await import('../app/pilot-statement-widget');
-  const { parseSelection } = await import("../lib/pilot/prepared-request");
+  const { parseSelection } = await import("../lib/pilot/widget-selection");
   const { isStatementComposition } = await import('../lib/pilot/statement-composition');
   const { TUTOR_LESSON_ID } = await import('../lib/tutor/corpus');
   const selection = parseSelection(TUTOR_LESSON_ID, {
@@ -116,7 +116,9 @@ test('the frame holds the blocks in order, with the year control and reset, and 
   assert.doesNotMatch(live, /Tutor reference/, 'Composed Widgets carry no annotations');
 
   const pinned = await render(blocks, { year: '2026' }, 'pinned');
-  assert.match(text(pinned), /Pinned view · Fixed snapshot/);
+  assert.match(text(pinned), /Pinned view · Frozen/);
+  assert.match(text(pinned), /A frozen copy to compare with the live view\. Changing the live view will not update this Pinned view\./);
+  assert.doesNotMatch(text(pinned), /Fixed snapshot/, "the glossary term is Pinned view");
   assert.doesNotMatch(text(pinned), /Pin this view|Reset live view/);
   assert.match(pinned, /aria-pressed="false" disabled=""[^>]*>FY 2024–25</);
 });

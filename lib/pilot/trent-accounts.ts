@@ -3,6 +3,12 @@ export type TrentYear = '2026' | '2025';
 export type TrentStatementKey = 'balance' | 'income' | 'cash';
 export type LineKind = 'reported' | 'derived';
 
+/** Each reviewed year as the fiscal year it closes. */
+export const fiscalYearLabels: Readonly<Record<TrentYear, string>> = { '2025': 'FY 2024–25', '2026': 'FY 2025–26' };
+/** Each statement's name, as a title, and in a sentence. */
+export const statementNames: Readonly<Record<TrentStatementKey, string>> = { balance: 'Balance sheet', income: 'Income statement', cash: 'Cash flow statement' };
+export const shortStatementNames: Readonly<Record<TrentStatementKey, string>> = { balance: 'balance sheet', income: 'income statement', cash: 'cash flow' };
+
 export type TrentStatementRow = {
   readonly key: string;
   readonly group: string;

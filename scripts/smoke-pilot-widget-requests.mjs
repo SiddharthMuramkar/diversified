@@ -1,19 +1,20 @@
 // Isolated local Lesson routes with synthetic Tutor replies only.
 // Usage: node scripts/smoke-pilot-widget-requests.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
 // Failed Tutor turns, each tempting the page with a workspace request it must not apply.
+const tempting = {action:'fold-away',pane:'bottom'};
 const failures = [
-  {failure:[401,'sign_in_required']},
-  {failure:[429,'quota_exhausted']},
-  {failure:[503,'retrieval_unavailable']},
-  {failure:[503,'tutor_unavailable']},
-  {failure:[502,'incomplete_response']},
-  {failure:[502,'citation_invalid']},
-  {failure:[200,'completed']}, // "completed" without an answer is a failed turn too
+  {failure:[401,'sign_in_required'],request:tempting},
+  {failure:[429,'quota_exhausted'],request:tempting},
+  {failure:[503,'retrieval_unavailable'],request:tempting},
+  {failure:[503,'tutor_unavailable'],request:tempting},
+  {failure:[502,'incomplete_response'],request:tempting},
+  {failure:[502,'citation_invalid'],request:tempting},
+  {failure:[200,'completed'],request:tempting}, // "completed" without an answer is a failed turn too
   {abort:true},
 ];
 const statement = preset => ({kind:'prepared',widgetId:'trent-accounts-statement',scenarioId:'trent-fy26-fy25',preset});
@@ -23,7 +24,6 @@ const browser = await launchBrowser(cell);
 try {
   for (const slug of ['company-accounts','when-a-sale-counts']) {
     const context = await cellContext(browser, cell);
-    const page = await context.newPage();
     const lesson1 = slug === 'company-accounts';
     // Each fixture turn: the workspace request the Tutor sends, and whether the reply is held back.
     const turns = lesson1 ? [
@@ -34,6 +34,7 @@ try {
       {},
       ...failures,
       {request:{action:'fold-away',pane:'bottom'}},
+      {request:{action:'open',selection:statement('income')},held:true},
     ] : [
       {request:{action:'open',selection:breakdown},held:true},
       {request:{action:'replace',pane:'bottom',selection:sale('delivery-2-apr-payment-30-mar')}},
@@ -42,26 +43,9 @@ try {
       {},
       ...failures,
       {request:{action:'fold-away',pane:'bottom'}},
+      {request:{action:'open',selection:breakdown},held:true},
     ];
-    let turn = 0;
-    let release;
-    const sent = [];
-    const records = [];
-    page.on('console',async message=>{
-      if (!message.text().startsWith('tutor_widget')) return;
-      records.push(await message.args()[1].jsonValue());
-    });
-    await page.route('**/api/tutor', async route => {
-      const id = ++turn;
-      const body = route.request().postDataJSON();
-      sent.push(body);
-      const fixture = turns[id-1] ?? {};
-      if (fixture.held) await new Promise(resolve => { release = resolve; });
-      if (fixture.abort) return route.abort('connectionreset');
-      if (fixture.failure) return route.fulfill({status:fixture.failure[0],json:{status:fixture.failure[1],citations:[],evidence:{turnId:'fixture-'+id},workspaceRequest:{action:'fold-away',pane:'bottom'}}});
-      await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+id,citations:[],evidence:{turnId:'fixture-'+id},
-        ...(fixture.request ? {workspaceRequest:fixture.request} : {})}});
-    });
+    const {page, sent, records, textbox, ask, recorded, released} = await scriptedTutorPage(context, turns);
     await page.goto(new URL('/topics/numbers-and-stats/'+slug,base).href);
     await assertCell(page, cell);
     const top = page.locator('#widget-pane');
@@ -73,32 +57,22 @@ try {
       if (lesson1) await pane.locator('select').selectOption(choice);
       else await scenarios(pane).getByRole('button').nth(choice).click();
     };
-    const textbox = page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'});
-    const ask = async question => {
-      await textbox.fill(question);
-      await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-    };
-    /** Wait for a `tutor_widget` console record; they arrive asynchronously. */
-    const recorded = async (turnId, fields) => {
-      const matches = () => records.some(record=>record.turnId===turnId && Object.entries(fields).every(([key,value])=>record[key]===value));
-      for (let tries=0; tries<80 && !matches(); tries++) await new Promise(resolve=>setTimeout(resolve,25));
-      assert(matches(), `a tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
-    };
-    const released = async () => {
-      while (!release) await new Promise(resolve=>setTimeout(resolve,25));
-      const go = release;
-      release = undefined;
-      go();
-    };
     await top.waitFor();
     assert.equal(await bottom.count(),0,'the Lesson opens with one Widget pane');
     const opening = await selected(top);
 
     // 1. Fold-in: the Tutor opens a pane below while the learner types. Focus and the draft stay put.
-    await ask('I have no idea what this means');
+    // Sent by keyboard: "Ask Tutor" cannot send again while the Tutor answers, but keeps focus.
+    await textbox.fill('I have no idea what this means');
+    await textbox.press('Tab');
+    await page.keyboard.press('Enter');
+    await top.getByText(/Tutor is answering/).waitFor();
     assert.deepEqual(sent[0].paneSummary.panes.map(pane=>[pane.pane,pane.view,pane.changed]),[['top','live',false]]);
     assert(!('askedAt' in sent[0]),'the browser-only mark is never posted');
-    await top.getByText(/Tutor is answering/).waitFor();
+    assert.deepEqual(await page.evaluate(()=>[document.activeElement?.textContent,document.activeElement?.getAttribute('aria-disabled')]),['Ask Tutor','true'],
+      'focus stays on "Ask Tutor" while the Tutor answers');
+    await page.keyboard.press('Enter');
+    assert.equal(sent.length,1,'pressing it again sends nothing');
     await textbox.fill('An unsent follow-up');
     await textbox.focus();
     await released();
@@ -121,6 +95,7 @@ try {
     await page.getByText('Synthetic teaching reply 2').waitFor();
     assert.equal(sent[1].paneSummary.panes[1].changed,true);
     await bottom.getByRole('button',{name:'Accept suggested Widget'}).waitFor();
+    assert.equal(await bottom.getByRole('group',{name:/^The Tutor suggests /}).getByRole('button').count(),2,'the offer is a labelled group of its two buttons');
     assert.equal(await selected(bottom),changedBottom,'nothing changes until the learner accepts');
     await recorded('fixture-2',{action:'replace',pane:'bottom',outcome:'offered'});
     await bottom.getByRole('button',{name:'Accept suggested Widget'}).click();
@@ -149,6 +124,9 @@ try {
     await recorded('fixture-4',{outcome:'invalid'});
     await top.getByRole('button',{name:'Retry Widget suggestion'}).click();
     await page.getByText('Synthetic teaching reply 5').waitFor();
+    // That reply asks for no change; the turn is over, so the stale notice and its retry go.
+    await top.getByText('Widget suggestion could not be loaded. Your existing work is unchanged.').waitFor({state:'detached'});
+    assert.equal(await top.getByRole('button',{name:'Retry Widget suggestion'}).count(),0);
 
     // 5. Pinning the top pane shows the Pinned view in the bottom pane.
     await top.getByRole('button',{name:/Pin this view|Replace pinned view/}).click();
@@ -200,7 +178,7 @@ try {
     await recorded('fixture-'+answeredId,{action:'fold-away',pane:'bottom',outcome:'asked'});
     assert.equal(records.filter(record => failedIds.includes(record.turnId)).length, 0, 'failed turns record no Widget outcome');
     await question.getByRole('button',{name:'Keep it'}).click();
-    // The answered turn replaces the earlier invalid-suggestion notice; the panes themselves are as they were.
+    // The panes themselves are as they were; only their messages may differ.
     const identity = panes => panes.map(({view, ...pane}) => pane);
     const kept = await snapshot();
     assert.deepEqual(identity(kept.panes), identity(untouched.panes), 'kept: the panes are as they were');
@@ -225,6 +203,23 @@ try {
     await top.waitFor();
     assert.equal(await page.evaluate(()=>document.activeElement?.closest('#widget-pane')!==null),true);
     assert.equal(await selected(top),beforeClose,'reopened as the learner left it');
+
+    // 8. A late open after the learner closed the pane it was asked beside is offered in
+    //    the "Widget closed" card; the closed pane never fills in again by itself.
+    const lateId = sent.length + 1;
+    await ask('Show me another way to see this');
+    await top.getByText(/Tutor is answering/).waitFor();
+    await top.getByRole('button',{name:/^Close /}).click();
+    const closedCard = page.getByRole('region',{name:'Widget closed'});
+    await closedCard.waitFor();
+    await released();
+    await page.getByText('Synthetic teaching reply '+lateId).waitFor();
+    await closedCard.getByRole('group',{name:/^The Tutor suggests /}).waitFor();
+    assert.equal(await top.count(),0,'the closed pane stays closed');
+    await recorded('fixture-'+lateId,{action:'open',outcome:'offered'});
+    await closedCard.getByRole('button',{name:'Accept suggested Widget'}).click();
+    await top.waitFor();
+    await recorded('fixture-'+lateId,{outcome:'accepted'});
     await context.close();
     console.log(slug,'workspace request fixtures passed',`(${cellName(cell)})`);
   }

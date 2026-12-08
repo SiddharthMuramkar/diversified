@@ -2,7 +2,7 @@
 // a pinned view is saved and survives a reload, the Tutor's suggest-pin prompt,
 // the 50-note limit, and notes without browser storage.
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Usage: node scripts/smoke-pilot-saved-notes.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]');
 const cell = cellFromArgv();
@@ -17,33 +17,19 @@ const lessons = [
 
 /** A page with the Tutor intercepted: each question gets the next workspace request, and console records are kept. */
 async function lessonPage(context, slug, requests = [], {theme} = {}) {
-  const page = await context.newPage();
-  const sent = [];
-  const records = [];
-  page.on('console', async message => {
-    if (message.text().startsWith('tutor_widget')) records.push(await message.args()[1].jsonValue());
-  });
-  await page.route('**/api/tutor', async route => {
-    sent.push(route.request().postDataJSON());
-    const request = requests[sent.length - 1];
-    await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+sent.length,citations:[],evidence:{turnId:'fixture-'+sent.length},
-      ...(request ? {workspaceRequest:request} : {})}});
-  });
+  const tutor = await scriptedTutorPage(context, requests.map(request => ({request})));
+  const {page, sent, recorded} = tutor;
   await page.goto(new URL('/topics/numbers-and-stats/'+slug, base).href);
   await assertCell(page, cell, {theme});
   const top = page.locator('#widget-pane');
   await top.waitFor();
   const ask = async question => {
-    await page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'}).fill(question);
-    await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-    await page.getByText('Synthetic teaching reply '+sent.length).waitFor();
+    const reply = sent.length + 1;
+    await tutor.ask(question);
+    await page.getByText('Synthetic teaching reply '+reply).waitFor();
   };
-  const recorded = async (turnId, fields) => {
-    const matches = () => records.some(record => record.turnId===turnId && Object.entries(fields).every(([key,value]) => record[key]===value));
-    for (let tries=0; tries<80 && !matches(); tries++) await new Promise(resolve => setTimeout(resolve,25));
-    assert(matches(), `a tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
-  };
-  const stored = () => page.evaluate(key => localStorage.getItem(key), notesKey(slug));
+  // A tab writes its notes holding the Lesson's Web Lock; taking the lock after it waits for that write.
+  const stored = () => page.evaluate(async key => { await navigator.locks?.request(key, () => {}); return localStorage.getItem(key); }, notesKey(slug));
   /** Notes are read once the page is interactive; wait for that before acting. */
   await page.waitForFunction(() => document.readyState === 'complete');
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -84,7 +70,21 @@ try {
     await prompt.getByText('The Tutor suggests pinning this view to Saved notes.').waitFor();
     assert.equal(await first.page.locator('#widget-pane-announcements').innerText(), 'The Tutor suggests pinning the top Widget pane.');
     await first.recorded('fixture-1',{action:'suggest-pin',pane:'top',outcome:'displayed'});
-    await prompt.getByRole('button',{name:'Pin this view'}).click();
+    assert.equal(await first.top.getByRole('button',{name:'Pin this view',exact:true}).count(),1,'the title bar pin and the prompt pin have distinct names');
+    await first.top.getByRole('group',{name:'The Tutor suggests pinning this view to Saved notes.'}).waitFor(); // the prompt is a labelled group
+    // Scrolled to the foot of its pane (or, stacked, the page scrolled through it), the prompt stays in sight.
+    const region = first.top.locator(':scope > [role="region"]');
+    const sight = await region.evaluate(element => {
+      if (['auto','scroll'].includes(getComputedStyle(element).overflowY)) element.scrollTop = element.scrollHeight;
+      else window.scrollTo({top: element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight, behavior: 'instant'});
+      const box = element.getBoundingClientRect();
+      const bar = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+      return {scrolled: element.scrollTop + window.scrollY, top: Math.max(box.top, bar, 0), bottom: Math.min(box.bottom, window.innerHeight)};
+    });
+    assert(sight.scrolled > 0, 'the pane or the page scrolled');
+    const promptBox = await prompt.boundingBox();
+    assert(promptBox.y >= sight.top - 1 && promptBox.y + promptBox.height <= sight.bottom + 1, `the prompt stays in sight while the learner scrolls its pane (${JSON.stringify({promptBox, sight})})`);
+    await prompt.getByRole('button',{name:'Pin this view, as the Tutor suggests',exact:true}).click();
     await prompt.waitFor({state:'detached'});
     await first.recorded('fixture-1',{pane:'top',outcome:'accepted'});
     assert.equal(JSON.parse(await first.stored()).notes.length, 2, 'pinning from the prompt saves the view');

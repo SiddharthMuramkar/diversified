@@ -95,8 +95,10 @@ What the matrix asserts in every cell:
 | Header of about 90px or less: on laptop sizes the panes start at 90px and the Lesson bar is one `2.75rem` row; narrower, the bar wraps without overflow | `lesson-bar`, `workbench` |
 | A fold-in grows out of its marker, a replacement out of its own, and a fold-away folds back into "Folded away" (side by side). Stacked, a pane below the window neither grows nor folds: it scales and fades where it is and the page does not scroll. Reduced motion: a crossfade of 150ms or less with no movement. Without View Transitions, the CSS fallback | `motion`, `workbench` |
 | No focus movement and the unsent draft kept, plus the polite announcement | `widget-requests`, `fold-away`, `motion` |
-| Offers (accept, decline, late reply) and close questions ("Close it", "Keep it", late question) | `widget-requests`, `fold-away`, `lesson1-composed` |
-| Pin to note to bottom pane, suggest-pin, the Saved notes panel, notes surviving a reload, 50-note limit, two tabs | `saved-notes`, `saved-notes-panel` |
+| Offers (accept, decline, late reply, a late open after the learner closed its pane) and close questions ("Close it", "Keep it", late question) | `widget-requests`, `fold-away`, `lesson1-composed` |
+| Undo beside the marker of an automatic fold-away (by keyboard) and replace: the pane comes back as the learner had it, focus stays on the line that replaces the button | `fold-away` |
+| Pin to note to bottom pane, suggest-pin (staying in sight while its pane scrolls), the Saved notes panel, notes surviving a reload, 50-note limit, two tabs (including two pinning at the same moment) | `saved-notes`, `saved-notes-panel` |
+| A reply that lands is brought into view in the Tutor pane, unless the learner scrolled up to read | `fold-away` |
 | Working dividers: keyboard, pointer drag, Enter and double-click reset, at every side-by-side size | `workbench` |
 | Widgets fill their pane; no sideways scroll; quiet `2.75rem` pane chrome | `workbench` |
 | A failed Tutor turn leaves every pane and note untouched: 401, 429, two 503s, two 502s, a "completed" reply without an answer and a network failure, each carrying a workspace request; focus and draft kept; the retry resends the same question and pane summary | `widget-requests` |
@@ -122,18 +124,22 @@ an annotation (Lesson 1), a pin, a pin suggestion, a close question answered
 beside", a delete) and a reload. Each behaved as the scripts assert, with no
 console errors. Seen on screen and not checked by any script:
 
-- A reply is not scrolled into view when it lands (by design since #22), so
-  side by side its marker sits at the foot of the Tutor pane and the answer,
-  and a close question's "Close it" / "Keep it", stay below the composer until
-  the learner scrolls the Tutor pane.
-- A pin suggestion or an offer shows at the top of its pane. If the learner
-  has scrolled that pane, it is out of sight; the marker link focuses the pane
-  but does not scroll it back to the top.
+- A reply was not scrolled into view when it landed, so side by side its
+  marker sat at the foot of the Tutor pane and a close question's "Close it" /
+  "Keep it" stayed below the composer. Since the review fixes, a reply that
+  lands brings the start of its message (and its close question, when it
+  fits) into view inside the Tutor pane, unless the learner scrolled up to
+  read earlier messages; `fold-away` checks both.
+- A pin suggestion or an offer showed at the top of its pane and went out of
+  sight when the learner had scrolled that pane. Since the review fixes, a
+  pane's messages stay at the top of the pane while it scrolls (stacked, just
+  under the site bar while the pane is in view); `saved-notes` checks it.
 - At 1280 × 650 with two panes, each pane shows about 220px under its title
   bar, so neither Widget's key figure is in view without scrolling the pane
   (as #42 and #50 found).
-- Pressing "Ask Tutor" disables it while the Tutor answers, so focus on it
-  falls to the page (this predates spec #41).
+- Pressing "Ask Tutor" disabled it while the Tutor answered, so focus on it
+  fell to the page (this predated spec #41). Since the review fixes it is
+  `aria-disabled` and keeps focus; `widget-requests` checks it by keyboard.
 
 Not run here: Safari (WebKit cannot start on this machine) and Firefox (not
 installed), a real Mac display, a screen reader (announcements are asserted
@@ -185,7 +191,7 @@ the live Tutor.
    independent/coached transfer protocol using L2's named DMart filing.
 6. **Both workbenches:** ask same request after input edit; confirm no reset.
    Edit and dismiss during delayed reply; retry/reopen, decline/accept new
-   offer, verify exact callouts and stale annotations, fixed snapshots,
+   offer, verify exact callouts and stale annotations, frozen Pinned views,
    no unsolicited focus shift, and both splitters in both themes/viewport
    modes. Use isolated same-build faults only: retrieval outage, provider
    failure, incomplete output, invalid binding, first-load and update
@@ -197,7 +203,7 @@ the live Tutor.
    [Live Tutor](tutor-live.md#dynamic-widget-panes-and-saved-notes-spec-41):
    a fold-in growing out of its marker, a replacement (or an offer over a
    changed Widget), a fold-away and a close question answered with "Keep it"
-   and "Close it", pin to Saved notes, the Saved notes panel ("Open beside",
+   and "Close it", "Undo" beside an automatic replace or fold-away, pin to Saved notes, the Saved notes panel ("Open beside",
    edit a line, delete), then reload: notes stay, panes return to the opening
    pane, the conversation starts fresh. Repeat the local browser matrix in
    Safari and Firefox on the Mac (`--browsers webkit,firefox`).
@@ -207,7 +213,7 @@ the live Tutor.
    effort, `workspaceValidation` and the validated `workspaceRequest` naming
    the action and pane) with client `tutor_widget` events (the same turn ID,
    action, pane and outcome: `displayed`, `offered`, `asked`, `folded`,
-   `ignored`; then the learner's `accepted`, `declined`, `interaction`) for
+   `ignored`; then the learner's `accepted`, `declined`, `interaction`, `undone`) for
    model-originated requests across both Lessons, including at least one
    fold-in per Lesson and one fold-away or close question. Never use fixtures
    for this requirement. Record case ID, commit/deployment, date, device

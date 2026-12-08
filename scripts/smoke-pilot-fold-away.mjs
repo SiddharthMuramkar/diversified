@@ -2,7 +2,7 @@
 // Widget pane away, and asks before closing the learner's work.
 // Usage: node scripts/smoke-pilot-fold-away.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
@@ -14,7 +14,6 @@ const browser = await launchBrowser(cell);
 try {
   for (const slug of ['company-accounts','when-a-sale-counts']) {
     const context = await cellContext(browser, cell, {viewport:{width:1512,height:860}});
-    const page = await context.newPage();
     const lesson1 = slug === 'company-accounts';
     // Each fixture turn: the workspace request the Tutor sends, and whether the reply is held back.
     const turns = [
@@ -26,21 +25,9 @@ try {
       {request:{action:'open',selection:lesson1 ? statement('cash') : breakdown}},
       {request:foldAway('bottom'),held:true},
       {request:foldAway('top'),held:true},
+      {request:{action:'replace',pane:'top',selection:lesson1 ? statement('income') : sale('delivery-2-apr-payment-30-mar')}},
     ];
-    let turn = 0;
-    let release;
-    const records = [];
-    page.on('console',async message=>{
-      if (!message.text().startsWith('tutor_widget')) return;
-      records.push(await message.args()[1].jsonValue());
-    });
-    await page.route('**/api/tutor', async route => {
-      const id = ++turn;
-      const fixture = turns[id-1] ?? {};
-      if (fixture.held) await new Promise(resolve => { release = resolve; });
-      await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+id,citations:[],evidence:{turnId:'fixture-'+id},
-        ...(fixture.request ? {workspaceRequest:fixture.request} : {})}});
-    });
+    const {page, textbox, ask, recorded, released, holding} = await scriptedTutorPage(context, turns);
     await page.goto(new URL('/topics/numbers-and-stats/'+slug,base).href);
     await assertCell(page, cell);
     const top = page.locator('#widget-pane');
@@ -55,29 +42,23 @@ try {
       if (lesson1) await pane.locator('select').first().selectOption(choice);
       else await scenarios(pane).getByRole('button').nth(choice).click();
     };
-    const textbox = page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'});
-    const ask = async question => {
-      await textbox.fill(question);
-      await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-    };
-    /** Wait for a `tutor_widget` console record; they arrive asynchronously. */
-    const recorded = async (turnId, fields) => {
-      const matches = () => records.some(record=>record.turnId===turnId && Object.entries(fields).every(([key,value])=>record[key]===value));
-      for (let tries=0; tries<80 && !matches(); tries++) await new Promise(resolve=>setTimeout(resolve,25));
-      assert(matches(), `a tutor_widget record for ${turnId} with ${JSON.stringify(fields)}`);
-    };
     /** Type an unsent draft and keep focus in it while the held reply lands. */
     const releaseWhileTyping = async draft => {
-      while (!release) await new Promise(resolve=>setTimeout(resolve,25));
+      while (holding() === 0) await new Promise(resolve=>setTimeout(resolve,25));
       await textbox.fill(draft);
       await textbox.focus();
-      const go = release;
-      release = undefined;
-      go();
+      await released();
     };
     const draftAndFocusKept = async (draft, why) => {
       assert.equal(await textbox.inputValue(),draft,`${why}: the draft never moves`);
       assert(await textbox.evaluate(element=>element===document.activeElement),`${why}: focus never moves`);
+    };
+    /** Side by side the Tutor pane scrolls on its own; stacked, only the page scrolls. */
+    const tutorScroller = page.locator('#tutor-pane > [role="region"]');
+    const sideBySide = () => tutorScroller.evaluate(element => ['auto','scroll'].includes(getComputedStyle(element).overflowY));
+    const inTutorView = async locator => {
+      const [box, view] = [await locator.boundingBox(), await tutorScroller.boundingBox()];
+      return box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1;
     };
     const fullHeight = async pane => {
       const box = await column.boundingBox();
@@ -116,6 +97,11 @@ try {
     const keepQuestion = message(4).getByRole('group',{name:'Close the bottom Widget pane?'});
     await keepQuestion.waitFor();
     await draftAndFocusKept('Another unsent thought','close question');
+    if (await sideBySide()) {
+      // The reply landed in view: its message from the start, and the question under it.
+      assert(await inTutorView(message(4).getByText('You · That makes sense now')), 'the new message starts in view in the Tutor pane');
+      assert(await inTutorView(keepQuestion), '"Close it" and "Keep it" are in view, not under the composer');
+    }
     assert.equal(await announcement.innerText(),'The Tutor asks whether to close the bottom Widget pane. Answer under its reply.');
     await keepQuestion.getByText('It shows your Pinned view, which is kept either way.').waitFor();
     assert.equal(await bottom.getByRole('heading',{name:'Pinned view'}).count(),1,'the Pinned view stays until the learner answers');
@@ -148,11 +134,14 @@ try {
     await top.getByText(/Tutor is answering/).waitFor();
     await edit(bottom, lesson1 ? 'income' : 2);
     const changedBottom = await selected(bottom);
+    // The learner scrolls up to read earlier messages while the Tutor answers: the reply leaves them there.
+    const readingAt = await tutorScroller.evaluate(element => { element.scrollTop = 0; return element.scrollTop; });
     await releaseWhileTyping('Still typing');
     const lateQuestion = message(7).getByRole('group',{name:'Close the bottom Widget pane?'});
     await lateQuestion.waitFor();
     await lateQuestion.getByText('You have worked in this Widget, so the Tutor asks first.').waitFor();
     await draftAndFocusKept('Still typing','late close question');
+    assert.equal(await tutorScroller.evaluate(element => element.scrollTop), readingAt, 'a learner reading earlier messages is not scrolled away');
     assert.equal(await selected(bottom),changedBottom,'the changed Widget stays');
     await recorded('fixture-7',{action:'fold-away',pane:'bottom',outcome:'asked'});
     await lateQuestion.getByRole('button',{name:'Keep it'}).click();
@@ -162,9 +151,7 @@ try {
     await ask('Back to the main statement');
     await top.getByText(/Tutor is answering/).waitFor();
     await top.getByRole('region').first().focus();
-    while (!release) await new Promise(resolve=>setTimeout(resolve,25));
-    release();
-    release = undefined;
+    await released();
     await message(8).waitFor();
     await bottom.waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>document.activeElement?.closest('#widget-pane')!==null),true,'focus goes to the remaining pane');
@@ -172,6 +159,35 @@ try {
     assert.equal(await selected(top),changedBottom,'the bottom pane moved up as the learner left it');
     await fullHeight(top);
     await recorded('fixture-8',{action:'fold-away',pane:'top',outcome:'folded'});
+
+    // 8. Undo, by keyboard, beside the "Folded away" marker: the top pane comes back on top
+    //    as the learner had it, the other moves down, and focus stays where the button was.
+    const until = async (check, why) => {
+      for (let tries=0; tries<120 && !(await check()); tries++) await new Promise(resolve=>setTimeout(resolve,25));
+      assert(await check(), why);
+    };
+    const undoFold = message(8).getByRole('button',{name:'Undo',exact:true});
+    assert.match(await undoFold.getAttribute('aria-describedby') ?? '', /\S/, 'Undo says what it brings back');
+    await undoFold.focus();
+    await page.keyboard.press('Enter');
+    await bottom.waitFor();
+    await until(async () => (await selected(top)) === opening, 'the folded Widget is back on top');
+    assert.equal(await selected(bottom),changedBottom,'and the other pane moved down');
+    assert.equal(await message(8).getByRole('button',{name:'Undo'}).count(),0,'a change is undone once');
+    assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Undone','focus stays where the button was');
+    assert.equal(await announcement.innerText(),'Undone. The top Widget pane is back. The other pane moved down.');
+    await recorded('fixture-8',{pane:'top',outcome:'undone'});
+
+    // 9. Undo beside "Replaced above": the Widget the Tutor replaced comes back. Changing that
+    //    pane again would take the Undo away, leaving a quiet line.
+    await ask('On to the next statement');
+    await message(9).waitFor();
+    await until(async () => (await selected(top)) !== opening, 'the Tutor replaced the untouched top Widget');
+    await message(9).getByRole('button',{name:'Undo',exact:true}).click();
+    await until(async () => (await selected(top)) === opening, 'Undo brings the replaced Widget back');
+    assert.equal(await announcement.innerText(),'Undone. The top Widget pane shows your Widget again.');
+    await recorded('fixture-9',{pane:'top',outcome:'undone'});
+    await message(9).getByText('Undone',{exact:true}).waitFor();
     await context.close();
     console.log(slug,'fold-away fixtures passed',`(${cellName(cell)})`);
   }

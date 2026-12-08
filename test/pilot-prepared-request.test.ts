@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSelection, selectionsEqual } from '../lib/pilot/prepared-request';
+import { parseSelection, selectionsEqual } from '../lib/pilot/widget-selection';
 import { TUTOR_LESSON2_ID, TUTOR_LESSON_ID } from '../lib/tutor/corpus';
 
 const cash = { kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset: 'cash' };

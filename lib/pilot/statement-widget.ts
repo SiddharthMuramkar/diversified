@@ -1,5 +1,6 @@
 import { defineCatalog, type Spec } from '@json-render/core';
 import { schema } from '@json-render/react/schema';
+import { strictComponentProps } from './strict-catalog';
 import { z } from 'zod';
 import {
   TRENT_BALANCE_SHEET_CONSOLIDATED,
@@ -7,6 +8,7 @@ import {
   TRENT_INCOME_STATEMENT_CONSOLIDATED,
   formatCrore,
   formatCroreNumber,
+  statementNames,
   type LineKind,
   type TrentStatementKey,
   type TrentStatementRow,
@@ -29,11 +31,8 @@ export const DEFAULT_STATEMENT_WIDGET_INPUTS: StatementWidgetInputs = {
   compareYears: false,
 };
 
-export const statementOptions: readonly { value: TrentStatementKey; label: string }[] = [
-  { value: 'balance', label: 'Balance sheet' },
-  { value: 'income', label: 'Income statement' },
-  { value: 'cash', label: 'Cash flow statement' },
-];
+export const statementOptions: readonly { value: TrentStatementKey; label: string }[] =
+  (['balance', 'income', 'cash'] as const).map((value) => ({ value, label: statementNames[value] }));
 
 const blockLines = z.array(z.enum(statementLines)).min(1).max(maxBlockLines);
 const blockYear = z.enum(statementYears);
@@ -64,24 +63,7 @@ const catalog = defineCatalog(schema, {
   actions: {},
 });
 
-// The library's multi-component spec validator unions props independently of
-// the selected type. Check the exact selected component schema as well.
-const validateCatalogSpec = catalog.validate.bind(catalog);
-catalog.validate = function (spec: unknown): ReturnType<typeof catalog.validate> {
-  const result = validateCatalogSpec(spec);
-  if (!result.success) return result;
-  const checked = z.object({
-    elements: z.record(z.string(), z.object({
-      type: z.enum(['Group', 'StatementLines', 'BalanceCheck', 'CashWalk', 'YearCompare', 'TrentAccountsStatement']),
-      props: z.unknown(),
-    }).superRefine((value, ctx) => {
-      if (!catalog.data.components[value.type].props.safeParse(value.props).success)
-        ctx.addIssue({ code: 'custom', message: 'Invalid props for selected component' });
-    })),
-  }).safeParse(spec);
-  return checked.success ? result : { success: false, error: checked.error };
-};
-export const pilotLesson1Catalog = catalog;
+export const pilotLesson1Catalog = strictComponentProps(catalog);
 
 /** Validate learner or caller inputs for the prepared Trent statement Widget. */
 export function parseStatementWidgetInputs(input: unknown): StatementWidgetInputs | null {
@@ -224,7 +206,7 @@ export type StatementHeadlineFigure = {
   readonly formatted: string;
 };
 
-/** The one 2026 headline figure used to compare a live view with a pinned snapshot. */
+/** The one 2026 headline figure used to compare a live view with a Pinned view. */
 export function statementHeadlineFigure(inputs: StatementWidgetInputs): StatementHeadlineFigure {
   const { statement } = statementDescriptors[inputs.statement];
   const found = statement.rows.find((entry) => entry.key === headlineRowKeys[inputs.statement]);
@@ -256,7 +238,7 @@ function statementViewLabel(inputs: StatementWidgetInputs): string {
   return `${view.title} · ${inputs.compareYears ? 'Compare years' : 'One year'}`;
 }
 
-/** Compare the live statement with a fixed pinned snapshot, with a signed direction when comparable. */
+/** Compare the live statement with a Pinned view, with a signed direction when comparable. */
 export function describeStatementComparison(
   live: StatementWidgetInputs,
   pinned: StatementWidgetInputs,

@@ -2,7 +2,7 @@
 // through the Lesson-scoped selection schema the server and the browser share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSelection } from '../lib/pilot/prepared-request';
+import { parseSelection } from '../lib/pilot/widget-selection';
 import { PILOT_LESSON1 } from '../lib/pilot/lesson-data';
 import {
   applyWorkbenchEvent,
@@ -111,7 +111,7 @@ test('a composition replaces the untouched Widget, opens on its year, and a year
   assert.deepEqual(top(state).inputs, { year: '2026' });
   assert.equal(
     selectFeedback(state, { sending: false }).offer?.text,
-    'The Tutor suggests a composed view of cash flow year compare. Keep your current work or open the suggestion.',
+    'The Tutor suggests a Composed Widget of cash flow year compare. Keep your current work or open the suggestion.',
   );
   state = play(state, { type: 'acceptOffer' });
   state = play(state, rendered(state));
@@ -145,7 +145,7 @@ test('the same composition again leaves the pane alone, and the render key chang
   const first = top(state).renderKey;
   assert.notEqual(first, prepared);
   state = applyWorkbenchEvent(state, reply(state, 'turn-2', { ...check }));
-  assert.equal(selectRequestOutcome(state), 'displayed');
+  assert.equal(selectRequestOutcome(state), 'ignored');
   assert.equal(top(state).renderKey, first);
   state = play(state, rendered(state), reply(state, 'turn-3', composed([balanceCheck], { year: '2025' })));
   assert.notEqual(top(state).renderKey, first, 'another opening year is another composition');

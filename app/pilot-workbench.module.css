@@ -210,15 +210,44 @@
 .iconTip:is(:hover, :has(> :focus-visible)):not([data-dismissed]) > .tooltip {
   visibility: visible;
   opacity: 1;
-  transition: visibility 0s linear 350ms, opacity 120ms linear 350ms;
 }
 
-.iconTip:has(> :focus-visible):not([data-dismissed]) > .tooltip {
-  transition-delay: 0s;
+/* A hover tooltip waits a moment, then fades in; keyboard focus shows it at once.
+   With reduced motion it simply appears (DESIGN.md §4.3). */
+@media (prefers-reduced-motion: no-preference) {
+  .iconTip:is(:hover, :has(> :focus-visible)):not([data-dismissed]) > .tooltip {
+    transition: visibility 0s linear 350ms, opacity 120ms linear 350ms;
+  }
+
+  .iconTip:has(> :focus-visible):not([data-dismissed]) > .tooltip {
+    transition-delay: 0s;
+  }
 }
 
 .widgetActions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* A Widget pane's messages (an offer, the pin prompt, a notice) stay at the top of the
+   pane while the learner scrolls it, so they are never out of sight. Stacked, the page
+   scrolls, and they stay just under the sticky site bar while their pane is in view. */
+.paneFeedback {
+  position: sticky;
+  inset-block-start: var(--bar-height, 0rem);
+  z-index: 2;
+  margin-inline: calc(-1 * var(--pane-padding));
+  padding: 0.35rem var(--pane-padding);
+  border-block-end: 1px solid var(--wb-line);
+  background: var(--wb-pane);
+}
+
+/* The Tutor's offer: its words, then its two quiet buttons, as one labelled group. */
+.offer {
+  display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
@@ -388,10 +417,11 @@
 /* Each pane's body is a size container, so a Widget arranges itself by the width of
    its own pane, whatever the split. */
 .paneScroll {
+  --pane-padding: clamp(0.85rem, 1.8vw, 1.35rem);
   container: pane / inline-size;
   min-inline-size: 0;
   min-block-size: 0;
-  padding: clamp(0.85rem, 1.8vw, 1.35rem);
+  padding: var(--pane-padding);
 }
 
 .paneScroll:focus-visible {
@@ -1144,6 +1174,14 @@
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
+    /* A control that takes focus is scrolled clear of the pane's sticky messages. */
+    scroll-padding-block-start: var(--pane-feedback-size, 0px);
+  }
+
+  /* Side by side each pane scrolls on its own, so its messages stick to its own top
+     edge: the offset reaches back over the pane's padding, which sticking leaves out. */
+  .paneFeedback {
+    inset-block-start: calc(-1 * var(--pane-padding));
   }
 
   /* Side by side every pane is on screen, so the jump links go. */
@@ -1219,7 +1257,7 @@
 .tutorAnnotation {
   display: inline-block;
   outline: 1px solid currentColor;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
   border-radius: 3px;
   padding: 2px 4px;
 }

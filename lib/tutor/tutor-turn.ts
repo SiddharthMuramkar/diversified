@@ -1,12 +1,12 @@
-import type { AnnotationTarget, PreparedSelection } from '../pilot/prepared-request';
+import type { WidgetSelection } from '../pilot/widget-selection';
 import { describePinnedView } from '../pilot/saved-notes';
 import { getHypotheticalSaleScenario, type HypotheticalSaleScenario } from '../pilot/trent-revenue';
 import {
   EMPTY_PANE_SUMMARY,
   parsePaneSummary,
   parseWorkspaceRequest,
-  type PanePosition,
   type PaneSummary,
+  type PaneSummaryEntry,
   type WidgetInputs,
   type WorkspaceRequest,
 } from '../pilot/workspace-request';
@@ -19,13 +19,7 @@ import { MAX_HISTORY_ANSWER_CHARS, parseTutorHistory, type TutorHistoryTurn } fr
 export type { SentPassage };
 
 /** One Widget pane as the model sees it, rebuilt by the server from the validated pane summary. */
-export type TutorPaneContext = {
-  readonly pane: PanePosition;
-  readonly view: 'live' | 'pinned';
-  readonly selection: PreparedSelection;
-  readonly inputs: WidgetInputs;
-  readonly changed: boolean;
-  readonly annotation: AnnotationTarget | null;
+export type TutorPaneContext = PaneSummaryEntry & {
   /** Lesson 2 only, computed by the server from the pane's scenario. */
   readonly appComputedScenario?: HypotheticalSaleScenario;
   /** A Pinned view only: its statement or scenario and its year or years, worded by the server. */
@@ -33,7 +27,7 @@ export type TutorPaneContext = {
 };
 export type TutorWorkspaceContext = {
   readonly panes: readonly TutorPaneContext[];
-  readonly closed: readonly PreparedSelection[];
+  readonly closed: readonly WidgetSelection[];
 };
 
 export type GenerateRequest = {
@@ -118,7 +112,7 @@ export type TutorTurnResult =
     };
 
 /** What a Pinned view shows, from its validated selection and inputs. */
-function pinnedViewShows(selection: PreparedSelection, inputs: WidgetInputs): TutorPaneContext['pinnedView'] {
+function pinnedViewShows(selection: WidgetSelection, inputs: WidgetInputs): TutorPaneContext['pinnedView'] {
   const { shows, years } = describePinnedView(selection, inputs);
   return { shows, years };
 }

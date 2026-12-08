@@ -102,7 +102,7 @@ test('a Lesson 1 composition with an unknown block, line or year, or a model num
 });
 
 test('the example composition the Tutor is shown is itself a valid Lesson 1 request', async () => {
-  const { parseSelection } = await import('../lib/pilot/prepared-request');
+  const { parseSelection } = await import('../lib/pilot/widget-selection');
   const example = workspaceRequestInstructions(false).match(/use kind composed with the same widgetId and scenarioId plus blocks, e\.g\. (\{.*?\})\. Blocks:/)?.[1];
   assert.ok(example);
   assert.ok(parseSelection('company-accounts', JSON.parse(example)));

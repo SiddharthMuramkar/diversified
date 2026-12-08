@@ -152,7 +152,7 @@ test('PilotStatementWidget renders all three statements and Compare years throug
   assert.match(cfHtml, /https:\/\/docs\.trent-tata\.com\/Annual_Report_FY_2025-26\.pdf#page=215/);
 });
 
-test('PilotStatementWidget live view offers Reset, pinned view is a disabled fixed snapshot', async () => {
+test('PilotStatementWidget live view offers Reset; a Pinned view is a frozen copy with disabled controls', async () => {
   const { default: PilotStatementWidget } = await import('../app/pilot-statement-widget');
 
   const liveHtml = renderToStaticMarkup(
@@ -172,10 +172,12 @@ test('PilotStatementWidget live view offers Reset, pinned view is a disabled fix
       variant: 'pinned',
     }),
   );
-  assert.match(pinnedHtml, /Pinned view · Fixed snapshot/);
+  assert.match(pinnedHtml, /Pinned view · Frozen/);
+  assert.match(pinnedHtml, /A frozen copy to compare with the live view\. Changing the live view will not update this Pinned view\./);
+  assert.doesNotMatch(pinnedHtml, /Fixed snapshot/);
   assert.match(pinnedHtml, /−57\.11/);
   assert.doesNotMatch(pinnedHtml, /Pin this view/);
-  // Pinned controls cannot change the snapshot.
+  // A Pinned view's controls cannot change it.
   assert.match(pinnedHtml, /<select[^>]*disabled/);
 });
 

@@ -104,7 +104,7 @@ test('PilotSaleTimingWidget renders all three hypothetical ₹100 scenarios thro
   assert.match(s3Html, /2 April delivery releases the ₹100 advance liability/);
 });
 
-test('PilotSaleTimingWidget live view offers Reset, pinned view is a disabled fixed snapshot', async () => {
+test('PilotSaleTimingWidget live view offers Reset; a Pinned view is a frozen copy with disabled controls', async () => {
   const { default: PilotSaleTimingWidget } = await import('../app/pilot-sale-timing-widget');
 
   const liveHtml = renderToStaticMarkup(
@@ -123,7 +123,9 @@ test('PilotSaleTimingWidget live view offers Reset, pinned view is a disabled fi
       variant: 'pinned',
     }),
   );
-  assert.match(pinnedHtml, /Pinned view · Fixed snapshot/);
+  assert.match(pinnedHtml, /Pinned view · Frozen/);
+  assert.match(pinnedHtml, /A frozen copy to compare with the live view\. Changing the live view will not update this Pinned view\./);
+  assert.doesNotMatch(pinnedHtml, /Fixed snapshot/);
   assert.match(pinnedHtml, /₹100 advance/);
   assert.doesNotMatch(pinnedHtml, /Pin this view/);
   assert.match(pinnedHtml, /disabled=""/);
@@ -164,7 +166,7 @@ test('PilotLesson2Assessment renders all three DMart filing links and both outco
 
 test('composed event order, timeline and receivable readout render app-owned results for the three reviewed scenarios',async()=>{
   const {default:PilotSaleTimingWidget}=await import('../app/pilot-sale-timing-widget');
-  const {parseSelection}=await import("../lib/pilot/prepared-request");
+  const {parseSelection}=await import("../lib/pilot/widget-selection");
   const {TUTOR_LESSON2_ID}=await import('../lib/tutor/corpus');
   const composition=parseSelection(TUTOR_LESSON2_ID,{
     kind:'composed',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',

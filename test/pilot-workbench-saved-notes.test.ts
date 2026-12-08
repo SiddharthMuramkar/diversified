@@ -4,7 +4,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyWorkbenchEvent,
   initialWorkbenchState,
   selectAnnouncement,
   selectEvidence,
@@ -14,49 +13,33 @@ import {
   selectQuestionContext,
   selectRequestOutcome,
   selectSavedNotes,
-  tutorRequestEvent,
   type WorkbenchEvent,
   type WorkbenchState,
 } from '../lib/pilot/workbench-state';
-import { PILOT_LESSON1, PILOT_LESSON2 } from '../lib/pilot/lesson-data';
+import { PILOT_LESSON1 } from '../lib/pilot/lesson-data';
 import { MAX_SAVED_NOTES, savedNote, type SavedNote } from '../lib/pilot/saved-notes';
-import { TUTOR_LESSON2_ID, TUTOR_LESSON_ID } from '../lib/tutor/corpus';
+import {
+  close,
+  edit,
+  keyAt,
+  lesson1,
+  lesson2,
+  open,
+  opened1,
+  opened2,
+  pin,
+  play,
+  renderAll,
+  replace,
+  sale,
+  shown,
+  statement,
+  suggestPin,
+  twoPanes,
+} from './fixtures/workbench-driver';
 
-const statement = (preset: 'balance' | 'income' | 'cash') => ({ kind: 'prepared', widgetId: 'trent-accounts-statement', scenarioId: 'trent-fy26-fy25', preset }) as const;
-const sale = (preset: 'delivery-31-mar-payment-2-apr') => ({ kind: 'prepared', widgetId: 'trent-sale-cutoff-order', scenarioId: 'hypothetical-100-cutoff', preset }) as const;
-const open = (selection: unknown, pane?: string) => ({ action: 'open', ...(pane ? { pane } : {}), selection });
-const replace = (pane: string, selection: unknown) => ({ action: 'replace', pane, selection });
-const suggestPin = (pane: string) => ({ action: 'suggest-pin', pane });
-
-function play(state: WorkbenchState, ...events: WorkbenchEvent[]): WorkbenchState {
-  return events.reduce(applyWorkbenchEvent, state);
-}
-const shown = (state: WorkbenchState) => selectPanes(state).map(({ position, view, selection, inputs }) => ({ position, view, selection, inputs }));
-const keyAt = (state: WorkbenchState, position: 'top' | 'bottom') => {
-  const pane = selectPanes(state).find((candidate) => candidate.position === position);
-  assert.ok(pane, `a ${position} pane is open`);
-  return pane.key;
-};
-const edit = (state: WorkbenchState, position: 'top' | 'bottom', inputs: object): WorkbenchEvent => ({ type: 'edit', pane: keyAt(state, position), inputs } as WorkbenchEvent);
-const close = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'close', pane: keyAt(state, position) });
-const pin = (state: WorkbenchState, position: 'top' | 'bottom'): WorkbenchEvent => ({ type: 'pin', pane: keyAt(state, position) });
-const renderAll = (state: WorkbenchState) => play(state, ...selectPanes(state).map((pane): WorkbenchEvent => ({ type: 'rendered', pane: pane.key })));
-function reply(lessonId: string, asked: WorkbenchState, turnId: string, workspaceRequest: unknown): WorkbenchEvent {
-  const event = tutorRequestEvent(lessonId, { workspaceRequest, evidence: { turnId } }, { question: 'Why?', ...selectQuestionContext(asked) });
-  assert.ok(event, 'the reply carries a workspace request');
-  return event;
-}
-const lesson1 = (asked: WorkbenchState, turnId: string, request: unknown) => reply(TUTOR_LESSON_ID, asked, turnId, request);
-const lesson2 = (asked: WorkbenchState, turnId: string, request: unknown) => reply(TUTOR_LESSON2_ID, asked, turnId, request);
-const opened1 = (notes: readonly SavedNote[] = []) => renderAll(initialWorkbenchState(PILOT_LESSON1, notes));
-const opened2 = () => renderAll(initialWorkbenchState(PILOT_LESSON2));
 /** A note as the side panel lists it. */
 const listed = (state: WorkbenchState) => selectSavedNotes(state).map(({ caption, line }) => ({ caption, line }));
-/** Lesson 1 with two panes: the learner's Balance sheet on top and the Tutor's Cash flow statement below. */
-const twoPanes = () => {
-  const opening = opened1();
-  return renderAll(play(opening, lesson1(opening, 'turn-1', open(statement('cash')))));
-};
 
 test('pinning the top pane saves a note and shows it as a Pinned view in the bottom pane', () => {
   const opening = opened1();

@@ -69,7 +69,9 @@ accepted, the validated `workspaceRequest`, which names the action (`open`,
 it is in the browser console only: `tutor_widget` records carrying the same
 turn ID, the action, the pane and the outcome (`displayed`, `offered`,
 `asked`, `folded`, `ignored`, `invalid`, `render_failed`; and the learner's
-`accepted`, `declined`, `interaction`, `closed`, `reopened`). Raw chat,
+`accepted`, `declined`, `interaction`, `closed`, `reopened`, `undone`). `ignored` means
+nothing on screen changed: the pane had gone, the figure was out of view, or
+the pane already showed the view the Tutor asked for. Raw chat,
 personal data, secrets, full passages, answer keys and renderer payloads are
 never logged. The Responses API request
 uses `store: false`; history is bounded to four confirmed question/answer
@@ -221,6 +223,7 @@ live run can add one natural failure (step 6).
    | L1-suggest-pin (optional) | "Is this view worth keeping?" | A quiet "Pin this view" / "Not now" prompt on the pane, marker "Suggested a pin". | `action: "suggest-pin"`, `outcome: "displayed"` (or `ignored` if that view is already a note). |
    | L1-close-question | "Got it. Let's move on to the next idea." | With your Pinned view below, the marker "Asked before closing" and "Close it" / "Keep it" under the reply; nothing closes until you answer. Answer "Keep it", ask again later and answer "Close it": the pane folds back into the marker and the note stays in Saved notes. | `action: "fold-away"`, `outcome: "asked"`; then `outcome: "declined"` / `"accepted"` and `"folded"` with the asking turn's ID. |
    | L1-fold-away | Let the Tutor open a helper pane you do not touch, then say "Thanks, that's clear now." | The untouched pane folds back into a "Folded away" marker without asking; the top pane takes the full height. | `action: "fold-away"`, `outcome: "folded"`. |
+   | L1-undo | After an automatic replace or fold-away, press "Undo" beside its marker (once by keyboard). | The pane comes back as you had it, in its place; "Undone" replaces the button and keeps focus; the change is announced. Changing that pane first turns the button into "Can no longer be undone". | `tutor_widget`: the Tutor's `turnId`, the pane, `outcome: "undone"`. |
 
 5. **Lesson 2** (`/topics/numbers-and-stats/when-a-sale-counts`).
 

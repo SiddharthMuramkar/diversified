@@ -6,7 +6,7 @@
 // Usage: node scripts/smoke-pilot-workbench.mjs <origin> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 // In a cell it runs that one viewport, theme and motion setting, dividers included.
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, sizeName, stacked as isStacked, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, sizeName, stacked as isStacked, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname), 'Use an isolated loopback origin.');
 const cell = cellFromArgv();
@@ -227,21 +227,15 @@ try {
         const motion = cell.motion ?? 'reduce';
         const where = `${lesson.slug} ${theme} ${sizeName(size)} ${motion}`;
         const context = await cellContext(browser, {viewport:size, theme, motion});
-        const page = await context.newPage();
-        let release;
-        await page.route('**/api/tutor', async route => {
-          await new Promise(resolve => { release = resolve; });
-          await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply',citations:[],evidence:{turnId:'fixture-open'},workspaceRequest:{action:'open',selection:lesson.selection}}});
-        });
+        const tutor = await scriptedTutorPage(context, [{request:{action:'open',selection:lesson.selection},held:true}]);
+        const {page} = tutor;
         await page.goto(new URL('/topics/numbers-and-stats/'+lesson.slug,base).href);
         await page.locator('#widget-pane').waitFor();
-        const textbox = page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'});
-        await textbox.fill('I have no idea what this means');
-        await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-        while (!release) await page.waitForTimeout(25);
+        await tutor.ask('I have no idea what this means');
+        while (tutor.holding() === 0) await page.waitForTimeout(25);
         await page.waitForTimeout(150);
         const before = await page.evaluate(()=>scrollY);
-        release();
+        await tutor.released();
         await page.locator('#widget-pane-bottom').waitFor();
         await page.getByText('Synthetic teaching reply').waitFor();
         await page.waitForTimeout(150);

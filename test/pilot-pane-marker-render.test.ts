@@ -21,7 +21,7 @@ registerHooks({
   },
 });
 
-const openedBelow: PaneMarker = { turnId: 'turn-1', kind: 'opened', text: 'Opened below', paneKey: 'pane-2', pane: { key: 'pane-2', at: 'bottom' } };
+const openedBelow: PaneMarker = { turnId: 'turn-1', kind: 'opened', text: 'Opened below', paneKey: 'pane-2', pane: { key: 'pane-2', at: 'bottom' }, undo: null };
 const go = () => {};
 
 test('a marker that leads to an open pane is a link to that pane that names where it goes', async () => {
@@ -44,9 +44,25 @@ test('a marker whose pane has gone stays in place and focusable, disabled, and s
   assert.match(html, /aria-label="Opened below\. That pane is no longer open\."[^>]*>Opened below<\/a>/);
 });
 
+test('a message that replaced or folded away a pane by itself has a quiet Undo beside its marker, described by what it brings back', async () => {
+  const { default: PilotPaneMarker } = await import('../app/pilot-pane-marker');
+  const detail = 'Brings back the bottom Widget pane this reply folded away, as you had it.';
+  const folded: PaneMarker = { turnId: 'turn-2', kind: 'folded', text: 'Folded away', paneKey: 'pane-2', pane: null, undo: { status: 'available', text: 'Undo', detail } };
+  const html = renderToStaticMarkup(createElement(PilotPaneMarker, { marker: folded, onGo: go, onUndo: go }));
+  assert.match(html, /data-kind="folded"[^>]*>Folded away<\/span><button type="button" class="quietButton undo" aria-describedby="([^"]+)">Undo<\/button>/);
+  const described = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+  assert.match(html, new RegExp(`<span id="${described}" hidden="">${detail}</span>`));
+
+  for (const [status, text] of [['undone', 'Undone'], ['gone', 'Can no longer be undone']] as const) {
+    const line = renderToStaticMarkup(createElement(PilotPaneMarker, { marker: { ...folded, undo: { status, text, detail } }, onGo: go, onUndo: go }));
+    assert.doesNotMatch(line, /<button/, `${status}: the button goes`);
+    assert.match(line, new RegExp(`<span class="undoLine" tabindex="-1" data-undo="${status}">${text}</span>`), `${status}: a quiet line stays`);
+  }
+});
+
 test('"Folded away" leads nowhere, so it is not a link', async () => {
   const { default: PilotPaneMarker } = await import('../app/pilot-pane-marker');
-  const folded: PaneMarker = { turnId: 'turn-2', kind: 'folded', text: 'Folded away', paneKey: 'pane-2', pane: null };
+  const folded: PaneMarker = { turnId: 'turn-2', kind: 'folded', text: 'Folded away', paneKey: 'pane-2', pane: null, undo: null };
   const html = renderToStaticMarkup(createElement(PilotPaneMarker, { marker: folded, onGo: go }));
   assert.doesNotMatch(html, /<a /);
   assert.match(html, /<span[^>]*data-pane-marker="turn-2"[^>]*data-kind="folded"[^>]*>Folded away<\/span>/);

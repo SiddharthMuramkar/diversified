@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseSelection, selectionsEqual} from '../lib/pilot/prepared-request';
+import {parseSelection, selectionsEqual} from '../lib/pilot/widget-selection';
 import {TUTOR_LESSON2_ID, TUTOR_LESSON_ID} from '../lib/tutor/corpus';
 const composition = {kind:'composed',widgetId:'trent-sale-cutoff-order',scenarioId:'hypothetical-100-cutoff',preset:'delivery-31-mar-payment-2-apr',blocks:[{kind:'event-order',input:'scenarioId',action:'select-scenario'},{kind:'group',children:[{kind:'timeline'},{kind:'readout',output:'receivable',unit:'₹'}]}]};
 

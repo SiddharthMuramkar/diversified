@@ -4,9 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_SAVED_NOTES,
+  mergeSavedNotes,
   readSavedNotes,
   savedNote,
   savedNotesKey,
+  storeSavedNotes,
+  withSavedNotesLock,
   writeSavedNotes,
   type NotesStorage,
 } from '../lib/pilot/saved-notes';
@@ -72,10 +75,10 @@ test('each note is captioned with company, statement or scenario, year or years,
     'Trent Limited · Balance sheet · 31 March 2025 and 31 March 2026 · PDF p. 213',
     'Trent Limited · Income statement · FY 2025–26 · PDF p. 213',
     'Trent Limited · Cash flow statement · FY 2024–25 and FY 2025–26 · PDF p. 215',
-    'Trent Limited · Composed view: balance check, cash walk and income statement lines · FY 2024–25 · PDF pp. 213 and 215',
-    'Trent Limited · Composed view: income statement year compare · FY 2024–25 and FY 2025–26 · PDF p. 213',
+    'Trent Limited · Composed Widget: balance check, cash walk and income statement lines · FY 2024–25 · PDF pp. 213 and 215',
+    'Trent Limited · Composed Widget: income statement year compare · FY 2024–25 and FY 2025–26 · PDF p. 213',
     'Trent Limited · Hypothetical ₹100 order: 2 April delivery / 30 March payment · FY 2025–26 · PDF p. 217',
-    'Trent Limited · Composed view of the hypothetical ₹100 order: 31 March delivery / 30 March payment · FY 2025–26 · PDF p. 217',
+    'Trent Limited · Composed Widget of the hypothetical ₹100 order: 31 March delivery / 30 March payment · FY 2025–26 · PDF p. 217',
   ]);
 });
 
@@ -144,17 +147,27 @@ function manyViews(count: number) {
   return views.slice(0, count);
 }
 
-test(`a Lesson keeps at most ${MAX_SAVED_NOTES} notes`, () => {
+test(`${MAX_SAVED_NOTES} notes round trip, and storage never drops a note it can read`, () => {
   assert.equal(MAX_SAVED_NOTES, 50);
   const fifty = manyViews(50).map(({ selection, inputs }) => savedNote(selection as never, inputs));
   const { storage, items } = stubStorage();
   assert.equal(writeSavedNotes('company-accounts', fifty, storage), 'local');
   assert.deepEqual(readSavedNotes('company-accounts', storage).notes, fifty, 'fifty notes round trip');
 
-  items.set(key, stored(manyViews(51)));
+  // Only a two-tab race or tampering can store more; reading never drops a note it can parse.
+  items.set(key, stored(manyViews(52)));
   const read = readSavedNotes('company-accounts', storage).notes;
-  assert.equal(read.length, 50, 'a longer stored list is never read past the limit');
-  assert.deepEqual(read, fifty, 'the first fifty, newest first, are kept');
+  assert.equal(read.length, 52, 'a longer stored list is read whole');
+  assert.deepEqual(read.slice(0, 50), fifty, 'newest first, in stored order');
+});
+
+test('merging two tabs that each pinned at forty-nine notes keeps every note, even past fifty', () => {
+  const views = manyViews(51).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  const base = views.slice(2);
+  const tabA = [views[0], ...base];
+  const tabB = [views[1], ...base];
+  const merged = mergeSavedNotes(tabB, tabA, base);
+  assert.deepEqual(merged.map((note) => note.id), [views[1], views[0], ...base].map((note) => note.id), 'no note is silently dropped');
 });
 
 test('without browser storage, reading and writing report memory-only and never throw', () => {
@@ -168,4 +181,82 @@ test('without browser storage, reading and writing report memory-only and never 
   const unreachable = () => { throw new DOMException('blocked', 'SecurityError'); };
   assert.deepEqual(readSavedNotes('company-accounts', unreachable), { status: 'memory-only', notes: [] });
   assert.equal(writeSavedNotes('company-accounts', [note], unreachable), 'memory-only');
+});
+
+// ---- Two tabs take turns at storage ----
+
+/** A stand-in for the browser's Web Locks: requests wait, in order, until granted. */
+function queuedLocks() {
+  const waiting: { name: string; granted: () => void }[] = [];
+  return {
+    locks: { request: (name: string, granted: () => void) => { waiting.push({ name, granted }); return Promise.resolve(); } },
+    names: () => waiting.map((request) => request.name),
+    grantAll: () => { while (waiting.length) waiting.shift()!.granted(); },
+  };
+}
+
+/** One open tab of a Lesson: its notes, and the list it last read from or wrote to storage. */
+function tab(notes: readonly ReturnType<typeof savedNote>[]) {
+  const held = { notes, base: notes as readonly ReturnType<typeof savedNote>[] | null };
+  const turn = (storage: () => NotesStorage) => () => {
+    const result = storeSavedNotes('company-accounts', {
+      base: held.base,
+      notes: () => held.notes,
+      merge: (stored, base) => { held.notes = mergeSavedNotes(held.notes, stored, base); },
+    }, storage);
+    held.base = result.base;
+  };
+  return { held, turn };
+}
+
+test('each tab reads, merges and writes Saved notes holding the Lesson\'s lock, so two tabs pinning at once both keep their note', () => {
+  const [first, second, third] = manyViews(3).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  const { storage, items } = stubStorage();
+  writeSavedNotes('company-accounts', [first], storage);
+  const a = tab([first]);
+  const b = tab([first]);
+  a.held.notes = [second, first];
+  b.held.notes = [third, first];
+
+  const { locks, names, grantAll } = queuedLocks();
+  const before = items.get(key);
+  withSavedNotesLock('company-accounts', a.turn(storage), locks);
+  withSavedNotesLock('company-accounts', b.turn(storage), locks);
+  assert.equal(items.get(key), before, 'nothing is written before a tab holds the lock');
+  assert.deepEqual(names(), [key, key], 'one lock per Lesson, named by its storage key');
+
+  grantAll();
+  const kept = readSavedNotes('company-accounts', storage).notes.map((note) => note.id);
+  assert.deepEqual(kept, [third.id, second.id, first.id], "the second tab's turn merged the first tab's note before writing its own");
+  assert.deepEqual(b.held.notes.map((note) => note.id), kept, 'and the second tab shows both');
+});
+
+test('a tab writes only when storage does not already hold its notes, and without Web Locks it takes its turn at once', () => {
+  const [first, second] = manyViews(2).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  let writes = 0;
+  const { storage: base, items } = stubStorage();
+  const counted: NotesStorage = { getItem: (name) => base().getItem(name), setItem: (name, value) => { writes++; base().setItem(name, value); } };
+  writeSavedNotes('company-accounts', [first], () => counted);
+  writes = 0;
+
+  const same = tab([first]);
+  withSavedNotesLock('company-accounts', same.turn(() => counted), undefined);
+  assert.equal(writes, 0, 'storage already holds these notes');
+
+  const pinned = tab([first]);
+  pinned.held.notes = [second, first];
+  withSavedNotesLock('company-accounts', pinned.turn(() => counted), undefined);
+  assert.equal(writes, 1);
+  assert.deepEqual(readSavedNotes('company-accounts', () => counted).notes.map((note) => note.id), [second.id, first.id]);
+  assert.ok(items.has(key));
+});
+
+test('a lock that cannot be taken still lets the tab write', async () => {
+  const [first] = manyViews(1).map(({ selection, inputs }) => savedNote(selection as never, inputs));
+  const { storage } = stubStorage();
+  const pinned = tab([]);
+  pinned.held.notes = [first];
+  withSavedNotesLock('company-accounts', pinned.turn(storage), { request: () => Promise.reject(new DOMException('no locks here', 'SecurityError')) });
+  await new Promise((settled) => setTimeout(settled));
+  assert.deepEqual(readSavedNotes('company-accounts', storage).notes.map((note) => note.id), [first.id]);
 });

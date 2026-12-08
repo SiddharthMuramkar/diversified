@@ -1,7 +1,7 @@
 // Lesson 1 Composed Widgets in a real browser, with synthetic Tutor replies only.
 // Usage: node scripts/smoke-pilot-lesson1-composed.mjs http://127.0.0.1:<port> [--viewport WxH] [--theme dark|light] [--motion no-preference|reduce]
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, sizeName, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, sizeName, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 
 const base = new URL(process.argv[2]);
 assert(['localhost', '127.0.0.1'].includes(base.hostname));
@@ -40,21 +40,7 @@ async function noHorizontalOverflow(page, label) {
 const browser = await launchBrowser(cell);
 try {
   const context = await cellContext(browser, cell, { viewport });
-  const page = await context.newPage();
-  const records = [];
-  page.on('console', async (message) => {
-    if (!message.text().startsWith('tutor_widget')) return;
-    records.push((await Promise.all(message.args().map((arg) => arg.jsonValue())))[1]);
-  });
-  const sent = [];
-  await page.route('**/api/tutor', async (route) => {
-    sent.push(route.request().postDataJSON());
-    const turn = sent.length;
-    await route.fulfill({ json: {
-      status: 'completed', answer: `Synthetic teaching reply ${turn}`, citations: [],
-      evidence: { turnId: `fixture-${turn}` }, workspaceRequest: JSON.parse(JSON.stringify(replies[turn - 1])),
-    } });
-  });
+  const { page, records, sent } = await scriptedTutorPage(context, replies.map((request) => ({ request })));
   await page.goto(new URL('/topics/numbers-and-stats/company-accounts', base).href);
   await assertCell(page, cell);
 
@@ -95,7 +81,7 @@ try {
   await widget.getByRole('button', { name: 'Pin this view' }).click(); // the pin is in the pane's title bar
   const pinnedCard = pinned.getByRole('article', { name: 'Trent Limited composed figures' });
   await pinnedCard.waitFor();
-  assert.match(await textOf(pinnedCard), /Pinned view · Fixed snapshot/);
+  assert.match(await textOf(pinnedCard), /Pinned view · Frozen/);
   await years.getByRole('button', { name: 'FY 2024–25' }).click();
   const earlier = await textOf(card);
   assert.match(earlier, /Balances: 9,419\.64 = 3,836\.28 \+ 5,583\.36/);

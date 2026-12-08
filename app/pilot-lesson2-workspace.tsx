@@ -1,6 +1,6 @@
 "use client";
 
-import { usePreparedWidget } from "./use-prepared-widget";
+import { usePilotWorkbench } from "./use-pilot-workbench";
 import { type ReactNode } from "react";
 import type { LessonWorkspaceProps } from "@/lib/lesson-workspaces";
 import {
@@ -23,7 +23,6 @@ import {
   type SaleTimingWidgetInputs,
 } from "@/lib/pilot/sale-timing-widget";
 import { PILOT_LESSON2 } from "@/lib/pilot/lesson-data";
-import { widgetTitle } from "@/lib/pilot/pane-titles";
 import { TRENT_REVENUE_FILING } from "@/lib/pilot/trent-revenue";
 import { TUTOR_LESSON2_ID } from "@/lib/tutor/corpus";
 import { assessmentCoachingQuestion } from "@/lib/pilot/assessment-core";
@@ -33,7 +32,6 @@ import PilotSaleTimingWidget from "./pilot-sale-timing-widget";
 import PilotWorkbenchShell, {
   PinnedViewComparison,
   usePilotAssessmentProgress,
-  type ShellWidgetPane,
 } from "./pilot-workbench-shell";
 import styles from "./pilot-workbench.module.css";
 
@@ -43,7 +41,7 @@ export default function PilotLesson2Workspace({
   tutorAccess,
 }: LessonWorkspaceProps & { tutorAccess?: ReactNode }) {
   // Widget panes live in memory; Pinned views are kept in Saved notes, never in assessment progress.
-  const workbench = usePreparedWidget<SaleTimingWidgetInputs>(PILOT_LESSON2);
+  const workbench = usePilotWorkbench<SaleTimingWidgetInputs>(PILOT_LESSON2);
   const { progress, progressRef, storageStatus, ready, commitProgress } =
     usePilotAssessmentProgress<Lesson2Progress>({
       storageKey: PILOT_LESSON2_PROGRESS_KEY,
@@ -80,45 +78,34 @@ export default function PilotLesson2Workspace({
   }
 
   const { sending } = conversation.state;
-  const panes = workbench.panes.map((pane): ShellWidgetPane => {
-    const other = workbench.panes.find((candidate) => candidate.key !== pane.key);
-    const comparison = pane.view === "pinned" && other?.view === "live" ? describeSaleTimingComparison(other.inputs, pane.inputs) : null;
-    const { selection } = pane;
-    const composition = selection.kind === "composed" && selection.widgetId === PREPARED_SALE_TIMING_WIDGET_ID ? selection : undefined;
-    return {
-      key: pane.key,
-      position: pane.position,
-      view: pane.view,
-      widgetTitle: widgetTitle(selection),
-      regionLabel: pane.view === "pinned" ? "Pinned ₹100 order timing view" : "Hypothetical ₹100 order timing Widget",
-      feedback: workbench.feedback(pane.position, conversation.submit, sending),
-      renderKey: pane.renderKey,
-      ...(pane.view === "live" && { onPin: () => workbench.pin(pane.key), pinLabel: pane.pinActionLabel }),
-      onClose: () => workbench.close(pane.key),
-      onRendered: () => workbench.rendered(pane.key),
-      onRenderFailure: () => workbench.renderFailed(pane.key),
-      children: pane.view === "live" ? (
+  const panes = workbench.shellPanes({
+    retry: conversation.submit,
+    sending,
+    regionLabel: (pane) => pane.view === "pinned" ? "Pinned ₹100 order timing view" : "Hypothetical ₹100 order timing Widget",
+    widget: (pane) => {
+      const { selection } = pane;
+      const composition = selection.kind === "composed" && selection.widgetId === PREPARED_SALE_TIMING_WIDGET_ID ? selection : undefined;
+      return pane.view === "live" ? (
         <PilotSaleTimingWidget
           inputs={pane.inputs}
           composition={composition}
           onPatch={(patch) => workbench.edit(pane.key, { ...pane.inputs, ...patch })}
           onReset={() => workbench.edit(pane.key, pane.resetInputs)}
         />
-      ) : (
-        <div className={styles.pinnedStack}>
-          <PilotSaleTimingWidget inputs={pane.inputs} composition={composition} variant="pinned" />
-          {comparison && (
-            <PinnedViewComparison
-              comparison={{
-                direction: comparison.direction,
-                summary: comparison.summary,
-                deltaLabel: `Change in March revenue: ${comparison.deltaFormatted}`,
-              }}
-            />
-          )}
-        </div>
-      ),
-    };
+      ) : <PilotSaleTimingWidget inputs={pane.inputs} composition={composition} variant="pinned" />;
+    },
+    comparison: (pinned, live) => {
+      const comparison = describeSaleTimingComparison(live.inputs, pinned.inputs);
+      return (
+        <PinnedViewComparison
+          comparison={{
+            direction: comparison.direction,
+            summary: comparison.summary,
+            deltaLabel: `Change in March revenue: ${comparison.deltaFormatted}`,
+          }}
+        />
+      );
+    },
   });
 
   return (

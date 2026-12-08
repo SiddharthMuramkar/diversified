@@ -8,7 +8,7 @@
 // cell's motion setting only. Stacked, a new pane lands below the window, so it does not
 // grow out of its marker and does not fold back into one: it fades in and out where it is.
 import assert from 'node:assert/strict';
-import { assertCell, cellContext, cellFromArgv, cellName, stacked, launchBrowser } from './smoke-pilot-cell.mjs';
+import { assertCell, cellContext, cellFromArgv, cellName, stacked, launchBrowser, scriptedTutorPage } from './smoke-pilot-cell.mjs';
 const base = new URL(process.argv[2]);
 assert(['localhost','127.0.0.1'].includes(base.hostname));
 const cell = cellFromArgv();
@@ -53,26 +53,18 @@ const browser = await launchBrowser(cell);
 async function lessonPage(lesson, requests, options = {}) {
   const motion = options.reducedMotion ?? 'no-preference';
   const context = await cellContext(browser, {...cell, viewport, motion});
-  const page = await context.newPage();
+  const tutor = await scriptedTutorPage(context, requests.map(request => ({request})), {holdAll: true});
+  const {page, textbox} = tutor;
   await page.addInitScript(recordTransitions);
   if (options.withoutViewTransitions) await page.addInitScript(() => { delete Document.prototype.startViewTransition; });
-  let turn = 0;
-  const held = [];
-  await page.route('**/api/tutor', async route => {
-    const id = ++turn;
-    await new Promise(resolve => held.push(resolve));
-    await route.fulfill({json:{status:'completed',answer:'Synthetic teaching reply '+id,citations:[],evidence:{turnId:'fixture-'+id},workspaceRequest:requests[id-1]}});
-  });
   await page.goto(new URL('/topics/numbers-and-stats/'+lesson.slug,base).href);
   await assertCell(page, {...cell, viewport, motion});
   await page.locator('#widget-pane').waitFor();
-  const textbox = page.getByRole('textbox',{name:'Ask the Tutor about this Lesson'});
   const transitions = () => page.evaluate(() => window.__transitions);
   /** Ask, keep an unsent draft with focus in the composer, then let the reply land. */
   async function reply(draft = 'A follow-up I am still writing') {
-    await textbox.fill('Question '+(turn+1));
-    await page.getByRole('button',{name:'Ask Tutor',exact:true}).click();
-    while (held.length === 0) await page.waitForTimeout(20);
+    await tutor.ask('Question '+(tutor.sent.length+1));
+    while (tutor.holding() === 0) await page.waitForTimeout(20);
     await textbox.fill(draft);
     await textbox.focus();
     const count = (await transitions()).length;
@@ -88,7 +80,7 @@ async function lessonPage(lesson, requests, options = {}) {
       requestAnimationFrame(watch);
     });
     const scroll = await page.evaluate(() => scrollY);
-    held.shift()();
+    await tutor.released();
     return {count, draft, scroll};
   }
   /** Wait until every transition has finished, then stop watching frames. */

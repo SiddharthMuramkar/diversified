@@ -11,8 +11,8 @@ import {
   annotationVisible,
   selectionSchema,
   type AnnotationTarget,
-  type PreparedSelection,
-} from './prepared-request';
+  type WidgetSelection,
+} from './widget-selection';
 import { saleTimingWidgetInputsSchema, type SaleTimingWidgetInputs } from './sale-timing-widget';
 import { compositionShowsYear, isStatementComposition, type ComposedStatementInputs } from './statement-composition';
 import { statementWidgetInputsSchema, type StatementWidgetInputs } from './statement-widget';
@@ -21,14 +21,16 @@ import { statementYears } from './widget-contract';
 /** The Lesson workspace has at most two Widget panes, top then bottom. */
 export const panePositions = ['top', 'bottom'] as const;
 export type PanePosition = (typeof panePositions)[number];
+/** What a Widget pane holds: a live Widget, or a Pinned view of one. */
+export type PaneView = 'live' | 'pinned';
 const pane = z.enum(panePositions);
 
 export type WidgetInputs = StatementWidgetInputs | SaleTimingWidgetInputs | ComposedStatementInputs;
 
 /** One action per turn. `open` defaults to the bottom pane. */
 export type WorkspaceRequest =
-  | { readonly action: 'open'; readonly pane: PanePosition; readonly selection: PreparedSelection }
-  | { readonly action: 'replace'; readonly pane: PanePosition; readonly selection: PreparedSelection }
+  | { readonly action: 'open'; readonly pane: PanePosition; readonly selection: WidgetSelection }
+  | { readonly action: 'replace'; readonly pane: PanePosition; readonly selection: WidgetSelection }
   | { readonly action: 'annotate'; readonly pane: PanePosition; readonly target: AnnotationTarget }
   | { readonly action: 'fold-away'; readonly pane: PanePosition }
   | { readonly action: 'suggest-pin'; readonly pane: PanePosition };
@@ -77,15 +79,15 @@ const workspaceActions: readonly ActionRule[] = [
  * Widgets the learner closed this session. Saved notes are never part of it. */
 export type PaneSummaryEntry = {
   readonly pane: PanePosition;
-  readonly view: 'live' | 'pinned';
-  readonly selection: PreparedSelection;
+  readonly view: PaneView;
+  readonly selection: WidgetSelection;
   readonly inputs: WidgetInputs;
   readonly changed: boolean;
   readonly annotation: AnnotationTarget | null;
 };
 export type PaneSummary = {
   readonly panes: readonly PaneSummaryEntry[];
-  readonly closed: readonly PreparedSelection[];
+  readonly closed: readonly WidgetSelection[];
 };
 export const EMPTY_PANE_SUMMARY: PaneSummary = { panes: [], closed: [] };
 /** The most recently closed Widgets the summary lists. */
@@ -115,7 +117,7 @@ export function inputsSchema(lessonId: string): z.ZodType<WidgetInputs> {
 }
 
 /** The inputs belong to the selection's Widget: a year exactly where a Lesson 1 composition shows one. */
-export function inputsFit(selection: PreparedSelection, inputs: WidgetInputs): boolean {
+export function inputsFit(selection: WidgetSelection, inputs: WidgetInputs): boolean {
   if (!isStatementComposition(selection)) return !('year' in inputs);
   return 'year' in inputs && (inputs.year !== null) === compositionShowsYear(selection);
 }
