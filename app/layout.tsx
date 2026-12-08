@@ -13,6 +13,7 @@ import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import { THEME_RESTORE_SCRIPT } from '@/lib/theme';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://learn.value-it.xyz'),
   title: { template: `%s · ${BRAND_NAME}`, default: BRAND_NAME },
   description: BRAND_TAGLINE,
   applicationName: BRAND_NAME,
